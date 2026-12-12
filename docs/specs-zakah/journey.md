@@ -40,10 +40,10 @@ Journey builds G1, G2 and G3 of `project.md`, and the structure `project.md` giv
   | The hawl was reset | What happened in plain words, and what to do next |
   | Estimate incomplete | The first reason that blocks it, with that reason's way out |
 
-  In every state the card names the madhab the numbers follow and how many accounts they count.
+  In every state the card names the madhab the numbers follow and how many accounts they count. Turning zakah on leads to the page: the preference card links to it once the toggle is on.
 - **J2. A year's states are defined once, and a completed year is recorded in one place** (G2, D4, D6). The card, the history list and the assistant read the same report. The assistant's tool gets the state's name and the days left, the same fields the card prints, and the ask button names what it asks about. No GET and no assistant call writes a zakah table.
 - **J3. A past year can be trusted and managed** (G3, D6). Its record shows what counted. Mark paid asks for the date paid, with today as the default, and the history shows it. Undo asks first. The user can correct a recorded year while it is unpaid. Years saved before this round keep their amounts and paid marks.
-- **J4. The figure rests on answers the user gave, and says so where it doesn't.** Accounts the user was never asked about are counted and named on the card, with the way to answer. A named madhab can be chosen. An account the app can't rule on can be left out, and the figure then says "Left out: X". The start-date form asks what a date means when it implies completed years, or when years already exist.
+- **J4. The figure rests on answers the user gave, and says so where it doesn't.** Accounts the user was never asked about are counted and named on the card, with the way to answer. A named madhab can be chosen. An account the app can't rule on can be left out, and the figure then says "Left out: X". The start-date form asks what a date means when it implies completed years, or when years already exist. Where the page states the hawl rule, it states the one the user's madhab applies.
 - **J5. The card fits a phone's width, and a phone can reach the page.**
 - **J6. The structure `project.md` promises is in place:** D3's test, D5's seven guard tests, and the two unused associations removed.
 
@@ -79,7 +79,7 @@ The owner's answers of 2026-12-12, from the ideas round held before this spec. S
 - Naming which account fell when a hawl is reset (Extras).
 - The phone layout beyond the summary card: the five steps and the forms (Extras).
 - A setup wizard, or a stored "setup finished" mark. The first visit's order comes from the card's own states.
-- Reworking the five steps. They stay below the card as the working-out, and change only where the card takes something over from them.
+- Reworking the five steps. They stay below the card as the working-out, and change only where the card takes something over from them or a line states a rule wrongly.
 - Performance work beyond what D4 and D6 remove (`project.md`, Non-goals).
 - Year comparison, monthly savings and a printed report, from the team round's list of later features.
 
