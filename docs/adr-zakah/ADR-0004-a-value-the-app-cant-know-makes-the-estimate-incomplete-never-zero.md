@@ -17,7 +17,7 @@ For zakah, a wrong 0 can show "below nisab" to someone who owes, or fake a hawl 
 - The main cases:
   - **Metal quotes:** no XAU/XAG rate within 5 days on or before the date gives `missing_metal_quote` (`app/models/zakah/metal_price.rb`; ADR-0006).
   - **Exchange rates:** no stored rate within 5 days on or before the date gives `missing_fx_rate`, and a rate dated after the date is never used (`app/models/zakah/rates.rb`). A record sync couldn't convert makes the account unknown from that record's date on (`app/models/zakah/net_wealth/missing_rates.rb`).
-  - **History:** a day before an account's first balance row is `before_history`, unless the history starts from a recorded zero. An account with no rows is `no_balance_history` (`app/models/zakah/net_wealth.rb`, `net_wealth/history.rb`).
+  - **History:** a day before an account's first balance row is `before_history`, unless the history starts from a recorded zero. An account with no rows is `no_balance_history` (`app/models/zakah/net_wealth.rb`, `app/models/zakah/net_wealth/history.rb`).
   - **Unknown asset kind:** `missing_asset_kind` or `unclassified_asset`. An asset with no settled ruling (pension, crypto) is `needs_review`.
   - Others: `unsupported_currency`, `negative_cash`, `no_accounts_chosen`, `missing_debt_offset`, `needs_gold_weight`, `outside_calendar_range`.
 - A gap only blocks the amounts that depend on it. A missing rate on an exempt asset held for personal need doesn't block the estimate, and a debt known to be 0 never waits on the surplus (team round notes, not in the repo).

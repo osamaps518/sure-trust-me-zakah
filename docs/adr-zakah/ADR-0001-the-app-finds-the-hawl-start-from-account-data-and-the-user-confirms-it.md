@@ -11,7 +11,7 @@ Zakah is due once wealth has stayed at or above nisab for a full Hijri year, the
 Balance history can't be trusted on its own ("Hawl from balance history is unreliable", [Assumptions](../zakah-rules.md#assumptions)):
 - An account counts as 0 before its first balance row (`app/models/balance/chart_series_builder.rb`).
 - Opening balances default to two years back (`app/models/account/opening_balance_manager.rb`).
-- The history can use an exchange rate dated after the day (`chart_series_builder.rb`).
+- The history can use an exchange rate dated after the day (`app/models/balance/chart_series_builder.rb`).
 - Balance rows stop at the last entry or holding, so the last balance is carried forward (`app/models/balance/forward_calculator.rb`).
 
 Codex's review (team round notes, not in the repo): the result "can show either a false break or a false year of continuous wealth".
@@ -35,7 +35,7 @@ Where it lives: `app/models/zakah/hawl.rb`, `app/models/zakah_setting.rb` (`conf
 - The user has to take one more step and confirm the date. Until they do, the result says "estimate incomplete" (ADR-0007).
 - The walk covers about a year of days on every page load, with no SQL or HTTP per day ([issue 9](https://github.com/osamaps518/sure/issues/9)). `NetWealth#between` and `Nisab#between` load everything in bulk so this is possible.
 - Anything doubtful in the history becomes a gap: `before_history`, `no_balance_history`, `missing_fx_rate`, `missing_asset_kind`, `unclassified_asset` (`Zakah::Hawl::HISTORY_GAP_REASONS`). Users with backfilled or older accounts may get no proposed date and must type theirs.
-- Until the walk is built, every user without a confirmed date sees "Not built yet" in step 5.
+- Until the walk was built, every user without a confirmed date saw "Not built yet" in step 5. [PR 23](https://github.com/osamaps518/sure/pull/23) replaced it with a proposed date when the history establishes one, and a manual date entry when it does not ([Confirm your hawl start](../onboarding/zakah.md#6-confirm-your-hawl-start)).
 
 ## Revisit when
 

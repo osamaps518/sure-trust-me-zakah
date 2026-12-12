@@ -26,7 +26,7 @@ The hawl is a Hijri year ([en/49483](https://www.islamweb.net/en/fatwa/49483/)).
 - The table is only as right as the ICU data it came from. Reference dates are checked in `test/models/zakah/calendars/umm_al_qura_test.rb`.
 - A user who follows another Hijri calendar still gets Umm al-Qura dates. Adding a calendar means writing a `Zakah::Calendars::Base` subclass, adding a registry entry, and having a madhab name it.
 - Until a scholar confirms the day-30 convention, the team must present it as an app convention. It moves the date by one day at most and never delays the zakah (`app/models/zakah/madhabs/base.rb`).
-- A Hijri day starts at sunset, but the app maps whole Gregorian dates, so a start after maghrib may count from the day before (`calendars/base.rb`).
+- A Hijri day starts at sunset, but the app maps whole Gregorian dates, so a start after maghrib may count from the day before (`app/models/zakah/calendars/base.rb`).
 
 ## Revisit when
 

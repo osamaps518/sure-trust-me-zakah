@@ -1,26 +1,24 @@
 require "test_helper"
 
 class Demo::ZakahGeneratorTest < ActiveSupport::TestCase
+  include EntriesTestHelper
+
   setup do
     @family = Family.create!(name: "Demo Family")
     @admin_user = create_user!(@family, "demo-admin@example.com")
   end
 
   test "sets up Zakah on the default demo family with a complete hawl and answered accounts" do
-    User.find_by!(email: "user@example.com").update!(email: "existing-user@example.com")
-    default_generator = Demo::Generator.new(seed: 42)
-    %i[create_realistic_categories! create_realistic_transactions!
-       generate_budget_auto_fill! create_sample_rules! generate_goals! create_monitoring_api_key!].each do |step|
-      default_generator.stubs(step)
-    end
-    default_generator.generate_default_data!(skip_clear: true)
+    travel_to Time.utc(2026, 12, 6, 2)
+    family = generate_default_demo_family!
 
     generator = Demo::ZakahGenerator.new(seed: 42)
     generator.set_up_demo_family!
+    admin = User.find_by!(email: "user@example.com")
+    unticked = ZakahAccountSetting.accessible_for(admin).joins(:account).find_by!(accounts: { name: "Chase Premier Checking" })
+    unticked.update!(included: false)
     generator.set_up_demo_family!
 
-    admin = User.find_by!(email: "user@example.com")
-    family = admin.family
     assert admin.zakah_enabled?
     assert_not family.users.find_by!(role: "member").zakah_enabled?
     setting = admin.zakah_setting
@@ -30,7 +28,8 @@ class Demo::ZakahGeneratorTest < ActiveSupport::TestCase
 
     answers = ZakahAccountSetting.accessible_for(admin).includes(:account).index_by { |row| row.account.name }
     counted = answers.values.select(&:included).map { |row| row.account.name }
-    assert_includes counted, "Chase Premier Checking"
+    assert_not_includes counted, "Chase Premier Checking", "a rerun keeps an answer changed on the page"
+    assert_includes counted, "Ally Online Checking"
     assert_includes counted, "Deutsche Bank EUR Account"
     assert_includes counted, "Marcus High-Yield Savings"
     assert admin.accessible_accounts.exists?(name: "Nancy's Apple Cash")
@@ -51,11 +50,58 @@ class Demo::ZakahGeneratorTest < ActiveSupport::TestCase
 
     home = family.accounts.find_by!(name: "Primary Residence")
     assert_equal 1, home.valuations.opening_anchor.count
-    assert_equal Date.current - 1.year, home.opening_anchor_date
+    assert_equal Time.find_zone(family.resolved_time_zone).today - 1.year, home.opening_anchor_date
     assert_equal 340_000, home.opening_anchor_balance
 
     food = Zakah::FamilyFood.for(Money.new(1_000, family.primary_currency_code), on: Zakah::Hawl.new(admin).saved_anniversary_on)
     assert_equal 15, food.families
+  end
+
+  test "values the ISA's USD-priced holding at the demo rate, not one to one" do
+    travel_to Time.utc(2026, 12, 5, 17)
+    ExchangeRate.stubs(:provider).returns(nil)
+    Security.stubs(:provider).returns(nil)
+    family = generate_default_demo_family!
+    isa = family.accounts.find_by!(name: "Vanguard UK ISA")
+    security = Security.create!(ticker: "ZKDEMO", name: "Zakah demo fund", country_code: "US")
+    bought_on = Date.current - 10
+    (bought_on..Date.current).each do |date|
+      Security::Price.create!(security: security, date: date, price: 100, currency: "USD")
+    end
+    create_trade(security, account: isa, qty: 10, date: bought_on, price: 80, currency: "GBP")
+    Sync.create!(syncable: isa).perform
+    assert_equal 1_000, isa.holdings.find_by!(security: security, date: Date.current).amount
+
+    Demo::ZakahGenerator.new(seed: 42).set_up_demo_family!
+
+    assert_equal 800, isa.holdings.find_by!(security: security, date: Date.current).amount
+    assert_equal 800, isa.balances.find_by!(date: Date.current).end_non_cash_balance
+  end
+
+  test "a failed opening history sync surfaces, and the next run builds it" do
+    family = generate_default_demo_family!
+    generator = Demo::ZakahGenerator.new(seed: 42)
+    Account::Syncer.any_instance.stubs(:perform_sync).raises(StandardError, "materialize failed")
+
+    assert_raises(Sync::Error) { generator.set_up_demo_family! }
+
+    Account::Syncer.any_instance.unstub(:perform_sync)
+    generator.set_up_demo_family!
+
+    home = family.accounts.find_by!(name: "Primary Residence")
+    assert_equal 1, home.valuations.opening_anchor.count
+    assert_equal 340_000, home.balances.find_by!(date: home.opening_anchor_date).end_balance
+  end
+
+  test "leaves an ordinary user at the demo email alone" do
+    user = User.find_by!(email: "user@example.com")
+    preferences = user.preferences
+
+    assert_no_difference [ "ExchangeRate.count", "ZakahSetting.count", "ZakahAccountSetting.count", "Entry.count" ] do
+      Demo::ZakahGenerator.new.set_up_demo_family!
+    end
+    assert_equal preferences, user.reload.preferences
+    assert_not user.zakah_enabled?
   end
 
   test "sets up nothing when the default demo family doesn't exist" do
@@ -182,6 +228,19 @@ class Demo::ZakahGeneratorTest < ActiveSupport::TestCase
   end
 
   private
+    # Runs Sure's default demo generation without its transactions, budget,
+    # rules, goals and API key, and returns the demo family.
+    def generate_default_demo_family!
+      User.find_by!(email: "user@example.com").update!(email: "existing-user@example.com")
+      default_generator = Demo::Generator.new(seed: 42)
+      %i[create_realistic_categories! create_realistic_transactions!
+         generate_budget_auto_fill! create_sample_rules! generate_goals! create_monitoring_api_key!].each do |step|
+        default_generator.stubs(step)
+      end
+      default_generator.generate_default_data!(skip_clear: true)
+      User.find_by!(email: "user@example.com").family
+    end
+
     def zakah_demo_user(slug)
       User.find_by!(email: "zakah-#{slug}@example.com")
     end

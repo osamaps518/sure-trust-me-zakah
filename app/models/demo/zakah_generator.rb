@@ -59,24 +59,28 @@ class Demo::ZakahGenerator < Demo::Generator
   end
 
   # Turns Zakah on for the demo login (config/demo.yml) with a complete,
-  # confirmed hawl and answered accounts, gives three of its accounts a
-  # year-old opening valuation, and stores the rates the page needs. Accounts
-  # the family doesn't have are skipped. Does nothing when the demo login
-  # doesn't exist. Safe to run again: it keeps an existing setting, answers
-  # and opening valuations, and never replaces a stored rate.
+  # confirmed hawl and answered accounts, and gives three of its accounts a
+  # year-old opening valuation. It stores the rates the page needs first, then
+  # syncs every answered account the family has, so their balances are built
+  # with those rates. Accounts the family doesn't have are skipped. Does
+  # nothing when the demo login isn't the admin of a demo family. Safe to run
+  # again: it keeps an existing setting, answers and opening valuations, never
+  # replaces a stored rate, and syncs the accounts again. Raises Sync::Error
+  # when an account's balance history can't be built.
   def set_up_demo_family!
     user = User.find_by(email: Rails.application.config_for(:demo).fetch(:email))
-    return puts "  → No default demo family to set up" unless user
+    return puts "  → No default demo family to set up" unless user&.admin? && user.family.subscription&.synthetic?
 
     family = user.family
     Time.use_zone(family.resolved_time_zone) do
       puts "🌙 Setting up Zakah for #{family.name}..."
       today = Date.current
-      create_demo_family_settings!(user)
-      seed_demo_family_history!(family, today)
       seed_metal_prices!(family.primary_currency_code, Zakah::PriceHistory.recent_start(today)..today)
       seed_food_pack_rates!(Zakah::PriceHistory.recent_start(today)..today)
       seed_demo_family_fx!(today)
+      create_demo_family_settings!(user)
+      seed_demo_family_history!(family, today)
+      sync_accounts!(family.accounts.where(name: DEMO_FAMILY_ANSWERS.keys))
     end
   end
 
@@ -102,7 +106,7 @@ class Demo::ZakahGenerator < Demo::Generator
             user = family.users.find_by!(email: email)
             enable_zakah!(user)
             create_scenario!(user, slug, today)
-            sync_accounts!(family)
+            sync_accounts!(family.accounts)
           end
           puts "  → Zakah: #{name} (#{email})"
         end
@@ -123,7 +127,7 @@ class Demo::ZakahGenerator < Demo::Generator
       end
 
       user.accessible_accounts.where(name: DEMO_FAMILY_ANSWERS.keys).each do |account|
-        ZakahAccountSetting.find_or_initialize_by(user: user, account: account).update!(DEMO_FAMILY_ANSWERS.fetch(account.name))
+        ZakahAccountSetting.create_with(DEMO_FAMILY_ANSWERS.fetch(account.name)).find_or_create_by!(user: user, account: account)
       end
     end
 
@@ -132,7 +136,6 @@ class Demo::ZakahGenerator < Demo::Generator
         next if account.has_opening_anchor?
 
         create_valuation!(account, today - 1.year, DEMO_FAMILY_OPENING_BALANCES.fetch(account.name), :opening_anchor)
-        Sync.create!(syncable: account).perform
       end
     end
 
@@ -306,9 +309,10 @@ class Demo::ZakahGenerator < Demo::Generator
       )
     end
 
-    # Raises Sync::Error when an account's balance history can't be built.
-    def sync_accounts!(family)
-      family.accounts.each do |account|
+    # Syncs each account in turn. Raises Sync::Error when an account's
+    # balance history can't be built.
+    def sync_accounts!(accounts)
+      accounts.each do |account|
         sync = Sync.create!(syncable: account)
         sync.perform
         raise Sync::Error, "Could not build demo balance history for #{account.name}: #{sync.error}" unless sync.reload.completed?
