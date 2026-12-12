@@ -1,6 +1,6 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were drafted on 2026-12-12 and wait for the owner's agreement. The design (step 2) hasn't started. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress. Line numbers were read at `c62d1dd3f`.
 
 ## Problem
 
@@ -59,7 +59,7 @@ Journey builds G1, G2 and G3 of `project.md`, and the structure `project.md` giv
 The owner's answers of 2026-12-12, from the ideas round held before this spec. Step 2 writes each as a decision; they are listed here so the design starts from them.
 
 - **A due year on the card.** It is the headline, with a pay button, until a set time after the first visit that follows the anniversary (two to four weeks: step 2 picks the number). After that it is a line on the card: its amount, due since when, and the pay button. The line can't be skipped. Undoing a payment returns the year to the headline only while its time isn't up.
-- **Several unpaid years** are listed oldest first. No order of payment is enforced: any due year can be marked paid.
+- **Several unpaid years** are listed newest first. No order of payment is enforced: any due year can be marked paid.
 - **The madhab is chosen in one dialog.** On save, three choices that equal a madhab's store that madhab, and anything else stores `custom`. The four madhabs give four different combinations (`app/models/zakah/madhabs/custom.rb:8-10`), so the match is never ambiguous.
 - **Reaching nisab with a found start waiting for confirmation** is a card state of its own.
 - **Accounts never asked about.** The card says how many were added since the user chose theirs and links to the form that exists. After a reset they are asked about before Confirm is offered, because confirming overwrites the only stored start (`app/models/zakah_setting.rb:25-29`).
