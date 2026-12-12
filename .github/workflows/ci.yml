@@ -278,10 +278,12 @@ jobs:
 
   # System tests run serially (they flake when parallel workers compete for
   # the runner's CPUs), so they are split by file across several runners.
+  # The timeout allows for a private repository's runners, where a shard
+  # takes about 1.7 times as long as on a public one.
   test_system_shard:
     name: test_system (${{ matrix.shard }}/${{ strategy.job-total }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
 
     strategy:
       fail-fast: false
