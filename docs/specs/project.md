@@ -35,7 +35,100 @@ Round two is individual and due 17 December 2026. The organisers ask for a stron
 
 ## Design
 
-Not started: step 2.
+Two views: where zakah sits in Sure, and how zakah's own parts fit together. Both describe the code as it stands when this round ends. Where that differs from `main` today, the text says so.
+
+### Where zakah sits in Sure
+
+Zakah reads Sure's books and keeps its own. Sure already holds, for every account, a balance for each day, the holdings behind an investment account, and exchange rates between currencies. Zakah reads those for the accounts the signed-in user can open and has ticked as theirs. Gold and silver are read as exchange rates too: Sure's currency list has XAU and XAG (`config/currencies.yml:1275`, `:1289`), so a gram of gold is priced the way a euro is.
+
+Zakah writes in two places only:
+
+- **Its own three tables.** `zakah_settings` holds one user's madhab and hawl start, `zakah_account_settings` one user's answers about one account, and `zakah_years` one user's completed years.
+- **Sure's `exchange_rates`,** only through Sure's own importer (`ExchangeRate.import_provider_rates`), from a background job. The page queues that job when a price it needs isn't stored, and never calls a provider itself (ADR-0006).
+
+Nothing zakah does changes an account, a balance or an entry.
+
+Sure's own files know about zakah at six places. Each follows the pattern Sure uses for its own optional pages, and each does nothing while zakah is off:
+
+1. **Routes:** `resource :zakah` (`config/routes.rb:510`).
+2. **Navigation:** `zakah_nav_item` (`app/helpers/application_helper.rb:183`), listed in the layout (`app/views/layouts/application.html.erb:18`).
+3. **The toggle:** a card in Preferences (`app/views/settings/preferences/show.html.erb:349`) and the line that saves it (`app/controllers/settings/preferences_controller.rb:33`).
+4. **The user:** `zakah_enabled?`, `zakah_setting_or_default` and the associations to zakah's tables (`app/models/user.rb:44`, `:1045`).
+5. **The assistant:** `get_zakah` joins the tool list only for a user with zakah on (`app/models/assistant.rb:113`).
+6. **The demo task:** `demo_data:zakah` (`lib/tasks/demo_data.rake:53`).
+
+Beside those are what any feature adds in shared files: the schema, the locale keys for the lines above, their tests, and one link in the onboarding guide.
+
+Every zakah controller checks two switches before it does anything: preview features, then the user's own zakah toggle (`app/controllers/concerns/zakah_feature_guardable.rb:9-10`). The assistant tool checks both again when it is called (`app/models/assistant/function/get_zakah.rb:25-26`).
+
+Today there is a seventh place, and it is the one that changes Sure for people who never open the page: zakah's demo data sits inside Sure's default demo generation. #29 takes it out.
+
+```mermaid
+flowchart LR
+  subgraph Sure
+    acc[Accounts the user can open]
+    bal[Daily balances and holdings]
+    fx[Exchange rates, with gold and silver]
+    seams[Routes, navigation, toggle, assistant tool list]
+  end
+  subgraph Zakah
+    page[Zakah page]
+    tool[Assistant tool]
+    report[Zakah::Report]
+    tables[(Zakah's three tables)]
+    job[Price import job]
+  end
+  seams --> page
+  seams --> tool
+  page --> report
+  tool --> report
+  acc --> report
+  bal --> report
+  fx --> report
+  tables --> report
+  page -. queues .-> job
+  job -- Sure's importer --> fx
+```
+
+### How zakah's parts fit together
+
+The estimate is built in a line, each part reading only the ones before it:
+
+1. **The user's answers.** Their madhab or own rules, which accounts are theirs, what kind each asset is, and the day their hawl started.
+2. **The rulings.** A madhab is an object that gives every ruling with its sources (`app/models/zakah/madhabs/base.rb`). No other code states a ruling: it asks the madhab (ADR-0003).
+3. **What counts.** `Zakah::Classification` puts each account under one ruling: by its type for deposits, vehicles, crypto and pensions, and by the kind the user gave for other investments, property and other assets. The ruling says how the account counts: its full balance, its market value, its cash only, not at all, or "needs review".
+4. **Net wealth.** `Zakah::NetWealth` values every ticked account on a day in the family's currency and gives a breakdown: the zakatable total, the debts that may be deducted, and the surplus assets a Maliki sets against debt.
+5. **The nisab.** `Zakah::Nisab` values 85 g of gold and 595 g of silver on that day from stored prices and takes the lower.
+6. **The calculator.** `Zakah::Calculator` is arithmetic with no database behind it. It deducts debts the way the madhab says, compares the net with the nisab, and takes 2.5% of the whole net once a hawl has completed.
+7. **The hawl.** `Zakah::Hawl` walks the days with the calculator. It finds the day wealth first reached nisab, which the user confirms; counts one Hijri year from it in the Umm al-Qura table (ADR-0002); and applies the madhab's rule on days below nisab (ADR-0007).
+8. **The report.** `Zakah::Report` puts it together as one answer in two parts: the cycle running now, and the years already completed. The page, the history list and the assistant read the report and nothing behind it. The report reads and never writes.
+
+One rule runs through all of it: an input that is missing makes the amount unknown, with the reason named, and never zero (`Zakah::Figure`, `Zakah::Gap`, ADR-0004).
+
+Today the report differs from point 8 in two ways. It saves a completed year when the page is opened (`app/models/zakah/report.rb:96`), and it has no single answer for a completed year: the page takes last year's amount from `last_year` (`app/views/zakah/show.html.erb:13`) while the assistant reads `result` (`app/models/assistant/function/get_zakah.rb:32`). Run against the demo user on 2026-12-12 with one saved year and the next hawl pending, the page's card said due, $16,722.68, and the tool said `hawl_pending` with no mention of that year. Journey fixes both.
+
+```mermaid
+flowchart TD
+  answers[The user's answers]
+  rules[Madhab rulings, with sources]
+  classify[Classification: account to ruling]
+  wealth[Net wealth per day: total, debts, surplus]
+  nisab[Nisab per day, from gold and silver prices]
+  calc[Calculator: net after debts, against nisab, 2.5%]
+  hawl[Hawl: start, Hijri anniversary, breaks]
+  report[Report: this cycle and completed years]
+  readers[Page, history list, assistant]
+  answers --> rules
+  answers --> classify
+  rules --> classify
+  classify --> wealth
+  wealth --> calc
+  nisab --> calc
+  rules --> calc
+  calc --> hawl
+  hawl --> report
+  report --> readers
+```
 
 ## Decisions
 
