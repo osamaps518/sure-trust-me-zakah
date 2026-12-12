@@ -22,7 +22,7 @@ Along the user's way, in order:
 9. **Asking the assistant.** Its tool returns the anniversary but not the days left, and is told never to calculate (`app/models/assistant/function/get_zakah.rb:10`, `:59-68`). The ask button sends the same question in every state (`config/locales/views/zakah/en.yml:9`).
 10. **On a phone.** Nothing links to the page below the `lg` width (`app/helpers/application_helper.rb:193`; `project.md`, Assumptions), and nobody has opened it at that width.
 
-Point 5's disagreement was run on 2026-12-12 (`project.md`, D4). The rest is read from the code. The false reset in point 7 and the years that can't be paid weren't reproduced: step 2 reproduces them.
+Point 5's disagreement was run on 2026-12-12 (`project.md`, D4). Point 7's false reset, its years that can't be paid and its ignored date were reproduced the same day, and point 10 was checked in a browser at 390 px (Assumptions). The rest is read from the code.
 
 ## Goals
 
@@ -52,7 +52,7 @@ Journey builds G1, G2 and G3 of `project.md`, and the structure `project.md` giv
 - Each row of J1's table has a test of what the card leads with.
 - For the same user and day, the card and the assistant's tool name the same state. The case in D4's evidence (one saved year, the next hawl pending) no longer disagrees.
 - A test shows that opening the page and calling the tool write no zakah row.
-- The false reset and the unpayable years of point 7 are reproduced before the build, and can't be reproduced after it.
+- The false reset and the unpayable years of point 7, reproduced before the build (Assumptions), can't be reproduced after it.
 
 ### Already decided
 
@@ -83,13 +83,30 @@ The owner's answers of 2026-12-12, from the ideas round held before this spec. S
 - Performance work beyond what D4 and D6 remove (`project.md`, Non-goals).
 - Year comparison, monthly savings and a printed report, from the team round's list of later features.
 
+## Assumptions
+
+Checked on 2026-12-12, before the design, on the code at `c62d1dd3f`. The reproductions are one throwaway test file, run in the dev container: 6 runs, 20 assertions, no failures. The phone check is a throwaway system test in headless Chrome at 390 x 844. Both files, their output and the screenshots are kept outside the repo, in the owner's `journey-design/` folder.
+
+- **Money moved into an account the user was never asked about resets the hawl.** Checking holds 10,000 from a confirmed start, and on one day 9,800 moves to a new, unticked account. The report says the hawl reset that day, net 200 against a nisab of 595, and the status is below nisab. With the new account ticked, the same data gives no reset and a running hawl on 10,000.
+- **A truthful old start date saves a year for each anniversary, and the older ones can't be paid.** A start four years back, on an account whose history in Sure starts 90 days ago: one read with `roll_over` saved four years. The three older ones have no amount and `mark_paid` returns false.
+- **A year can be recorded as due though most of its days couldn't be valued.** The fourth year of that case was recorded as due, 250, with a history that covers its last 31 days only. A day that can't be valued never breaks the hawl (`app/models/zakah/hawl.rb:123-127`).
+- **A drop below nisab in a year older than the price window isn't seen.** This is the audit's finding, and the one `project.md` asks about recording several past years in one run. A confirmed start two and a half years back, with a month at 100 inside the first year. With gold and silver prices stored as the page's import asks for them, the last year and the old anniversary only (`app/models/zakah/price_history.rb:50-63`), both completed years were recorded as due and no reset was reported. With a price stored for every day, the same data gives a reset on the day of the drop and no recorded year.
+- **A start date before the latest saved year is saved and ignored.** The form's save returned true and stored the date, and the walk still started at the saved year's anniversary.
+- **A recorded year can be worked out again while its row exists,** two years back too: `Zakah::Hawl.new(user, saved_before:)` gave the older of two saved years its own start, its anniversary and the amount in its row (`app/models/zakah/hawl.rb:43-48`). Open question 1 leaned on this.
+- **At 390 px the page doesn't scroll sideways, and the summary card fits.** In three states (first visit, hawl running, a year due) the card is 351 px wide and nothing in it passes its edge. While the hawl runs, the headline date wraps to two lines.
+- **The accounts form doesn't fit at 390 px.** Its assets table is 383 px wide in a 335 px box, so 48 px of the Kind column sit behind a sideways scroll, and Save is below the first screen. The start-date dialog fits.
+- **No visible link leads to the page at 390 px.** The page has one link to `/zakah`, in the desktop sidebar, which is hidden below `lg`. The bottom bar has six entries (Home, Transactions, Bills, Reports, Plan, Assistant), the drawer lists accounts only, and the user menu has Settings, Changelog, Contact and Log out.
+- [UNVERIFIED] A real phone. Headless Chrome has no touch and draws a 15 px scrollbar, so a phone has slightly more room than measured. The owner checks the built card on a phone before the batch that builds it is merged.
+- [UNVERIFIED] That hovering the nav link prefetches the page (the audit's F6). `project.md` D6 accepts a prefetch queueing the recording job, so nothing depends on it.
+- Not measured: the audit's finding that the walk runs twice per load from the second year on (`app/models/zakah/report.rb:50-54`, `:72-87`). D4 and D6 remove the second walk: a recorded year is read from its row.
+
 ## Open questions
 
 Step 2 decides these. None of them holds up step 1.
 
-1. **Correcting a recorded, unpaid year:** D6's Recalculate as written (every affected year previewed before saving), or a preview of that one year, after which its row and the unpaid rows after it are deleted and the recording service writes them again. The walk can already run as if a year weren't saved (`app/models/zakah/hawl.rb:43-48`).
+1. **Correcting a recorded, unpaid year:** D6's Recalculate as written (every affected year previewed before saving), or a preview of that one year, after which its row and the unpaid rows after it are deleted and the recording service writes them again. The walk can already run as if a year weren't saved (Assumptions).
 2. **How long a due year stays the headline:** two to four weeks from the first visit after its anniversary.
 3. **Whether the recording service waits while there are accounts the user was never asked about,** as it waits for prices. Mark paid would still record.
 4. **How a phone reaches the page.**
 5. **What the year's row holds,** column by column (D6 says what, not how).
-6. **Three assumptions `project.md` leaves to this design to check:** that Sure's layout is good enough at phone width for the page, the audit's findings about the year rollover, and whether recording several past years in one run can miss a drop below nisab between them.
+6. **What a recorded year says about days that couldn't be valued.** Today such a day never breaks the hawl, so a year is recorded as due without a word when most of its days are unknown, or when a drop sits where no price is stored (Assumptions). The choices to weigh: import prices for every day of a year before recording it, or record it and say how many of its days weren't checked.
