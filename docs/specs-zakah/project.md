@@ -41,11 +41,12 @@ Two views: where zakah sits in Sure, and how zakah's own parts fit together. Bot
 
 Zakah reads Sure's books and keeps its own. Sure already holds, for every account, a balance for each day, the holdings behind an investment account, and exchange rates between currencies. Zakah reads those for the accounts the signed-in user can open and has ticked as theirs. Gold and silver are read as exchange rates too: Sure's currency list has XAU and XAG (`config/currencies.yml:1275`, `:1289`), so a gram of gold is priced the way a euro is.
 
-For a user, zakah writes in three places only:
+For a user, zakah writes in four places only:
 
 - **Its own three tables.** `zakah_settings` holds one user's madhab and hawl start, `zakah_account_settings` one user's answers about one account, and `zakah_years` one user's completed years. The page queues a job that records a completed year (D6).
 - **Sure's `exchange_rates`,** only through Sure's own importer (`ExchangeRate.import_provider_rates`), from a background job. The page queues that job when a price it needs isn't stored, and never calls a provider itself (ADR-0006).
 - **One key in the user's preferences,** `zakah_enabled`, saved by Sure's own preferences form (`app/controllers/settings/preferences_controller.rb:33-34`).
+- **Sure's debug log,** one row when a price import fails, through Sure's own `DebugLogEntry.capture` (`app/jobs/zakah/price_history_import_job.rb:12`).
 
 Nothing zakah does for a user changes an account, a balance or an entry. The demo task is a developer's command and the one exception: `demo_data:zakah` creates demo accounts and entries and inserts rates directly (`app/models/demo/zakah_generator.rb:178`, `:293`, `:306`).
 
@@ -120,7 +121,7 @@ Beside a due amount the page shows a charity estimate: how many families the amo
 
 One rule runs through all of it: an input that is missing makes the amount unknown, with the reason named, and never zero (`Zakah::Figure`, `Zakah::Gap`, ADR-0004).
 
-Today the report differs from point 8 in two ways. It saves a completed year when the page is opened (`app/models/zakah/report.rb:96`), and it has no single answer for a completed year: the page takes last year's amount from `last_year` (`app/views/zakah/show.html.erb:13`) while the assistant reads `result` (`app/models/assistant/function/get_zakah.rb:32`). Run against the demo user on 2026-12-12 with one saved year and the next hawl pending, the page's card said due, $16,722.68, and the tool said `hawl_pending` with no mention of that year. Journey fixes both.
+Today the report differs from point 8 in two ways. It saves a completed year when the page is opened (`app/models/zakah/report.rb:96`), and it has no single answer for a completed year: the page takes last year's amount from `last_year` (`app/views/zakah/show.html.erb:13`) while the assistant reads `result` (`app/models/assistant/function/get_zakah.rb:32`). Run against the demo user on 2026-12-12 with one saved year and the next hawl pending, the page's card said due, $16,722.68, and the tool said `hawl_pending` with no mention of that year. Two readers also reach past the report: the page's helper asks `Zakah::FamilyFood` itself (`app/helpers/zakah_helper.rb:189`), and the assistant's tool lists the unticked accounts with its own query (`app/models/assistant/function/get_zakah.rb:74-78`). Journey fixes all four.
 
 ```mermaid
 flowchart TD
@@ -189,19 +190,20 @@ These are the project's decisions.
 
 ### D5. Zakah's direct reads of Sure's internals stay where they are, and each rule it copies gets a guard test that asks Sure and zakah the same question
 
-- **Why:** zakah queries Sure's tables itself and copies seven of Sure's private rules:
+- **Why:** zakah queries Sure's tables itself and copies eight of Sure's private rules:
   1. Which entries the balance sync reads, and drops for lack of a rate: `MissingRates.entries_since` (`app/models/zakah/net_wealth/missing_rates.rb:26-38`, copying `app/models/balance/sync_cache.rb:143-146`).
   2. A trade's or a security's price that can't be converted keeps its number: `MissingRates.trades_since` and `prices_since` (`app/models/zakah/net_wealth/missing_rates.rb:40-70`, copying `app/models/holding/portfolio_cache.rb:52-56`).
   3. A holding with no rate is valued one to one inside the balance row (`app/models/zakah/net_wealth.rb:208-217`, copying `app/models/balance/sync_cache.rb:67-77`).
   4. Balance rows are read in the account's own currency (`app/models/zakah/net_wealth/history.rb:45-48`, which says it follows `Balance::ChartSeriesBuilder`).
   5. When an account's first row starts from a recorded balance and when from an assumed zero (`app/models/zakah/net_wealth/history.rb:71-87`, copying `Balance::ForwardCalculator#opening_starting_balances`, `app/models/balance/forward_calculator.rb:110`).
   6. The nearest stored rate within the lookback (`app/models/zakah/rates.rb:5`, `:63-70`, copying `app/models/exchange_rate/provided.rb:38`, `:61-64`).
-  7. Which accounts are pensions: `Zakah::Classification.pension?` (`app/models/zakah/classification.rb:6`, `:34-36`).
+  7. Cash an investment account holds as a cash security is counted with its holdings, not its cash (`app/models/zakah/net_wealth.rb:201-206`, `app/models/zakah/net_wealth/history.rb:95-99`, relying on `app/models/balance/base_calculator.rb:74-76`).
+  8. Which accounts are pensions: `Zakah::Classification.pension?` (`app/models/zakah/classification.rb:6`, `:34-36`).
 
   If Sure changes one of those rules, zakah would show a confident number that is wrong, with no error. The tests of these classes can't notice: they write balance rows by hand and never run Sure's sync (`test/models/zakah/net_wealth_test.rb:153-171`). The demo generator's test does run it (`test/models/demo/zakah_generator_test.rb:72`), but it checks the demo's holdings and balances, not these rules. Only the pension rule is checked against Sure's own list today (`test/models/zakah/classification_test.rb:42-54`). The guard tests also check something nobody has checked yet: that the copies match Sure as it is now. Any later code that copies one of Sure's rules writes its own guard test.
 - **Rejected:** an adapter layer, one file that is the only zakah code allowed to query Sure's tables. It would not make the numbers right: a copy inside it is still out of date until someone notices. And it would put unrelated questions (balances, dropped entries, prices, rates, pensions) in one file only because they all touch Sure, when each read now sits beside the only code that uses it.
 - **Rejected:** naming the rules in the design doc and nothing else, because a manual recheck is easy to skip.
-- **Cost:** six tests to write (the pension one exists), and one of them may fail and show a real difference to fix.
+- **Cost:** seven tests to write (the pension one exists), and one of them may fail and show a real difference to fix.
 - **Confirmed by:** review only
 - **Revisit when:** newer upstream Sure is merged into this copy.
 - **Built:** -
@@ -212,34 +214,36 @@ These are the project's decisions.
 
   **What a row holds.** The year's outcome (due, nothing due, or unknown), its amount, and how the amount was reached: the rules applied, the nisab, the net, the debts deducted, and each counted account's name, kind, treatment and value. These are copies, not links, so an account deleted later keeps its line in the year. Today a row holds only the amount, its currency and `paid_at` (`db/schema.rb:3201-3210`); the columns are Journey's to shape.
 
-  **What writes it.** One service. It takes each completed year that has no row, oldest first, values it from the stored balances and prices of its anniversary day (`app/models/zakah/net_wealth.rb:184-189`) with the user's answers as they are when it runs, and saves it. The unique index makes a second run harmless (`db/schema.rb:3209`). Four things call it:
-  1. A job the page queues when its read finds a completed year with no row, the way the page already queues the price import (`app/models/zakah/price_history.rb:104-120`).
-  2. The request that changes the hawl start, before it changes it. The start is one overwritten date (`app/models/zakah_setting.rb:25-29`), so a year not yet recorded could not be worked out afterwards.
+  **What writes it.** One service. It takes each completed year that has no row, oldest first, values it from the stored balances and prices of its anniversary day (`app/models/zakah/net_wealth.rb:184-189`) with the user's answers as they are when it runs, and saves it. The unique index makes a second run harmless (`db/schema.rb:3209`). It works in the family's time zone, as the assistant's tool does by hand (`app/models/assistant/function/get_zakah.rb:28`): a job doesn't get the zone a request has (`app/controllers/concerns/localize.rb:114-116`), and without it a family ahead of UTC would find nothing to record on the anniversary's first hours. It doesn't record a year while the prices its days need are being imported, as today (`app/models/zakah/report.rb:89-93`). Four things call it:
+  1. A job the page queues when its read finds a completed year with no row, the way the page already queues the price import (`app/models/zakah/price_history.rb:104-120`). Any read of the page queues it, Turbo's prefetch included, which loads a link when the pointer enters it ([Turbo handbook](https://turbo.hotwired.dev/handbook/drive); turbo-rails 2.0.16, `Gemfile.lock:874`; `app/views/layouts/shared/_nav_item.html.erb:3` doesn't turn it off). PROPOSED, not yet agreed: that is accepted, because the year is valued as of its anniversary whenever the job runs, and the visit that follows would have queued it a moment later.
+  2. The request that changes the hawl start. PROPOSED, not yet agreed: a new start after the latest completed anniversary begins a new hawl, as after a reset. The completed years with no row are recorded first, because the start is one overwritten date (`app/models/zakah_setting.rb:25-29`) and they could not be worked out afterwards. A new start on or before that anniversary is a correction: nothing is recorded first, and the unpaid years are walked again from the new date, as Recalculate does. A date before a paid year's anniversary is refused, with the reason. Today such a date is saved and then ignored, because the walk takes the later of the user's date and the latest saved year (`app/models/zakah/hawl.rb:57`), and the form still says saved (`app/controllers/zakah/hawl_controller.rb:13-14`).
   3. Mark paid, when the year isn't recorded yet. If the recorded amount differs from the one the user was shown, the page asks again instead of marking it.
   4. Recalculate, below.
 
-  **Until it is recorded,** the report works the year out on the read and marks it provisional, and the page and the assistant say so.
+  **Until it is recorded,** the report works the year out on the read and marks it provisional, and the page and the assistant say so. PROPOSED, not yet agreed: the report doesn't go past a year with no row. It shows the oldest one as provisional and works out what follows only once that year is recorded, which is how the walk behaves today before a year is saved (`app/models/zakah/hawl.rb:54-58`, `:94-100`). Mark paid names a year by its anniversary, so it works for a year with no row; today the route takes a row id (`config/routes.rb:517-519`, `app/controllers/zakah/payments_controller.rb:22`).
 
-  **Once recorded, it is fixed.** A change to the user's ticks, kinds or madhab, or to balances in Sure, doesn't change it. Two things do: the paid mark, and Recalculate. Recalculate is the user's own action on an unpaid year: it records that year, and the unpaid years after it, again, with their answers as they are now. It is how a forgotten account gets into a year already recorded. A paid year is locked: its amount never changes (`app/models/zakah_year.rb:14`), and undoing the payment clears `paid_at` and keeps the record.
+  **Once recorded, it is fixed.** A change to the user's ticks, kinds or madhab, or to balances in Sure, doesn't change it. Two things do: the paid mark, and Recalculate. Recalculate is the user's own action on an unpaid year, and how a forgotten account gets into a year already recorded. PROPOSED, not yet agreed: it walks that year again from its start with their answers as they are now, and the unpaid years after it, and shows the result before saving it. The result is a new amount, nothing due, unknown, or that the hawl broke on a day (under three of the madhabs any valued day below nisab breaks it, `app/models/zakah/madhabs/base.rb:109`). In that last case the year and the unpaid years after it are removed and the page shows the reset. Recalculate isn't offered for a year that has a paid year after it: the user undoes that payment first. A paid year is locked: its amount never changes (`app/models/zakah_year.rb:14`), and undoing the payment clears `paid_at` and keeps the record.
+
+  **A year recorded as unknown isn't fixed yet.** PROPOSED, not yet agreed: while it is unpaid, a later run of the service gives it its outcome once that can be worked out, as rows do today (`app/models/zakah_year.rb:10-14`), and the page queues the job for such a year as it does for one with no row. Otherwise a year first read before its prices arrived would stay unknown until the user found Recalculate.
 
   **Rows saved before this decision** keep their amounts and paid marks. They have no record of what counted, and the page says so. The dev database holds one such row, unpaid with an amount (checked on 2026-12-12).
 
-  **PROPOSED, not yet agreed: a year that completes with nothing due.** Under the Hanafi rule a year can reach its anniversary below nisab (`test/models/zakah/hawl_test.rb:266-278`). Today it is never saved, so the page stays on that anniversary (`app/models/zakah/report.rb:94`). The project's own Hanafi source says the anniversary is then lost and a new one starts when nisab is next reached ([IslamicPortal 175831](https://islamqa.org/hanafi/islamicportal/175831/wealth-decreases-to-less-than-nisab-during-the-year/)). So the year is recorded as nothing due, with no pay button, it never starts the next year, and the page goes back to finding a start for the user to confirm.
+  **PROPOSED, not yet agreed: a year that completes with nothing due.** Under the Hanafi rule a year can reach its anniversary below nisab (`test/models/zakah/hawl_test.rb:266-278`). Today it is never saved, so the page stays on that anniversary (`app/models/zakah/report.rb:94`). The project's own Hanafi source says the anniversary is then lost and a new one starts when nisab is next reached ([IslamicPortal 175831](https://islamqa.org/hanafi/islamicportal/175831/wealth-decreases-to-less-than-nisab-during-the-year/)). So the year is recorded as nothing due, with no pay button, it never starts the next year, and the page goes back to finding a start for the user to confirm. The finder looks only at days after that anniversary. Today it passes over a low that doesn't break the hawl (`app/models/zakah/hawl.rb:134-156`), so it would propose a start from before the lost anniversary, the opposite of the source.
 
   Codex reviewed the question on 2026-12-12, free to keep the first version or propose another, and also picked the fixed year with its record.
 - **Rejected:**
-  - Worked out until paid, with no row for an unpaid year (this decision's first version). The spec review found that an unpaid year vanished when the start date changed; that the chaining through rows had to be rebuilt in memory, with no row id to pay by; that an account removed in Sure lowered the year without a word (`app/models/zakah/net_wealth.rb:96`); and that an undone payment and the rows already saved made a second kind of unpaid year it had no rule for.
-  - The page view saving the year, as today (`app/models/zakah/report.rb:91-96`): G2. And Turbo prefetches a link when the pointer enters it ([Turbo handbook](https://turbo.hotwired.dev/handbook/drive); turbo-rails 2.0.16, `Gemfile.lock:874`; nothing turns it off for the nav), so pointing at the Zakah link would be enough to fix a year.
+  - Worked out until paid, with no row for an unpaid year (this decision's first version). The spec review found that an unpaid year vanished when the start date changed; that every unpaid year had to be chained in memory on every read, where the code chains through rows; that an account removed in Sure lowered the year without a word (`app/models/zakah/net_wealth.rb:96`); and that an undone payment and the rows already saved made a second kind of unpaid year it had no rule for.
+  - The page view saving the year, as today (`app/models/zakah/report.rb:91-96`): G2. It puts the write inside a page request, with up to ten walks when years were missed (`app/models/zakah/report.rb:4`, `:21-25`), and it makes the report a writer for the page and a reader for the assistant.
   - A scheduled job in Sure's `config/schedule.yml` (Codex's pick): it adds a 16th file to the seam list and records for users who aren't looking. The page-queued job adds no seam and records at the first visit after the anniversary, which is the first time the figure is read.
   - Only the user's own requests recording it, with no job: saving the accounts form is one of those requests, so the year would be fixed with the old ticks a moment before the user's correction applied. And for someone who only reads, no year would ever be recorded.
-  - Letting the user choose which accounts counted in each past year (the owner's idea), in this round: taking an account in or out can change whether nisab was met on the anniversary, which puts the next year's start in doubt, so it is a new walk of the year, not a new sum. Recalculate covers the forgotten account. It is listed under Extras.
+  - Letting the user choose which accounts counted in each past year (the owner's idea), in this round: each year would need its own stored set of accounts and kinds, a screen to edit it, and a walk that reads that set instead of the user's answers. Recalculate covers the forgotten account with the answers and the walk that exist. It is listed under Extras.
   - No correction at all, the figure shown "as recorded" (Codex's pick): this page's user opens it a few times a year, so their ticks are most likely out of date on the day a year is recorded.
   - A separate "record this year" button (Codex's first design): the user shouldn't have to ask for the record of a debt.
   - A date on each tick: when an account was ticked doesn't say when the money was held. A forgotten account and a new one are both ticked late.
 - **Cost 1:** a recorded year doesn't follow a later correction in Sure by itself. The user recalculates an unpaid year, and has to undo a paid one first. Accepted by the owner on 2026-12-12.
-- **Cost 2:** recording by itself needs Sure's worker (its example compose file runs one, `compose.example.yml:131-133`). Without it a completed year stays provisional until the user marks it paid, recalculates or changes the start.
+- **Cost 2:** recording by itself needs Sure's worker (its example compose file runs one, `compose.example.yml:131-133`). Without it a completed year stays provisional, and the page stays on it, until the user marks it paid or starts a new hawl.
 - **Cost 3:** a provisional year still follows the user's current answers and accounts, because ticks and kinds carry no dates (`db/schema.rb:3175-3187`). An account removed in Sure between the anniversary and the first visit is missing from the record. Accepted: the first visit closes that gap.
-- **Cost 4:** Recalculate can turn a known amount into an unknown one. An account ticked since, whose history in Sure starts after the anniversary from a balance and not from a recorded zero, has no known value that day (`app/models/zakah/net_wealth.rb:226-237`), and a year with an unknown amount can't be marked paid (`app/models/zakah_year.rb:30-34`). The app can't tell a new account from an old one entered late, and its rule is never to assume zero (ADR-0004). Journey's design decides whether the user sees the new figure before it replaces the old one, and what Recalculate does for a year that has a paid year after it.
+- **Cost 4:** Recalculate can turn a known amount into an unknown one. An account ticked since, whose history in Sure starts after the anniversary from a balance and not from a recorded zero, has no known value that day (`app/models/zakah/net_wealth.rb:226-237`), and a year with an unknown amount can't be marked paid (`app/models/zakah_year.rb:30-34`). The app can't tell a new account from an old one entered late, and its rule is never to assume zero (ADR-0004). The user sees that result before it replaces the old one.
 - **Confirmed by:** review only (Journey's criteria pass sets the tests).
 - **Revisit when:** there is time left in this round for per-year accounts, or a year has to be corrected after it is paid.
 - **Built:** -
@@ -262,7 +266,7 @@ What always holds:
 - An unknown amount is never zero (ADR-0004).
 - No GET and no assistant call writes a zakah table. Queueing a job from the page stays, for the price import (ADR-0006) and for recording a year (D6): it writes cache keys and a job, not a table (`app/models/zakah/price_history.rb:104-120`). Not true on `main` today; Journey makes it true.
 - A year is saved once per user and anniversary (unique index, `db/schema.rb:3209`), a paid year's amount never changes (`app/models/zakah_year.rb:14`), and paying never moves a hawl date (`app/models/zakah/hawl.rb:51-58`).
-- A recorded year changes only by its paid mark, or by the user's Recalculate while it is unpaid (D6).
+- A recorded year with a known outcome changes only by its paid mark, or by the user's own Recalculate or correction of the start while it is unpaid (D6).
 - Sure's files outside the pinned list don't mention zakah, and a listed file's number of zakah lines changes only together with the test (D3).
 - No migration touches a table zakah didn't create.
 
@@ -270,8 +274,10 @@ What always holds:
 |---|---|
 | Zakah or preview features is off | Every zakah controller redirects to the dashboard with a notice, the nav entry is hidden, and the assistant has no zakah tool; a direct tool call returns an error (`app/controllers/concerns/zakah_feature_guardable.rb:16-28`, `app/helpers/application_helper.rb:184`, `app/models/assistant.rb:113`, `app/models/assistant/function/get_zakah.rb:25-26`). |
 | A price or rate the estimate needs isn't stored | The amount is unknown with the reason named, the import is queued, and the page says prices are being prepared. It never calls a provider itself (ADR-0006). |
-| The background worker isn't running | Prices stay missing and the estimate stays incomplete; the page stops saying "preparing" after 15 minutes and may queue again after 6 hours (`app/models/zakah/price_history.rb:4-7`). A completed year stays provisional until the user marks it paid, recalculates or changes the start, each of which records it in that request (D6, cost 2). |
-| The user confirms or edits the hawl start while a completed year has no row | The year is recorded first, in the same request, so it can't be lost with the old date (D6). |
+| The background worker isn't running | Prices stay missing and the estimate stays incomplete; the page stops saying "preparing" after 15 minutes and may queue again after 6 hours (`app/models/zakah/price_history.rb:4-7`). A completed year stays provisional, and the page stays on it, until the user marks it paid or starts a new hawl, each of which records it in that request (D6, cost 2). |
+| The user confirms a new hawl start, after the latest completed anniversary, while a completed year has no row | The year is recorded first, in the same request, so it can't be lost with the old date (D6). |
+| The user corrects the hawl start to a date on or before a completed year's anniversary | The unpaid years are walked again from the new date. A date before a paid year's anniversary is refused, with the reason (D6). |
+| A year is first read before the prices of its days have arrived | It isn't recorded while they are importing. If it is recorded as unknown, a later run gives it its outcome (D6). |
 | An account that counted in a recorded year is deleted, disabled or unshared | The year keeps its amount and that account's saved line (D6). |
 | The same happens before the year is recorded | The account is missing from the record. Accepted (D6, cost 3). |
 | The user recalculates an unpaid year after ticking an account with no known balance on its anniversary | That year's amount becomes unknown and can't be marked paid until the account's earlier history is entered in Sure. Accepted (D6, cost 4). |
@@ -294,7 +300,14 @@ What always holds:
 
 ## Open questions
 
-1. D6's line on a year that completes with nothing due is PROPOSED and waits for the owner's yes.
+Six lines in D6 are marked PROPOSED and wait for the owner's yes. All came from the second spec review:
+
+1. A year that completes with nothing due, and where the finder looks afterwards.
+2. Recalculate walks the year again, shows the result first, can remove a year whose hawl broke, and isn't offered before a paid year.
+3. A change of the hawl start is either a new hawl or a correction, by its date.
+4. The report doesn't go past a year with no row, and Mark paid names a year by its anniversary.
+5. A year recorded as unknown takes its outcome on a later run.
+6. A prefetch of the page can queue the recording job.
 
 ## Features
 
@@ -309,7 +322,7 @@ Before the features, one batch with no spec: green CI and the records in the rep
    - A due year is the card's headline, with a pay button. Paying moves it to the history list and the headline returns to the running hawl; undoing brings it back.
    - A set time after the anniversary (two to four weeks; Journey picks the number) an unpaid year moves to the history list, and the card keeps one line for each unpaid year: its amount, due since when, and the pay button. There is no way to skip that line; this can be looked at again if it proves a nuisance.
    - A year not yet recorded is labelled provisional. A recorded year shows what counted in it, read-only, and an unpaid one can be recalculated (D6).
-   - It builds D3's test, D4, D5's six guard tests, D6, and the removal of the two unused associations.
+   - It builds D3's test, D4, D5's seven guard tests, D6, and the removal of the two unused associations.
    - Its design decides how a phone reaches the page (Assumptions).
 2. **Extras** (milestone at approval), started only if Journey is merged by 15 December: choosing which accounts counted in a past year (D6), paying in advance, the assistant answering madhab questions from sources instead of from memory, and the rest of the phone layout, beyond Journey's summary card. Each is weighed against the brief's "not about new features" before it is designed.
 
