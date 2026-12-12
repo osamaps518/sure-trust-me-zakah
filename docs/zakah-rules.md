@@ -168,3 +168,5 @@ Charity figures, not fiqh rulings:
 | The AI chat tool | `app/models/assistant/function/get_zakah.rb` |
 
 A new rule should be a ruling with its sources in a madhab profile, and the code should read the ruling instead of hard-coding it. Update this page in the same pull request.
+
+Why the main design decisions were made, and what was turned down, is recorded in [`docs/adr-zakah/`](adr-zakah/).
