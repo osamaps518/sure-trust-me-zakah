@@ -25,7 +25,6 @@ class Demo::GeneratorTest < ActiveSupport::TestCase
         assert user.show_ai_sidebar?, "#{user.role} should start with the AI sidebar open"
         assert user.preview_features_enabled?, "#{user.role} should have preview access"
       end
-      assert_not family.users.find_by!(role: "member").zakah_enabled?
     end
   end
 
@@ -48,19 +47,31 @@ class Demo::GeneratorTest < ActiveSupport::TestCase
     assert_equal 1, item.syncs.count, "the item sync fills in the real balances"
   end
 
-  test "default demo data stores the food pack's rate for the hawl anniversary offline" do
+  test "default demo data writes no exchange rates" do
     User.find_by!(email: "user@example.com").update!(email: "existing-user@example.com")
     generator = Demo::Generator.new(seed: 42)
-    %i[create_realistic_categories! create_realistic_accounts! create_realistic_transactions!
+    %i[create_realistic_categories! create_realistic_transactions!
+       generate_budget_auto_fill! create_sample_rules! generate_goals! create_monitoring_api_key!].each do |step|
+      generator.stubs(step)
+    end
+
+    assert_no_difference "ExchangeRate.count" do
+      generator.generate_default_data!(skip_clear: true)
+    end
+  end
+
+  test "default demo data leaves the 401(k) without a subtype" do
+    User.find_by!(email: "user@example.com").update!(email: "existing-user@example.com")
+    generator = Demo::Generator.new(seed: 42)
+    %i[create_realistic_categories! create_realistic_transactions!
        generate_budget_auto_fill! create_sample_rules! generate_goals! create_monitoring_api_key!].each do |step|
       generator.stubs(step)
     end
 
     generator.generate_default_data!(skip_clear: true)
 
-    user = User.find_by!(email: "user@example.com")
-    food = Zakah::FamilyFood.for(Money.new(1_000, user.family.primary_currency_code), on: Zakah::Hawl.new(user).saved_anniversary_on)
-    assert_equal 15, food.families
+    family = User.find_by!(email: "user@example.com").family
+    assert_nil family.accounts.find_by!(name: "Vanguard 401(k)").accountable.subtype
   end
 
   test "production sample reset includes Wallet in the normal accounts and transactions phases" do
@@ -292,176 +303,7 @@ class Demo::GeneratorTest < ActiveSupport::TestCase
       "the extra payment must bring the student loan's payoff forward"
   end
 
-  test "default demo turns on Zakah for the admin with a complete hawl and answered accounts" do
-    @family.update!(currency: "USD")
-    generator = Demo::Generator.new(seed: 42)
-    generator.send(:create_realistic_accounts!, @family)
-    generator.send(:create_zakah_settings!, @family)
-    generator.send(:create_zakah_settings!, @family)
-
-    @admin_user.reload
-    assert @admin_user.zakah_enabled?
-    setting = @admin_user.zakah_setting
-    assert_equal "maliki", setting.madhab
-    assert setting.hawl_confirmed_at
-    assert_operator setting.hawl_start_on, :<, 354.days.ago.to_date, "the demo hawl must be complete"
-
-    answers = ZakahAccountSetting.accessible_for(@admin_user).includes(:account).index_by { |row| row.account.name }
-    counted = answers.values.select(&:included).map { |row| row.account.name }
-    assert_includes counted, "Chase Premier Checking"
-    assert_includes counted, "Deutsche Bank EUR Account"
-    assert_includes counted, "Marcus High-Yield Savings"
-    assert @admin_user.accessible_accounts.exists?(name: "Nancy's Apple Cash")
-    assert_not_includes counted, "Nancy's Apple Cash"
-    assert_equal "trading", answers["Charles Schwab Brokerage"].asset_kind
-    assert_equal "mutual_fund", answers["Vanguard UK ISA"].asset_kind
-    assert answers["Primary Residence"].included
-    assert_equal "not_for_resale", answers["Primary Residence"].asset_kind
-    assert_equal "personal_need", answers["Primary Residence"].debt_offset
-    assert answers["2016 Honda Accord"].included
-    assert_equal "personal_need", answers["2016 Honda Accord"].debt_offset
-    assert answers["2021 Tesla Model 3"].included
-    assert_equal "surplus", answers["2021 Tesla Model 3"].debt_offset
-    assert answers["Car Loan"].included
-    vanguard = @family.accounts.find_by!(name: "Vanguard 401(k)")
-    assert_equal "401(k)", vanguard.short_subtype_label
-    [ "Vanguard 401(k)", "Fidelity Roth IRA", "Fidelity HSA Investment" ].each do |name|
-      assert_nil answers[name], "#{name} should start unselected"
-    end
-    ZakahAccountSetting.create!(user: @admin_user, account: vanguard, included: true)
-    line = Zakah::NetWealth.new(@admin_user).on(Date.current).lines.find { |row| row.account == vanguard }
-    assert_includes line.gaps.map(&:reason), :needs_review
-  end
-
-  test "Zakah demo families materialize balances for all nine scenarios and preserve existing rows" do
-    travel_to Time.utc(2026, 12, 5, 17)
-    today = Date.current
-    quote = ExchangeRate.create!(from_currency: "XAG", to_currency: "USD", date: today, rate: 34)
-    generator = Demo::Generator.new(seed: 42)
-    generator.generate_zakah_scenarios!
-
-    equality_user = zakah_demo_user("at-nisab")
-    equality_hawl, equality_net, equality_result = zakah_estimate(equality_user, today)
-    anniversary = equality_hawl.anniversary_on
-    assert_operator anniversary, :<, today, "the existing fractional-cent quote requires an earlier anniversary"
-    assert_equal :due, equality_result.status
-    assert_equal BigDecimal("654.50"), equality_hawl.valuation_nisab.threshold.amount
-    assert_equal equality_hawl.valuation_nisab.threshold, equality_net.net.amount
-    assert_equal BigDecimal("16.36"), equality_result.due.amount
-    assert_equal equality_net.net.amount.amount, equality_user.family.accounts.sole.balances.find_by!(date: anniversary).end_balance
-
-    below_user = zakah_demo_user("one-cent-below")
-    below_hawl, _, below_result = zakah_estimate(below_user, today)
-    assert_equal :below_nisab, below_result.status
-    assert_nil below_result.due
-    assert_equal anniversary, below_hawl.reset.on
-    assert_equal equality_net.net.amount.amount - BigDecimal("0.01"), below_hawl.reset.net.amount
-    assert below_hawl.below_nisab_today
-
-    _, debt_net, debt_result = zakah_estimate(zakah_demo_user("debts-exceed-assets"), today)
-    assert_equal :below_nisab, debt_result.status
-    assert_equal 1_500, debt_net.deductible.amount.amount
-    assert debt_net.net.amount.zero?
-
-    composition, composition_net, composition_result = zakah_estimate(zakah_demo_user("debt-composition"), today)
-    breakdown = composition.valuation_breakdown
-    assert_equal 20_000, breakdown.zakatable_total.amount
-    assert_equal 12_000, breakdown.eligible_debt.amount
-    assert_equal [ "Surplus car" ], breakdown.surplus_lines.map { |line| line.account.name }
-    assert_equal [ 500 ], breakdown.owed_lines.select { |line| line.treatment == :overdrawn }.map { |line| line.value.amount }
-    assert_equal 8_000, composition_net.surplus_applied.amount.amount
-    assert_equal 4_000, composition_net.deductible.amount.amount
-    assert_equal 16_000, composition_net.net.amount.amount
-    assert_equal :due, composition_result.status
-    assert_equal 400, composition_result.due.amount
-
-    pending_hawl, _, pending_result = zakah_estimate(zakah_demo_user("pending"), today)
-    assert_equal :hawl_pending, pending_result.status
-    assert_equal today - 30, pending_hawl.confirmed_start_on
-    assert_operator pending_result.anniversary_on, :>, today
-    assert_nil pending_result.due
-
-    older_user = zakah_demo_user("day-30")
-    older_hawl, older_net, older_result = zakah_estimate(older_user, today)
-    assert_equal :due, older_result.status
-    assert_equal Date.new(2025, 3, 29), older_result.anniversary_on
-    assert_equal 30, older_hawl.confirmed_start_hijri.day
-    assert_equal 29, older_hawl.anniversary_hijri.day
-    assert_equal 20_000, older_net.net.amount.amount
-    assert_equal 25_000, older_user.family.accounts.sole.reload.balance
-    assert_equal Date.new(2024, 4, 9), older_hawl.start_breakdown.lines.sole.history_starts_on
-    assert_equal Date.new(2024, 4, 9), Zakah::Nisab.new(older_user).on(Date.new(2024, 4, 9)).silver_quote_on
-
-    later_hawl, later_net, later_result = zakah_estimate(zakah_demo_user("account-opened-later"), today)
-    later_history = Zakah::Hawl.history_check(later_hawl.start_breakdown, on: later_hawl.confirmed_start_on)
-    assert_equal [ [ "Later checking", today - 180 ] ], later_history.accounts.map { |account, date| [ account.name, date ] }
-    assert_empty later_history.gaps
-    assert_equal :due, later_result.status
-    assert_equal 22_000, later_net.net.amount.amount
-
-    reset_hawl, _, reset_result = zakah_estimate(zakah_demo_user("confirmed-start-resets"), today)
-    assert_equal :incomplete, reset_result.status
-    assert_equal today - 60, reset_hawl.reset.on
-    assert_equal today - 30, reset_hawl.found_start_on
-    assert_nil reset_hawl.confirmed_start_on
-
-    found_user = zakah_demo_user("found-start")
-    found_hawl, _, found_result = zakah_estimate(found_user, today)
-    assert_equal today - 30, found_hawl.found_start_on
-    assert_equal :incomplete, found_result.status
-    assert_equal [ :hawl_start_unconfirmed ], found_result.gaps.map(&:reason)
-    assert found_user.zakah_setting.confirm_hawl_start(found_hawl.found_start_on)
-    assert_equal :hawl_pending, zakah_estimate(found_user.reload, today).last.status
-
-    [ equality_result, composition_result, older_result, later_result ].each do |result|
-      assert Zakah::FamilyFood.for(result.due, on: result.anniversary_on), "a due scenario shows the families estimate"
-    end
-
-    assert equality_user.preview_features_enabled?
-    assert equality_user.zakah_enabled?
-    assert_not equality_user.family.users.find_by!(role: "member").zakah_enabled?
-    assert_no_difference [ "User.count", "Family.count", "ExchangeRate.count" ] do
-      generator.generate_zakah_scenarios!
-    end
-    assert_equal 34, quote.reload.rate
-    assert User.exists?(@admin_user.id)
-    assert_equal :hawl_pending, zakah_estimate(found_user.reload, today).last.status
-  end
-
-  test "Zakah scenario email conflicts leave existing users and rates alone" do
-    conflict = create_user!(@family, "partner_zakah-found-start@example.com")
-    assert_no_difference [ "Family.count", "User.count", "ExchangeRate.count" ] do
-      error = assert_raises(RuntimeError) do
-        Demo::Generator.new.generate_zakah_scenarios!
-      end
-      assert_includes error.message, conflict.email
-    end
-  end
-
-  test "Zakah scenario rolls back its family and logins when balance sync fails" do
-    generator = Demo::Generator.new(seed: 42)
-    generator.expects(:sync_family_accounts!).raises(Sync::Error, "balance sync failed")
-
-    assert_raises(Sync::Error) { generator.generate_zakah_scenarios! }
-    assert_not Family.exists?(name: "Zakah: At nisab")
-    assert_not User.exists?(email: "zakah-at-nisab@example.com")
-    assert_not User.exists?(email: "partner_zakah-at-nisab@example.com")
-  end
-
   private
-    def zakah_demo_user(slug)
-      User.find_by!(email: "zakah-#{slug}@example.com")
-    end
-
-    def zakah_estimate(user, today)
-      wealth = Zakah::NetWealth.new(user)
-      hawl = Zakah::Hawl.new(user, net_wealth: wealth).status(today)
-      net = Zakah::Calculator.net(hawl.valuation_breakdown, rules: wealth.rules)
-      comparison = Zakah::Calculator.compare(net: net.net, nisab: hawl.valuation_nisab)
-      result = Zakah::Calculator.result(hawl: hawl, comparison: comparison, net: net.net, rules: wealth.rules)
-      [ hawl, net, result ]
-    end
-
     # Keep the actual loan terms, opening valuations and payment generation in
     # the public orchestration. Unrelated history and provider syncs are omitted
     # so this regression tests the transaction boundary without external calls.
