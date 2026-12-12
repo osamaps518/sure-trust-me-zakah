@@ -1,0 +1,85 @@
+# Zakah for Sure: round two
+
+First draft, 2026-12-12. Problem, Goals, Non-goals and the feature order are proposed and not yet agreed. Design and Decisions are not started.
+
+## Problem
+
+Sure is a self-hosted personal finance app: families, accounts, daily balances, holdings and exchange rates. In a 24-hour hackathon on 4-5 December 2026, a team of three added a zakah page to it. The user ticks the accounts that are theirs, the app finds the day their wealth first reached nisab, counts one Hijri year from it, and says what is due under their madhab.
+
+It works end to end, but it was built to be delivered on time, and it shows in four places:
+
+1. **The page is laid out the way the estimate is computed, not the way its user thinks.** Someone opens it a few times a year with one of two questions: "how long until my zakah is due?", or "I added money: have I reached nisab?". While the hawl runs, the headline is the anniversary date, and the time left has to be worked out from a ring captioned "N of M days elapsed" (`app/views/zakah/_summary.html.erb:44`, `config/locales/views/zakah/en.yml:163`). Below nisab, the headline is "No zakah due", and the distance to nisab is two numbers and a bar to compare by eye. The page never states the difference, though the assistant tool does (`app/models/assistant/function/get_zakah.rb:43`).
+2. **What a completed year is was added in the last hours and never settled.** The last three pull requests of the team round (years history, and starting the next hawl) were merged with failing checks, and two zakah tests still fail on `main`. Once a year completes, one card shows last year's amount beside the new year's progress ring (`app/views/zakah/show.html.erb:12-16`). Opening the page is what saves a completed year, in a GET request (`app/models/zakah/report.rb:21-25`, `:96`). An audit of the code found more in the same place: the year walk runs twice on every load from the second year on, and a year caught up late can miss a drop below nisab. Neither was measured or reproduced.
+3. **The feature leaks into Sure in one place.** Zakah's demo data was put inside Sure's default demo generation, which also runs for people who never open the zakah page (#29). Everything else the team round touched in Sure's own files is small and follows Sure's own patterns.
+4. **Why it is built this way can't be read in the repo.** Eight ADRs were written during the team round and kept on one laptop. No document shows where zakah sits in Sure's architecture.
+
+Round two is individual and due 17 December 2026. The organisers ask for a stronger solution, not a bigger one: understand the architecture, find and fix the gaps, focus on the product and its user, and improve what exists before building anything new. They judge how the work was thought through, and ask for a README section on what changed and why.
+
+## Goals
+
+- **G1. The page answers its user's first question first, in every state.** Not yet at nisab: how far. Hawl running: how long is left, and that the amount isn't final until the anniversary. Year complete: how much, due since when, paid or not. Estimate incomplete: what is missing and where to fix it.
+- **G2. A zakah year's states are defined once.** Running, complete and due, paid, reset: the summary card, the history list and the assistant read the same definition, and a completed year is recorded in one known place that isn't a page view.
+- **G3. Past years can be trusted and managed.** What a year's record holds, when it can change and what the user can do with it (mark paid, undo) are decided, not left as they fell.
+- **G4. With zakah off, Sure behaves as upstream does.** The zakah code reaches into Sure's own files at a short list of places, each one named.
+- **G5. Every pull request passes CI,** starting with the two failing tests, each fixed for the reason it fails.
+- **G6. The repo explains itself.** The decisions and their reasons, a diagram of where zakah fits in Sure, and a README section on what changed since the team round and why.
+
+## Non-goals
+
+- New rulings, asset types or madhabs.
+- Zakah for a whole family or per-account shares. It stays the current user's own accounts at 100% (ADR-0005).
+- The Flutter app in `mobile/`, and any API endpoint for zakah.
+- Arabic and a right-to-left layout.
+- Performance work that no measurement asks for. The audit's findings that fall inside G2 are handled there; the rest wait for a number.
+- Merging newer upstream Sure into this copy, or proposing zakah to upstream.
+
+## Design
+
+Not started: step 2.
+
+## Decisions
+
+Not started: step 2. Already decided by the owner this round:
+
+### D1. Zakah's records live in `docs/adr-zakah/` and `docs/design-zakah/`
+
+- **Why:** the names say these are the zakah feature's records and not upstream Sure's, whose docs sit beside them in `docs/`.
+- **Rejected:** `docs/adr/` and `docs/design/` because a reader would take them for Sure's own.
+- **Cost:** 3mal's skills name the other paths, so the project's rules have to say so.
+- **Confirmed by:** review only
+- **Revisit when:** never in this round.
+- **Built:** - (#23)
+
+## Contracts
+
+Not started: step 2.
+
+## Failure modes and invariants
+
+Not started: step 2.
+
+## Assumptions
+
+- The database side is separate already: the team round added three tables (`zakah_settings`, `zakah_account_settings`, `zakah_years`) and changed no existing one (`git diff fc0565524..team-baseline -- db/schema.rb`).
+- Every zakah controller is behind the preview-features flag and the user's own toggle (`app/controllers/concerns/zakah_feature_guardable.rb:9-10`, included by 8 controllers).
+- The trade-import changes in the diff against `fc0565524` are upstream's own pull request #6062 (`c236d951e`), brought in by a fork sync (`1ea3e3f90`). What the team added is measured from `c236d951e`.
+- [UNVERIFIED] Sure's web layout is good enough on a phone for the zakah page to be used there. The layout has a phone top bar, drawer and bottom nav (`app/views/layouts/application.html.erb:55`, `:234`) and zakah is in its nav list (`:18`), but nobody has opened the zakah page at phone width. Checked when Journey's design starts.
+- [UNVERIFIED] The audit's findings about the demo generator and the year rollover. They come from reading the code with the database down. #29 reproduces the first; Journey's design checks the second.
+- [UNVERIFIED] How far upstream has moved since 4 December. The local `upstream` remote was last fetched then.
+
+## Open questions
+
+- Does the phone-width layout belong to Journey, designed narrow first, or to Extras as a late addition?
+- Are the specs deleted when their feature is done, as 3mal does, or kept, since this round is judged on how the work was thought through?
+- Where is a completed year recorded, if not in the page's GET? Journey's design answers it; it is here because G2 depends on it.
+
+## Features
+
+- **Status:** Planned
+
+Before the features, one batch with no spec: green CI and the records in the repo (#21).
+
+1. **Journey** (milestone at approval): the page answers the user's first question in every state, a year's states are defined once, and past years can be trusted and managed. Covers G1, G2 and G3.
+2. **Extras** (milestone at approval), started only if Journey is merged by 15 December: paying in advance, and the assistant answering madhab questions from sources instead of from memory. Each is weighed against the brief's "not about new features" before it is designed.
+
+After the features, one batch with no spec: the showcase. The README section, the architecture diagram and the demo video. 16-17 December are kept for it.
