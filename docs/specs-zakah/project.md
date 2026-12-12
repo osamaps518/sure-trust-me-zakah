@@ -220,11 +220,13 @@ These are the project's decisions.
   3. Mark paid, when the year isn't recorded yet. If the recorded amount differs from the one the user was shown, the page asks again instead of marking it.
   4. Recalculate, below.
 
-  **Until it is recorded,** the report works the year out on the read and marks it provisional, and the page and the assistant say so. The report doesn't go past a year with no row. It shows the oldest one as provisional and works out what follows only once that year is recorded, which is how the walk behaves today before a year is saved (`app/models/zakah/hawl.rb:54-58`, `:94-100`). Mark paid names a year by its anniversary, so it works for a year with no row; today the route takes a row id (`config/routes.rb:517-519`, `app/controllers/zakah/payments_controller.rb:22`).
+  **Until it is recorded,** the report works the year out on the read and marks it provisional, and the page and the assistant say so. The report doesn't go past a year with no row, or past a recorded year whose outcome is unknown (below). It shows the oldest one as provisional and works out what follows only once that year is recorded, which is how the walk behaves today before a year is saved (`app/models/zakah/hawl.rb:54-58`, `:94-100`). Mark paid names a year by its anniversary, so it works for a year with no row; today the route takes a row id (`config/routes.rb:517-519`, `app/controllers/zakah/payments_controller.rb:22`).
 
   **Once recorded, it is fixed.** A change to the user's ticks, kinds or madhab, or to balances in Sure, doesn't change it. Two things do: the paid mark, and Recalculate. Recalculate is the user's own action on an unpaid year, and how a forgotten account gets into a year already recorded. It walks that year again from its start with their answers as they are now, and the unpaid years after it, and shows the result before saving it. The result is a new amount, nothing due, unknown, or that the hawl broke on a day (under three of the madhabs any valued day below nisab breaks it, `app/models/zakah/madhabs/base.rb:109`). In that last case the year and the unpaid years after it are removed and the page shows the reset. If the year comes out as nothing due, the unpaid years after it are removed too, because such a year never starts the next one (below). Recalculate isn't offered for a year that has a paid year after it: the user undoes that payment first. A paid year is locked: its amount never changes (`app/models/zakah_year.rb:14`), and undoing the payment clears `paid_at` and keeps the record.
 
   **A year recorded as unknown isn't fixed yet.** While it is unpaid, a later run of the service gives it its outcome once that can be worked out, as rows do today (`app/models/zakah_year.rb:10-14`), and the page queues the job for such a year as it does for one with no row. Otherwise a year first read before its prices arrived would stay unknown until the user found Recalculate.
+
+  **Nothing is worked out past a year whose outcome is unknown,** by the report or by the service, the same way neither goes past a year with no row. The next hawl is anchored on the latest saved year (`app/models/zakah/hawl.rb:54-58`, `:94-99`), and an unknown year can still come out as nothing due, which never starts the next one (below). Recording the year after it could give the user a year to mark paid, and so lock, from a start the earlier year later withdraws. The page says which year is waiting and for what, and that later years aren't assessed yet. Someone with an account the app can't rule on stays on that year until they leave the account out (`journey.md`). Agreed by the owner on 2026-12-12, after Journey's ideas round found the case.
 
   **Rows saved before this decision** keep their amounts and paid marks. They have no record of what counted, and the page says so. The dev database holds one such row, unpaid with an amount (checked on 2026-12-12).
 
@@ -307,6 +309,8 @@ None is open for the project. The owner agreed on 2026-12-12 to five of the six 
 
    The first goes wrong when a date after the anniversary means the year never happened, for example when an account took Sure's default opening date of two years back (`app/models/account/opening_balance_manager.rb:68-75`). The answer also has to say what a date before a paid year's anniversary does, and what happens when the start changes while a year's prices are still importing, when the service doesn't record (D6).
 
+   Answered in part on 2026-12-12: the form asks (`journey.md`, Already decided). What each of the user's answers does to the years is still Journey's design.
+
 ## Features
 
 - **Status:** Approved
@@ -317,11 +321,11 @@ Before the features, one batch with no spec: green CI and the records in the rep
 
    Already decided for Journey:
 
-   - A due year is the card's headline, with a pay button. Paying moves it to the history list and the headline returns to the running hawl; undoing brings it back.
-   - A set time after the anniversary (two to four weeks; Journey picks the number) an unpaid year moves to the history list, and the card keeps one line for each unpaid year: its amount, due since when, and the pay button. There is no way to skip that line; this can be looked at again if it proves a nuisance.
+   - A due year is the card's headline, with a pay button. Paying moves it to the history list and the headline returns to the running hawl; undoing brings it back, but only while the set time below isn't up.
+   - A set time after the first visit that follows the anniversary (two to four weeks; Journey picks the number) an unpaid year moves to the history list, and the card keeps one line for each unpaid year: its amount, due since when, and the pay button. There is no way to skip that line; this can be looked at again if it proves a nuisance. The time was first counted from the anniversary itself. The owner changed it on 2026-12-12: this user opens the page a few times a year, so most would first see a due year after the time had run, and for them it would never be the headline.
    - A year not yet recorded is labelled provisional. A recorded year shows what counted in it, read-only, and an unpaid one can be recalculated (D6).
    - It builds D3's test, D4, D5's seven guard tests, D6, and the removal of the two unused associations.
    - Its design decides how a phone reaches the page (Assumptions), and what a change of the hawl start does to completed years (Open questions).
-2. **Extras** ([milestone 2](https://github.com/osamaps518/sure-trust-me-zakah/milestone/2)), started only if Journey is merged by 15 December: choosing which accounts counted in a past year (D6), paying in advance, the assistant answering madhab questions from sources instead of from memory, and the rest of the phone layout, beyond Journey's summary card. Each is weighed against the brief's "not about new features" before it is designed.
+2. **Extras** ([milestone 2](https://github.com/osamaps518/sure-trust-me-zakah/milestone/2)), started only if Journey is merged by 15 December: choosing which accounts counted in a past year (D6), counting an account the app can't rule on by the user's own answer (Journey only lets the user leave it out), paying in advance, the assistant answering madhab questions from sources instead of from memory, and the rest of the phone layout, beyond Journey's summary card. Each is weighed against the brief's "not about new features" before it is designed.
 
 After the features, one batch with no spec: the showcase. The README, the two diagrams and the demo video. The README most likely replaces Sure's own, so a reader sees this round's work first, and says briefly where the specs, ADRs and design docs are. 16-17 December are kept for it.
