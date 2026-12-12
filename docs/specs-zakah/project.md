@@ -146,10 +146,10 @@ flowchart TD
 
 These are the project's decisions.
 
-### D1. Zakah's records live in `docs/adr-zakah/` and `docs/design-zakah/`
+### D1. Zakah's records live in `docs/adr-zakah/`, `docs/design-zakah/` and `docs/specs-zakah/`
 
 - **Why:** the names say these are the zakah feature's records and not upstream Sure's, whose docs sit beside them in `docs/`.
-- **Rejected:** `docs/adr/` and `docs/design/` because a reader would take them for Sure's own.
+- **Rejected:** `docs/adr/`, `docs/design/` and `docs/specs/` because a reader would take them for Sure's own.
 - **Cost:** 3mal's skills name the other paths, so the project's rules have to say so.
 - **Confirmed by:** review only
 - **Revisit when:** never in this round.
