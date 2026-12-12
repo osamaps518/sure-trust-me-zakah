@@ -586,6 +586,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     today = Date.new(2026, 6, 17)
     travel_to @user.family.resolved_time_zone.local(2026, 6, 17, 12)
     seed_confirmed_year(today)
+    ExchangeRate.create!(from_currency: "AUD", to_currency: "USD", date: HAWL_ANNIVERSARY_ON, rate: 0.66)
 
     get zakah_path
 

@@ -66,7 +66,7 @@ class ZakahTest < ApplicationSystemTestCase
 
     assert_selector "details#zakah-step-hawl:not([open])"
     find("#zakah-step-hawl > summary").send_keys(:enter)
-    assert_selector "details#zakah-step-hawl[open] [data-zakah-hawl=start] dd", text: "26.06.2025 (1 Muharram 1447 AH)"
+    assert_selector "details#zakah-step-hawl[open] [data-zakah-hawl=start] dd", text: "16.06.2026 (1 Muharram 1448 AH)"
     within("[data-zakah-step=hawl]") { click_link I18n.t("zakah.hawl.open_form") }
     within("dialog[open]") do
       field = find("input[type=date][name='zakah_setting[hawl_start_on]']")
