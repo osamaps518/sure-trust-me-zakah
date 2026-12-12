@@ -1,6 +1,6 @@
 # Zakah for Sure: round two
 
-First draft, 2026-12-12. Problem, Goals, Non-goals and the feature order are proposed and not yet agreed. Design and Decisions are not started.
+Problem, Goals, Non-goals and the feature order were agreed on 2026-12-12. Design and Decisions are not started.
 
 ## Problem
 
@@ -22,7 +22,7 @@ Round two is individual and due 17 December 2026. The organisers ask for a stron
 - **G3. Past years can be trusted and managed.** What a year's record holds, when it can change and what the user can do with it (mark paid, undo) are decided, not left as they fell.
 - **G4. With zakah off, Sure behaves as upstream does.** The zakah code reaches into Sure's own files at a short list of places, each one named.
 - **G5. Every pull request passes CI,** starting with the two failing tests, each fixed for the reason it fails.
-- **G6. The repo explains itself.** The decisions and their reasons, a diagram of where zakah fits in Sure, and a README section on what changed since the team round and why.
+- **G6. The repo explains itself.** The decisions and their reasons, a diagram of where zakah fits in Sure, a second diagram of how zakah's own parts fit together (what counts as zakatable and what doesn't, the debts, the nisab, the hawl and the calculator), and a README on what changed since the team round and why.
 
 ## Non-goals
 
@@ -50,6 +50,15 @@ Not started: step 2. Already decided by the owner this round:
 - **Revisit when:** never in this round.
 - **Built:** - (#23)
 
+### D2. The specs stay in the repo when their feature is done
+
+- **Why:** the round is judged on how the work was thought through, and the specs are where that is written down. The README points to them briefly.
+- **Rejected:** deleting each spec in its feature's last pull request, as 3mal does, because the reasoning would then only be in git history, where a judge won't look.
+- **Cost:** a finished spec can drift from the code. The ADRs and design docs stay the record of what was built; the spec is the record of how it was planned.
+- **Confirmed by:** review only
+- **Revisit when:** never in this round.
+- **Built:** -
+
 ## Contracts
 
 Not started: step 2.
@@ -70,7 +79,6 @@ Not started: step 2.
 ## Open questions
 
 - Does the phone-width layout belong to Journey, designed narrow first, or to Extras as a late addition?
-- Are the specs deleted when their feature is done, as 3mal does, or kept, since this round is judged on how the work was thought through?
 - Where is a completed year recorded, if not in the page's GET? Journey's design answers it; it is here because G2 depends on it.
 
 ## Features
@@ -82,4 +90,4 @@ Before the features, one batch with no spec: green CI and the records in the rep
 1. **Journey** (milestone at approval): the page answers the user's first question in every state, a year's states are defined once, and past years can be trusted and managed. Covers G1, G2 and G3.
 2. **Extras** (milestone at approval), started only if Journey is merged by 15 December: paying in advance, and the assistant answering madhab questions from sources instead of from memory. Each is weighed against the brief's "not about new features" before it is designed.
 
-After the features, one batch with no spec: the showcase. The README section, the architecture diagram and the demo video. 16-17 December are kept for it.
+After the features, one batch with no spec: the showcase. The README, the two diagrams and the demo video. The README most likely replaces Sure's own, so a reader sees this round's work first, and says briefly where the specs, ADRs and design docs are. 16-17 December are kept for it.
