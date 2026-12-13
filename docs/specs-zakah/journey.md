@@ -1,6 +1,6 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, is written and waiting for the owner. Line numbers were read at `c62d1dd3f`.
 
 ## Problem
 
@@ -565,3 +565,166 @@ The design's own, checked on 2026-12-13 on the code at `fac145a65`, the same app
 ## Open questions
 
 None. The six that step 1 left are answered in Decisions: correcting a recorded year (D6), how long a due year leads (D2), waiting for accounts never asked about (D5), how a phone reaches the page (D10), what the row holds (D3), and days that couldn't be valued (D4).
+
+## Batches
+
+Four batches, one PR each, in this order. Each needs the one before it, except Batch 4, which could come at any time and goes last on purpose: `project.md` D3's test pins how many lines of each listed file mention zakah, and Batches 1 and 2 change some of those numbers (`db/schema.rb` gains the three `chk_zakah_years_*` constraints, the layout gains the drawer entry). Written last, its numbers are written once.
+
+**Every sub-issue's Check** runs in the dev container from the sub-issue's worktree (`AGENTS.md`): `bin/rails test` on the files it names, with `PARALLEL_WORKERS=4`; `bin/rubocop` on its Ruby files; `bundle exec erb_lint` on its ERB files.
+
+### Batch 1: A completed year is recorded once, with what counted, and paid on a date
+
+- **Status:** Split
+- **Parent issue:** -
+- **Planned at:** `c62d1dd3f` (`main`; the spec branch changes no app code)
+- **Order:** 1.1 and 1.2 in parallel. Then 1.3, which needs only 1.1. Then 1.4, 1.5 and 1.6, in turn.
+
+Once merged, opening the page writes nothing. A completed year is recorded by a job the page queues, in one place, with its outcome and what counted. The history list shows each year's status, its record and its unchecked days, and a year not recorded yet. Mark paid asks for the date paid, and Undo asks first.
+
+It builds J2 except the tool and the ask button, J3 except correcting a recorded year, D3, D4 and D5, the queueing half of D2, `project.md` D6 except Recalculate and the start-date form, and the "never writes" half of `project.md` D4.
+
+Until Batch 2 is merged, the card shows the running cycle only: a due year is in the history list with its pay button, no longer on the card, because `last_year` goes with the rollover.
+
+#### Criteria
+
+Written in the criteria pass.
+
+#### 1.1 The year's new columns, and the page stops writing (-)
+
+- **Needs:** none
+- **Reserves:** migration `20261213100000`, after `20261205160000`, and schema version `2026_12_13_100000`; ADR-0008.
+- **Read first:**
+  - `db/migrate/20261205140000_make_maliki_the_default_madhab.rb` and `test/migrations/make_maliki_the_default_madhab_migration_test.rb`: a zakah data migration and its test.
+  - `db/migrate/20261204120000_create_zakah_settings.rb:23-32`: how zakah's check constraints are written.
+  - `Family#resolved_time_zone` (`app/models/family.rb:855`).
+- **Don't:**
+  - Convert `paid_at` in SQL: the zone names are Rails's (Contracts, existing rows).
+  - Keep `ZakahYear.record!` or the rollover for the sub-issues that follow. Nothing writes a year between this one and 1.5, which is fine inside the batch.
+  - Redraw the card: it loses the `last_year` summary and shows the running cycle. Batch 2 redraws it.
+- **Files:**
+  - `db/migrate/20261213100000_add_record_to_zakah_years.rb` (create): the four columns, the three check constraints, the existing rows and the rollback, as Contracts say.
+  - `db/schema.rb` (change): written by running the migration on the test database only (`RAILS_ENV=test`). The dev database is the owner's to migrate.
+  - `test/migrations/add_record_to_zakah_years_migration_test.rb` (create)
+  - `app/models/zakah_year.rb` (change): the enum, `paid?`, `status`, `mark_paid(on:)` and `undo_payment`; `record!` goes.
+  - `test/models/zakah_year_test.rb` (create)
+  - `app/models/zakah/report.rb` (change): `roll_over:`, `MAX_ROLL_OVERS`, `LastYear`, `last_year`, `value_last_year` and `save_completed_year` go.
+  - `app/controllers/zakah_controller.rb` (change): no `roll_over:`.
+  - `app/controllers/zakah/payments_controller.rb` (change): `mark_paid(on:)` with today in the family's zone, until 1.6 adds the dialog.
+  - `app/views/zakah/show.html.erb`, `app/views/zakah/_summary.html.erb` (change): the `last_year` summary and the `year:` local go.
+  - `app/views/zakah/_history.html.erb`, `config/locales/views/zakah/en.yml` (change): the pills of the four statuses (Contracts, history statuses).
+  - Tests that relied on the rollover, rewritten with rows created directly: `test/models/zakah/report_test.rb` (`:27`, `:52`, `:73`), `test/controllers/zakah/payments_controller_test.rb` (`:16`), `test/controllers/zakah_controller_test.rb` (`:584`) and `test/views/zakah/summary_test.rb` (`:30`).
+  - `test/controllers/zakah_controller_test.rb`, `test/models/assistant/function/get_zakah_test.rb` (change): opening the page and calling the tool write no zakah row.
+  - `docs/adr-zakah/ADR-0008-*.md`, `docs/design-zakah/completed-years.md` (create)
+- **Criteria:** set in the criteria pass.
+- **Decisions built:** D3; `project.md` D4, the half that says the report never writes (Batch 2 moves the last readers onto it).
+- **Records:** ADR-0008 for D3. Creates `docs/design-zakah/completed-years.md`: the row and the record's shape.
+- **Check:** the tests named above.
+
+#### 1.2 Prices for a whole past year (-)
+
+- **Needs:** none
+- **Reserves:** none
+- **Read first:** `Zakah::PriceHistory` (`app/models/zakah/price_history.rb`): `#import_if_missing` (`:31-39`), `#windows` (`:73-79`) and `#enqueue` (`:104-132`), the claims and the `Status` to reuse; `test/models/zakah/price_history_test.rb` for its cache setup.
+- **Don't:** change what a page load imports today, the last 365 days and two dates of an older year (`:50-63`). The recorder asks for a past year; the page doesn't (D4).
+- **Files:**
+  - `app/models/zakah/price_history.rb` (change): import a given date range if missing, every day of gold, silver and the rates the user's accounts need, returning `Status` (Contracts, `Zakah::YearRecorder`); and read that range's `Status` without queueing, for `needs_recording?` (1.5).
+  - `test/models/zakah/price_history_test.rb` (change)
+- **Criteria:** set in the criteria pass.
+- **Decisions built:** D4, the import.
+- **Records:** none. 1.4 writes D4's ADR and documents the import.
+- **Check:** `test/models/zakah/price_history_test.rb`, `test/jobs/zakah/price_history_import_job_test.rb`.
+
+#### 1.3 The walk after a year with nothing due (-)
+
+- **Needs:** 1.1 (`outcome`)
+- **Reserves:** none
+- **Read first:** `Zakah::Hawl` (`app/models/zakah/hawl.rb`): `#saved_start_on` (`:54-58`), `#last_year_on` (`:94-100`) and `#discover_start` (`:134-156`); the Hanafi case at `test/models/zakah/hawl_test.rb:266-278`; `test/support/zakah_walk_test_helper.rb`.
+- **Don't:** write `zakah_settings` to unconfirm the start. The walk works it out from the row, so removing the row (Batch 3) needs no second change.
+- **Files:**
+  - `app/models/zakah/hawl.rb` (change): a `nothing_due` row doesn't start the next year. While the latest one is on or after the confirmed start, the walk has no confirmed start, and the finder looks only at days after that anniversary (`project.md` D6, a year that completes with nothing due).
+  - `test/models/zakah/hawl_test.rb` (change)
+  - `docs/design-zakah/completed-years.md` (change)
+- **Criteria:** set in the criteria pass.
+- **Decisions built:** `project.md` D6, a year with nothing due.
+- **Records:** the design doc.
+- **Check:** `test/models/zakah/hawl_test.rb`, `test/models/zakah/report_test.rb`.
+
+#### 1.4 The year recorder (-)
+
+- **Needs:** 1.2, 1.3
+- **Reserves:** ADR-0009, ADR-0010, ADR-0011.
+- **Read first:**
+  - `Zakah::Report#evaluate` (`app/models/zakah/report.rb:57-70`): one walk and the figures a record copies.
+  - `Zakah::Hawl.new(user, saved_before:)` (`app/models/zakah/hawl.rb:43-48`).
+  - `zakah_setting!` (`app/controllers/concerns/zakah_feature_guardable.rb:33`): the setting is created before it is locked.
+  - The tool's zone (`app/models/assistant/function/get_zakah.rb:28`).
+- **Don't:**
+  - Hold the lock across more than one year (Failure modes).
+  - Record past an `unknown` year, or remove a row: the job's path never removes one (Failure modes).
+- **Files:**
+  - `app/models/zakah/year_recorder.rb` (create): "Record what is pending" (Contracts). The lock and the family's zone; the waits for prices, and the 6-hour rule after an import has run; the wait for answers; the walk; the row with its outcome, start, record and unchecked days; the re-check of an unpaid `unknown` row; and the stop reasons `:prices_importing`, `:never_asked` and `:unknown`.
+  - `test/models/zakah/year_recorder_test.rb` (create)
+  - `docs/adr-zakah/ADR-0009-*.md`, `-0010-*.md`, `-0011-*.md` (create); `docs/design-zakah/completed-years.md` (change)
+- **Criteria:** set in the criteria pass.
+- **Decisions built:** `project.md` D6, one service; D4; D5, the wait (Mark paid's exception is 1.6).
+- **Records:** ADR-0009 for `project.md` D6, ADR-0010 for D4, ADR-0011 for D5; the design doc.
+- **Check:** `test/models/zakah/year_recorder_test.rb`.
+
+#### 1.5 The report's years, and the job the page queues (-)
+
+- **Needs:** 1.4
+- **Reserves:** none
+- **Read first:** `Zakah::PriceHistory#enqueue` (`app/models/zakah/price_history.rb:104-132`), the `unless_exist` claim; `app/jobs/zakah/price_history_import_job.rb`, and its test's `MemoryStore` (`test/jobs/zakah/price_history_import_job_test.rb:10-11`).
+- **Don't:**
+  - Skip prefetch requests (D2).
+  - Let the report write or take the lock (Failure modes).
+  - Add `headline?` or `headline_year`: the card that reads them is Batch 2's.
+- **Files:**
+  - `app/models/zakah/report.rb` (change): `years` as `Zakah::Report::Year`, newest first, with the provisional year, stopping at an `unknown` row; `needs_recording?` (Contracts).
+  - `app/models/zakah/report/year.rb` (create)
+  - `app/jobs/zakah/record_years_job.rb` (create): Contracts, `Zakah::RecordYearsJob`.
+  - `app/controllers/zakah_controller.rb` (change): queues it when `needs_recording?`, claiming the cache key.
+  - `app/views/zakah/show.html.erb`, `app/views/zakah/_history.html.erb`, `config/locales/views/zakah/en.yml` (change): the history list reads the report's years. Each year's status, "Not recorded yet", what counted in a disclosure, "No record of what counted", and the unchecked days (Contracts, Paying and correcting).
+  - `test/models/zakah/report_test.rb`, `test/controllers/zakah_controller_test.rb` (change); `test/jobs/zakah/record_years_job_test.rb`, `test/views/zakah/history_test.rb` (create)
+  - `docs/design-zakah/completed-years.md` (change)
+- **Criteria:** set in the criteria pass.
+- **Decisions built:** D2, the queueing (Batch 2 builds the 28 days and writes its ADR); `project.md` D4, the completed years as part of the report.
+- **Records:** the design doc.
+- **Check:** the four test files named above.
+
+#### 1.6 Paying a year on a date (-)
+
+- **Needs:** 1.5
+- **Reserves:** none
+- **Read first:** `app/views/zakah/hawl/edit.html.erb`, a `DS::Dialog` form in the modal frame; `DS::Button`'s `confirm:` (`app/components/DS/button.rb:6-10`).
+- **Don't:** make Mark paid wait for accounts never asked about (D5), or for prices once their import has run (D4).
+- **Files:**
+  - `config/routes.rb` (change): years by anniversary, with `payment` `new`, `create` and `destroy` (Contracts, Routes).
+  - `app/controllers/zakah/payments_controller.rb` (change): the year found among the report's years by its anniversary, or 404; `new` shows the dialog; `create` takes `paid_on` and `expected_due`; `destroy` undoes.
+  - `app/views/zakah/payments/new.html.erb` (create)
+  - `app/models/zakah/year_recorder.rb` (change): "Record one year for payment", with `never_asked` in the record.
+  - `app/views/zakah/_history.html.erb`, `config/locales/views/zakah/en.yml` (change): Mark as paid opens the dialog, Undo asks first, and a paid year says "Paid on %{date}".
+  - `test/controllers/zakah/payments_controller_test.rb`, `test/models/zakah/year_recorder_test.rb`, `test/views/zakah/history_test.rb` (change)
+  - `docs/design-zakah/completed-years.md` (change)
+- **Criteria:** set in the criteria pass.
+- **Decisions built:** `project.md` D6, Mark paid on a year with no row; D5, Mark paid's exception.
+- **Records:** the design doc.
+- **Check:** the three test files named above.
+
+### Batch 2: The card leads with each state's answer
+
+- **Status:** Planned
+
+J1, the rest of J2 (the tool's state and days left, the ask button by state), J4 except the start-date form, and J5. D1, D2's 28 days, D8, D9, D10 and D11. The rest of `project.md` D4: the tool reads only the report, and the families estimate comes through it instead of the helper's own call (`app/helpers/zakah_helper.rb:188-189`). The 390 px system test of Assumptions' `[ACK]`.
+
+### Batch 3: A recorded year can be corrected
+
+- **Status:** Planned
+
+J3's correction and J4's start-date form: Recalculate and its preview (D6), the start-date form's three answers (D7), and the recorder's entry points for them (preview, apply, start a new hawl, already paid).
+
+### Batch 4: The structure `project.md` promises
+
+- **Status:** Planned
+
+J6: `project.md` D3's test, D5's seven guard tests, and the two unused associations removed.
