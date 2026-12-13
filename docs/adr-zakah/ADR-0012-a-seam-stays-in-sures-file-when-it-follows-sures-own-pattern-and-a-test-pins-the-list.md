@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-13 (`project.md` D3, [`docs/specs-zakah/project.md`](../specs-zakah/project.md)). Built in PR #TBD, for [issue 45](https://github.com/osamaps518/sure-trust-me-zakah/issues/45): the test, and the two associations nothing read removed. The list as built is in [Zakah in Sure](../design-zakah/zakah-in-sure.md).
+Accepted, 2026-12-13 (`project.md` D3, [`docs/specs-zakah/project.md`](../specs-zakah/project.md)). Built in PR #51, for [issue 45](https://github.com/osamaps518/sure-trust-me-zakah/issues/45): the test, and the two associations nothing read removed. The list as built is in [Zakah in Sure](../design-zakah/zakah-in-sure.md).
 
 ## Context
 

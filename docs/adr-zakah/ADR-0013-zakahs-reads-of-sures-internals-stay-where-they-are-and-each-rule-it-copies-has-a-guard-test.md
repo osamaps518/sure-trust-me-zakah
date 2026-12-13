@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-13 (`project.md` D5, [`docs/specs-zakah/project.md`](../specs-zakah/project.md)). Built in PR #TBD, for [issue 46](https://github.com/osamaps518/sure-trust-me-zakah/issues/46) (rules 1, 2 and 6) and [issue 47](https://github.com/osamaps518/sure-trust-me-zakah/issues/47) (rules 3, 4, 5 and 7). The rules, their copies and their guards as built are in [Zakah in Sure](../design-zakah/zakah-in-sure.md).
+Accepted, 2026-12-13 (`project.md` D5, [`docs/specs-zakah/project.md`](../specs-zakah/project.md)). Built in PR #51, for [issue 46](https://github.com/osamaps518/sure-trust-me-zakah/issues/46) (rules 1, 2 and 6) and [issue 47](https://github.com/osamaps518/sure-trust-me-zakah/issues/47) (rules 3, 4, 5 and 7). The rules, their copies and their guards as built are in [Zakah in Sure](../design-zakah/zakah-in-sure.md).
 
 ## Context
 
