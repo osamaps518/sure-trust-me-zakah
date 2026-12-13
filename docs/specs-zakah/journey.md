@@ -129,7 +129,7 @@ The year recorder is the only code that writes a completed year's row. It has fo
 
 It runs per user, holding a lock on the user's `zakah_settings` row, so a job and a request never record from two different starts. It works in the family's time zone (`app/models/assistant/function/get_zakah.rb:28`). It takes each completed year without a row, oldest first, and for each one:
 
-1. **Waits for prices.** If any day of the year has no stored gold, silver or exchange rate, it asks `Zakah::PriceHistory` to import the whole year and stops. Today the import covers the last 365 days and only the two end dates of an older year (`app/models/zakah/price_history.rb:50-63`). A year-long window is the size it already imports.
+1. **Waits for prices.** If any day of the year has no stored gold, silver or exchange rate, it asks `Zakah::PriceHistory` to import the whole year and stops. Today the import covers the last 365 days and only the two end dates of an older year (`app/models/zakah/price_history.rb:50-63`). A year-long window is the size it already imports. Once that import has run and some days still have no price, the job keeps waiting and is queued again at most every 6 hours, while the user's own requests record the year, counting those days as unchecked (Failure modes).
 2. **Waits for answers.** If a visible account has no `zakah_account_settings` row, the user was never asked about it, and the recorder stops. Saving the accounts form writes a row for every listed account, ticked or not (`app/components/DS/toggle.html.erb:3`, `app/controllers/zakah/accounts_controller.rb:17-22`). Mark paid doesn't wait for this (D5).
 3. **Walks the year and saves its row.** The row holds the outcome, the amount, the start, the record, and how many days couldn't be checked.
 4. **Moves on or stops.** It goes on to the next year, or stops at an unknown outcome. A later run gives an unpaid unknown year its outcome once that can be worked out.
@@ -237,7 +237,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Why:** a day with no price can't be valued, and such a day never breaks the hawl (`app/models/zakah/hawl.rb:123-127`). Today's import covers the last 365 days in full and only single dates before that (`app/models/zakah/price_history.rb:55-60`, `:74-79`). Both cases in Assumptions come from this: a drop in an older year wasn't seen until every day had a price, and a year was recorded as due with most of its days unvalued. A whole year is the window the import already fetches for the recent year.
 - **Rejected:** recording and saying how many days weren't checked, without the import (Codex's pick): the drop reproduced in Assumptions would still be recorded as due.
 - **Rejected:** refusing to record a year with any unchecked day: days before an account's history in Sure begins can never be valued, so that year, and every year after it, would never be recorded.
-- **Cost:** an old year waits one more import before it is recorded, and its quotes are fetched and stored. Days with no balance history stay unchecked; the record and the page say how many.
+- **Cost:** an old year waits one more import before it is recorded, and its quotes are fetched and stored. Days with no balance history stay unchecked; the record and the page say how many. A day the provider can't price after the import stays unchecked too, but only in a year the user records themselves (Mark paid, Recalculate, the start-date form): the job doesn't record it. A year paid during a provider outage can miss a drop below nisab, and its record says how many days weren't checked.
 - **Confirmed by:** set in the criteria pass.
 - **Revisit when:** the price provider limits how much history one import may fetch.
 - **Built:** -
@@ -363,7 +363,7 @@ Two more check constraints: `due_amount` is present exactly when `outcome` is `d
 - `blocker`: in `:incomplete`, the first `Zakah::Gap` that blocks the result; nil otherwise.
 - `madhab_name`, `counted_accounts_count`, `never_asked_accounts` (visible accounts the user can open with no `zakah_account_settings` row, as listed by `app/controllers/zakah/accounts_controller.rb:32`), and `left_out_accounts` (D9).
 - `needs_recording?`: true when a visit could change what the recorder finds, and only then:
-  - the oldest completed year has no row, no account is in `never_asked_accounts`, and no price import for that year is pending; or
+  - the oldest completed year has no row, no account is in `never_asked_accounts`, and no price import for that year is pending or waiting to retry (`Zakah::PriceHistory::Status#retry_at` in the future); or
   - an unpaid row is `unknown`, and the newest `updated_at` among the user's `zakah_settings` and `zakah_account_settings` rows is later than that row's `updated_at`.
 
   A visit doesn't queue the recorder on a timer. Saving the accounts form changes the first condition, and an answer saved in any zakah form changes the second. A fix made in Sure (an account's type, balance history or currency) is picked up by Recalculate, which the year's line offers.
@@ -376,7 +376,7 @@ The only code that creates a row or changes anything in it but `paid_on`. Every 
 | Entry point | Called by | Answers |
 |---|---|---|
 | Record what is pending | the job | the years recorded, and why it stopped, if it did |
-| Record one year for payment | Mark paid | the row, or why it can't be recorded. Doesn't wait for answers (D5) |
+| Record one year for payment | Mark paid | the row, or why it can't be recorded. Doesn't wait for answers (D5), or for prices once an import has run |
 | Preview a recalculation, or a corrected start | Recalculate, the start-date form | one change per affected year (its anniversary, before and after: outcome, amount and start, or removed), and a digest of them |
 | Apply that change, with the digest | the same | saved in one transaction, or a new preview if the digest differs |
 | Start a new hawl | the start-date form | the years under the old start recorded, then the new start saved; or why not |
@@ -496,7 +496,7 @@ Under `zakah.hawl.edit` (`config/locales/views/zakah/hawl/en.yml`):
 
 ## Failure modes and invariants
 
-`project.md`'s invariants and failure modes hold as written there. This section adds Journey's, and settles the row `project.md` left to Journey: a change of the hawl start. Three points are marked PROPOSED: they settle what the sections above leave open, and wait for the owner.
+`project.md`'s invariants and failure modes hold as written there. This section adds Journey's, and settles the row `project.md` left to Journey: a change of the hawl start. Two points are marked PROPOSED: they settle what the sections above leave open, and wait for the owner. The third, missing prices, was agreed on 2026-12-13.
 
 What always holds:
 
@@ -513,7 +513,7 @@ What always holds:
 |---|---|
 | The page is opened again while the job is queued or running | Not queued again: the job's cache key is held until it ends, and expires after 15 minutes if it dies (Contracts). |
 | How often the job runs | One per user at a time, and only when `needs_recording?` is true; never on a timer. For each completed year it runs at most twice while prices come in normally: once to ask for the import, once to record. While a row stays `unknown`, once more per change to the zakah answers. While prices stay missing after an import, at most once per 6 hours of visits (next row). |
-| **PROPOSED:** a year's import has run and some days still have no price | The job doesn't record the year. `needs_recording?` treats the wait before the next import (`RETRY_AFTER`, 6 hours, `app/models/zakah/price_history.rb:7`, `:37-38`) as pending, so a visit queues the job again only after it. The user's own requests (Mark paid, Recalculate, the start-date form) record anyway, counting those days as unchecked, as days with no balance history already are (D4). While an import is running, all of them wait. Without this, a year whose prices the provider can't give is never recorded and can never be paid, and the job is queued on every visit. |
+| A year's import has run and some days still have no price | The job doesn't record the year. `needs_recording?` treats the wait before the next import (`RETRY_AFTER`, 6 hours, `app/models/zakah/price_history.rb:7`, `:37-38`) as pending, so a visit queues the job again only after it. The user's own requests (Mark paid, Recalculate, the start-date form) record anyway, counting those days as unchecked, as days with no balance history already are (D4). While an import is running, all of them wait. Without this, a year whose prices the provider can't give is never recorded and can never be paid, and the job is queued on every visit. |
 | An `unknown` row saved before this round, with a paid year after it | The old rollover saved incomplete years and walked on from them (`app/models/zakah/report.rb:21-25`, `:94`), so a paid year can follow one. Recalculate isn't offered on it, because a paid year follows, so only a change to the zakah answers re-checks it (`needs_recording?`'s second condition). Accepted. |
 | **PROPOSED:** the job re-checks an `unknown` row | It changes the row only when the walk now gives an outcome it may set: `due` with its amount, or `nothing_due` when no row follows. A broken hawl, or `nothing_due` with a row after it, leaves the row `unknown` and touches its `updated_at`. Where Recalculate is offered, its preview shows the break and what it removes. |
 | A request needs the lock while the job holds it | It waits. **PROPOSED:** the job takes the lock one year at a time, so a request waits for one year's walk at most. |
