@@ -625,7 +625,7 @@ Four batches, one PR each.
 
 ### Batch 1: A completed year is recorded once, with what counted, and paid on a date
 
-- **Status:** Approved
+- **Status:** Merged
 - **Parent issue:** #35
 - **Planned at:** `c62d1dd3f` (`main`; the spec branch changes no app code)
 - **Order:** 1.1 and 1.2 in parallel. Then 1.3, which needs only 1.1. Then 1.4, 1.5 and 1.6, in turn.
