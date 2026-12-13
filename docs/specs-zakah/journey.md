@@ -869,7 +869,7 @@ Until Batch 3 is merged, "Use another date" opens today's start-date form, and a
 - **The hawl step loses its Confirm button** (`app/views/zakah/_hawl.html.erb:67-70`): the card has it (J1). Left in the step, it would confirm a start after a reset while accounts were never asked about, which the card withholds (Contracts, a reset with accounts never asked about). The step keeps its link to the start-date form.
 - **"Never asked" and D9's "left out" are each written once,** where the report and the recorder both call them. 2.1 moves the recorder's two methods; where they live is the builder's.
 - **`Zakah::Calculator.due_amount` becomes public,** for `amount_so_far`: it is the one place the rate and its rounding are applied (`app/models/zakah/calculator.rb:80-83`, `:138`). `result` still projects nothing before the anniversary (`:55-68`).
-- **Records.** ADR-0014 for D1, ADR-0015 for D2, ADR-0016 for D8, ADR-0017 for D9. D10 and D11 get no ADR: the drawer entry is a row of `docs/design-zakah/zakah-in-sure.md`'s seam list, and both are described in the new `docs/design-zakah/the-card.md`. `docs/zakah-rules.md` and `docs/onboarding/zakah.md` lose "desktop only" and describe the one dialog (`docs/zakah-rules.md:96`, `:108`, `:154`; `docs/onboarding/zakah.md:12`, `:20`).
+- **Records.** ADR-0014 for D1, ADR-0015 for D2, ADR-0016 for D8, ADR-0017 for D9. D10 and D11 get no ADR: the drawer entry is a row of `docs/design-zakah/zakah-in-sure.md`'s seam list, and both are described in the new `docs/design-zakah/the-card.md`. `docs/zakah-rules.md` and `docs/onboarding/zakah.md` lose "desktop only" and describe the one dialog (`docs/zakah-rules.md:96`, `:108`, `:154`; `docs/onboarding/zakah.md:12`, `:20`). PR #54's stub for Batch 5 proposes removing the same "desktop only" line: 2.7 removes it, as the sub-issue that makes it untrue, so Batch 5's design drops it from its list.
 - **The tests of the drawer entry and the Preferences link go in files with `zakah` in their path,** so the numbers the seam test pins for Sure's own test files don't move (`test/controllers/settings/preferences_controller_test.rb` is pinned at 22).
 - **Approved before the build:** the batch changes what a user sees.
 
@@ -1058,7 +1058,7 @@ Left to its criteria pass by Batch 1's spec review: the form's question, "This d
 
 ### Batch 4: The structure `project.md` promises
 
-- **Status:** Approved
+- **Status:** Merged
 - **Approval:** at the PR. The owner, 2026-12-13: the batch adds no behaviour, only tests, records and two removed lines, so its criteria, its review and its approval don't wait for him, and he reads the finished PR. Anything that would change a decision or a contract still waits for him.
 - **Parent issue:** #44
 - **Planned at:** `c62d1dd3f` (`main`; the spec branch changes no app code)
