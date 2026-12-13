@@ -147,6 +147,7 @@ Charity figures, not fiqh rulings:
 - **Interest inside a balance.** The app can't separate earned interest from a balance, or interest owed from a debt. The user has to adjust those amounts.
 - **One hawl for all wealth.** The app doesn't offer a separate hawl for each salary or gain, and it doesn't support paying early (ta'jil) or tracking payments already made.
 - **Price history.** The page never calls a price provider. A background import downloads gold, silver and exchange-rate history the first time the page opens, and the estimate is incomplete until it arrives. There are no manual prices.
+- **Silver needs a paid price plan.** Gold and silver prices come from Twelve Data, the only exchange-rate provider in Sure that has them (Yahoo Finance and Frankfurter have neither). Its free plan refuses silver (XAG), and Twelve Data says silver needs its Grow or Venture plan. Every madhab's nisab compares both metals, so on a free key the nisab stays unknown and the estimate never completes.
 - **The calendar table has an end.** Dates outside the Umm al-Qura table are reported as a gap, not guessed.
 - **Combining gold and silver.** The app always combines them for nisab. The Shafi'i school doesn't, but paper money makes that hard to apply, so it is left out.
 - **The default madhab is fixed.** It is Maliki for everyone, not chosen by country.
