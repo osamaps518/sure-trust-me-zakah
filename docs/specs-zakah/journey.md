@@ -1,6 +1,6 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13. Step 4, Batch 1's criteria, drafted on 2026-12-13 and not agreed yet. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13. Step 4, Batch 1's criteria, agreed on 2026-12-13. Line numbers were read at `c62d1dd3f`.
 
 ## Problem
 
@@ -349,13 +349,13 @@ Two more check constraints: `due_amount` is present exactly when `outcome` is `d
 }
 ```
 
-`name` is the user's own rules' name when `madhab` is `custom`. `never_asked` is filled only by Mark paid, which doesn't wait for answers (D5).
+`name` is the user's own rules' name when `madhab` is `custom`. `never_asked` is filled only by Mark paid, which doesn't wait for answers (D5). `days.total` is the anniversary minus the start: the days the walk checks (`app/models/zakah/hawl.rb:114`), which don't include the start day. A Hijri year gives 354 or 355.
 
 ### `Zakah::Report`
 
 - `new(user, today: Date.current, import_prices: false)`. `roll_over:`, `MAX_ROLL_OVERS`, `LastYear` and `last_year` go. It writes no zakah table.
 - `state`: one of `:year_due`, `:setup`, `:reset`, `:start_found`, `:incomplete`, `:below_nisab`, `:hawl_running`, in D1's order.
-- `years`: newest first, each a `Zakah::Report::Year` with `anniversary_on`, `start_on`, `outcome`, `due`, `paid_on`, `record`, `provisional?` and `headline?`. A provisional year has no row and no record.
+- `years`: newest first, each a `Zakah::Report::Year` with `anniversary_on`, `start_on`, `outcome`, `due`, `paid_on`, `record`, `provisional?` and `headline?`. A provisional year has no row and no record. While the newest row is `unknown`, nothing follows it in `years`, and the running cycle stays on that year: `hawl` is that year's, not a new one started from its anniversary, as the walk would start it today (`app/models/zakah/hawl.rb:57`).
 - `headline_year`: the year the card leads with in `:year_due`, else nil. A year is in its headline time while `created_at` is less than 28 days ago, or while it is provisional.
 - `days_left`: `anniversary_on - today` in `:hawl_running`, else nil.
 - `amount_to_nisab`: the nisab minus the net, as `Money`, in `:below_nisab`, else nil.
@@ -521,7 +521,7 @@ What always holds:
 | Mark paid sent twice (a double click, two tabs) | The second finds the year paid and changes nothing; the first date stays. To change the date, the user undoes the payment and marks it again. |
 | Mark paid with a date after today in the family's time zone | Refused: "The date paid can't be after today." |
 | Mark paid with a date before the anniversary | Taken. Accepted: `paid_on` has no earliest date (Contracts), and paying in advance is an Extras feature, not a check here. |
-| Mark paid on a year that can't be paid | An anniversary that isn't a completed year: 404. An `unknown` year: "This year can't be worked out yet, so it can't be marked as paid." with the reason. Undo on an unpaid year changes nothing. |
+| Mark paid on a year that can't be paid | An anniversary that isn't a completed year: 404. An `unknown` year: "This year can't be worked out yet, so it can't be marked as paid." with the reason. A `nothing_due` year, which has no pay button: 404, as Recalculate answers for a year it isn't offered on. Undo on an unpaid year changes nothing. |
 | Two tabs confirm the same Recalculate or corrected start | The second's digest no longer matches, so it shows the new preview ("Something changed since you opened this"), usually "Nothing changes". |
 | A later year is marked paid between a Recalculate preview and its confirm | Recalculate is no longer offered, so the confirm answers 404 (Contracts). Accepted: it takes two tabs racing. |
 | The background worker isn't running | `project.md`'s row holds. A provisional year is always inside its headline time (D2), so it leads the card until the user pays it or starts a new hawl. |
@@ -583,7 +583,7 @@ Four batches, one PR each.
 
 ### Batch 1: A completed year is recorded once, with what counted, and paid on a date
 
-- **Status:** Split (criteria drafted on 2026-12-13, waiting for the owner's yes)
+- **Status:** Criteria
 - **Parent issue:** -
 - **Planned at:** `c62d1dd3f` (`main`; the spec branch changes no app code)
 - **Order:** 1.1 and 1.2 in parallel. Then 1.3, which needs only 1.1. Then 1.4, 1.5 and 1.6, in turn.
@@ -596,7 +596,7 @@ Until Batch 2 is merged, the card shows the running cycle only: a due year is in
 
 #### Criteria
 
-Drafted on 2026-12-13 and waiting for the owner's yes. Until then the batch's status stays Split.
+Agreed by the owner on 2026-12-13, with the four points they settled: what `days.total` counts (Contracts, the record), the running cycle while the newest row is `unknown` (Contracts, `Zakah::Report`), a payment posted for a `nothing_due` year (Failure modes), and 1.4 filling `left_out`.
 
 **The examples** the criteria use. Dates are in the family's time zone and amounts in USD. Unless an example says otherwise, gold is 100 a gram and silver 1 a gram on every day, so the nisab is 595; the madhab is Maliki; and every visible account has an answer in the accounts form.
 
@@ -671,15 +671,6 @@ Each sub-issue:
 - **1.1's payments controller,** which marks paid with today's date until 1.6: replaced inside the batch.
 - **The records:** ADR-0008 to ADR-0011 and `docs/design-zakah/completed-years.md`.
 
-**Pinned here,** because a criterion needed a value the sections above don't give. Each is the owner's to confirm or change:
-
-1. **A year's `days.total` is its anniversary minus its start:** 355 in Example A. Those are the days the walk checks (`app/models/zakah/hawl.rb:114`), and the start day isn't one of them. The contract's example says 354 without saying which days count.
-2. **While the newest row is `unknown`, the running cycle stays on that year** (AC32). `project.md` D6 says the report works nothing out past such a year. 1.5's files say where `years` stops, but not what `hawl` shows. Today the walk would start the next hawl from that row (`app/models/zakah/hawl.rb:57`).
-3. **A payment posted for a `nothing_due` year answers 404** (AC39), as Recalculate does for a year it isn't offered on. Failure modes names only the unknown year and the date that is no year.
-4. **1.4 fills the record's `left_out` by D9's rule** (AC23), though D9's card line is Batch 2's. A record is fixed once written, so a year recorded in Batch 1 with that key empty would stay wrong.
-
-**1.4 has the longest list,** ten criteria. Its re-check of an `unknown` row (AC30) is a path of its own and could become a sub-issue between 1.4 and 1.5. The split is unchanged here.
-
 #### 1.1 The year's new columns, and the page stops writing (-)
 
 - **Needs:** none
@@ -753,7 +744,7 @@ Each sub-issue:
   - Hold the lock across more than one year (Failure modes).
   - Record past an `unknown` year, or remove a row: the job's path never removes one (Failure modes).
 - **Files:**
-  - `app/models/zakah/year_recorder.rb` (create): "Record what is pending" (Contracts). The lock and the family's zone; the waits for prices, and the 6-hour rule after an import has run; the wait for answers; the walk; the row with its outcome, start, record and unchecked days; the re-check of an unpaid `unknown` row; and the stop reasons `:prices_importing`, `:never_asked` and `:unknown`.
+  - `app/models/zakah/year_recorder.rb` (create): "Record what is pending" (Contracts). The lock and the family's zone; the waits for prices, and the 6-hour rule after an import has run; the wait for answers; the walk; the row with its outcome, start, record and unchecked days, the record's `left_out` worked out by D9's rule (a record is fixed once written, so it can't wait for Batch 2's card line); the re-check of an unpaid `unknown` row; and the stop reasons `:prices_importing`, `:never_asked` and `:unknown`.
   - `test/models/zakah/year_recorder_test.rb` (create)
   - `docs/adr-zakah/ADR-0009-*.md`, `-0010-*.md`, `-0011-*.md` (create); `docs/design-zakah/completed-years.md` (change)
 - **Criteria:** AC22 to AC31
@@ -771,7 +762,7 @@ Each sub-issue:
   - Let the report write or take the lock (Failure modes).
   - Add `headline?` or `headline_year`: the card that reads them is Batch 2's.
 - **Files:**
-  - `app/models/zakah/report.rb` (change): `years` as `Zakah::Report::Year`, newest first, with the provisional year, stopping at an `unknown` row; `needs_recording?` (Contracts).
+  - `app/models/zakah/report.rb` (change): `years` as `Zakah::Report::Year`, newest first, with the provisional year, stopping at an `unknown` row, with the running cycle staying on that year while it is the newest; `needs_recording?` (Contracts).
   - `app/models/zakah/report/year.rb` (create)
   - `app/jobs/zakah/record_years_job.rb` (create): Contracts, `Zakah::RecordYearsJob`.
   - `app/controllers/zakah_controller.rb` (change): queues it when `needs_recording?`, claiming the cache key.
