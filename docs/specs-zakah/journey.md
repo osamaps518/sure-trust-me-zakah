@@ -1,6 +1,6 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 1 approved by the owner on 2026-12-13, with its issues created (#35 and its sub-issues #36 to #41). Step 4, Batch 4's criteria, agreed on 2026-12-13. Batch 4 reviewed on 2026-12-13, batch only. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 1 approved by the owner on 2026-12-13, with its issues created (#35 and its sub-issues #36 to #41). Step 4, Batch 4's criteria, agreed on 2026-12-13. Batch 4 reviewed on 2026-12-13, batch only, and approved the same day under its own Approval line, with its issues created (#44 and its sub-issues #45 to #47). Line numbers were read at `c62d1dd3f`.
 
 The design was reviewed with Batch 1 on 2026-12-13 at `3ba0f89ec`, and the owner agreed the review's changes the same day; the reports, and how each finding was settled, are in the owner's `audits/2026-12-13-journey-batch-1-*.md`.
 
@@ -859,9 +859,9 @@ Left to its criteria pass by Batch 1's spec review: the form's question, "This d
 
 ### Batch 4: The structure `project.md` promises
 
-- **Status:** Reviewed
+- **Status:** Approved
 - **Approval:** at the PR. The owner, 2026-12-13: the batch adds no behaviour, only tests, records and two removed lines, so its criteria, its review and its approval don't wait for him, and he reads the finished PR. Anything that would change a decision or a contract still waits for him.
-- **Parent issue:** -
+- **Parent issue:** #44
 - **Planned at:** `c62d1dd3f` (`main`; the spec branch changes no app code)
 - **Order:** 4.1 and 4.2 in parallel, then 4.3.
 
@@ -944,7 +944,7 @@ Each sub-issue:
 - **Rule 8, the pension list.** Its guard exists (`test/models/zakah/classification_test.rb:42-54`) and the batch doesn't touch it.
 - **The records:** ADR-0012, ADR-0013, `docs/design-zakah/README.md` and `docs/design-zakah/zakah-in-sure.md`, with the seams as built and the eight rules, each with where its copy is and the test that guards it.
 
-#### 4.1 The seam list, pinned by a test (-)
+#### 4.1 The seam list, pinned by a test (#45)
 
 - **Needs:** none
 - **Reserves:** ADR-0012.
@@ -970,7 +970,7 @@ Each sub-issue:
 - **Records:** ADR-0012 for `project.md` D3. Creates `docs/design-zakah/zakah-in-sure.md`: the seams as built, what the test pins and what it can't tell (the root's files and Sure's folders it doesn't read among them), and how a pull request changes the list. Creates `docs/design-zakah/README.md`, or adds the doc to it.
 - **Check:** `test/architecture/zakah_seams_test.rb`, `test/models/zakah_account_setting_test.rb`, `test/models/user_test.rb`, `test/models/account_test.rb`.
 
-#### 4.2 Guard tests for rates, and for what sync couldn't convert (-)
+#### 4.2 Guard tests for rates, and for what sync couldn't convert (#46)
 
 - **Needs:** none
 - **Reserves:** none
@@ -995,7 +995,7 @@ Each sub-issue:
 - **Records:** none. 4.3 writes D5's ADR and lists every guard.
 - **Check:** the two test files named above.
 
-#### 4.3 Guard tests for the balance rows Sure's sync writes (-)
+#### 4.3 Guard tests for the balance rows Sure's sync writes (#47)
 
 - **Needs:** 4.1 (the design doc), 4.2 (its guards, which the doc lists)
 - **Reserves:** ADR-0013.
