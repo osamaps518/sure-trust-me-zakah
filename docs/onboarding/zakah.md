@@ -96,4 +96,6 @@ In this example, Sure couldn't download gold and silver prices:
 
 **What to do:** wait until the time shown and reload the page. Sure retries the download, and the estimate completes once the prices arrive. If the hawl start is still unconfirmed, confirm it as in [step 6](#6-confirm-your-hawl-start).
 
+If the prices never arrive, check **Settings → Self-Hosting → Exchange Rate Provider**. Gold and silver come only from **Twelve Data**, and its free plan doesn't include silver: Twelve Data says silver needs its Grow or Venture plan. Without a silver price the nisab stays unknown.
+
 Missing **balance history** works the same way. A warning such as "Savings has no balance history yet" or "Savings: its balance history starts on …" appears in the step it affects, with a **View account** link. Open the account and add its balance for the missing dates. If you know your wealth was above the nisab on your start date, you can also confirm the date from your own records.
