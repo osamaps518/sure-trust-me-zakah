@@ -31,14 +31,30 @@ class Zakah::PriceHistory
   def import_if_missing
     missing = missing_windows
     enqueue([ *missing, missing_food_window ].compact.uniq)
-    return Status.new if missing.empty?
-    return Status.new(importing: true) if pending_for?(missing)
-
-    attempts = Rails.cache.read_multi(*missing.map { |window| key(:attempt, window) }).values
-    Status.new(retry_at: attempts.map { |attempt| attempt.fetch(:retry_at) }.min)
+    status(missing)
   end
 
   def missing? = missing_windows.any?
+
+  # Queues an import of every day in range (Dates) with a stored price
+  # missing: gold, silver and the rates the user's accounts need for it,
+  # including a holding's rate on a balance row carried into the range's
+  # first days. Imports pass clear_cache: true and claim their own keys, apart
+  # from a page load's. Returns the range's Status (journey.md D4).
+  def import_range_if_missing(range)
+    missing = range_missing_windows(range)
+    enqueue(missing, clear_cache: true)
+    status(missing, clear_cache: true)
+  end
+
+  # The Status import_range_if_missing would return, without queueing or
+  # claiming anything.
+  def range_status(range) = status(range_missing_windows(range), clear_cache: true)
+
+  # Whether a day in range (Dates) has no stored price, by the check
+  # import_range_if_missing made, so it holds when that import couldn't be
+  # queued too.
+  def range_missing?(range) = range_missing_windows(range).any?
 
   private
     def family = user.family
@@ -68,17 +84,40 @@ class Zakah::PriceHistory
       end
     end
 
+    def range_rate_dates(range)
+      Hash.new { |pairs, pair| pairs[pair] = Set.new }.tap do |dates|
+        Zakah::MetalPrice::METALS.each_value do |code|
+          dates[[ code, currency ]].merge(range) unless code == currency
+        end
+        merge_rate_dates(dates, @net_wealth.rate_windows_between(range.begin, range.end))
+      end
+    end
+
     # Keep a year for the hawl walk. Older import targets only need their
     # own quote lookback, even when the saved start is decades ago.
-    def windows
-      @windows ||= rate_dates.flat_map do |pair, dates|
-        dates.group_by { |date| date < recent_start ? date..date : recent_start..today }.map do |range, needed_dates|
+    def windows = @windows ||= group_windows(rate_dates, recent_start..today)
+
+    # Dates inside span share one import of span; each earlier date gets its
+    # own, with the quote lookback before it.
+    def group_windows(rate_dates, span)
+      rate_dates.flat_map do |pair, dates|
+        dates.group_by { |date| date < span.begin ? date..date : span }.map do |range, needed_dates|
           [ [ *pair, range.begin - Zakah::Rates::LOOKBACK_DAYS, range.end ], needed_dates ]
         end
       end.to_h
     end
 
-    def missing_windows
+    def missing_windows = missing_in(rate_dates, windows)
+
+    def range_missing_windows(range)
+      @range_missing_windows ||= Hash.new do |windows, dates_range|
+        dates = range_rate_dates(dates_range)
+        windows[dates_range] = missing_in(dates, group_windows(dates, dates_range))
+      end
+      @range_missing_windows[range]
+    end
+
+    def missing_in(rate_dates, windows)
       rates = Zakah::Rates.load(rate_dates.transform_values { |dates| dates.map { |date| date..date } })
       windows.filter_map do |window, dates|
         from, to = window
@@ -97,25 +136,32 @@ class Zakah::PriceHistory
       [ from, currency, @valued_on - Zakah::Rates::LOOKBACK_DAYS, @valued_on ]
     end
 
-    def pending_for?(missing)
-      Rails.cache.read_multi(*missing.map { |window| key(:pending, window) }).any?
+    def status(missing, clear_cache: false)
+      return Status.new if missing.empty?
+
+      keys = ->(kind) { missing.map { |window| key(kind, window, clear_cache) } }
+      return Status.new(importing: true) if Rails.cache.read_multi(*keys.(:pending)).any?
+
+      attempts = Rails.cache.read_multi(*keys.(:attempt)).values
+      Status.new(retry_at: attempts.map { |attempt| attempt.fetch(:retry_at) }.min)
     end
 
-    def enqueue(missing)
+    def enqueue(missing, clear_cache: false)
       claimed = []
       token = SecureRandom.uuid
       missing.each do |window|
         attempt = { token: token, retry_at: Time.current.utc + RETRY_AFTER }
-        next unless Rails.cache.write(key(:attempt, window), attempt, expires_in: RETRY_AFTER, unless_exist: true)
+        next unless Rails.cache.write(key(:attempt, window, clear_cache), attempt, expires_in: RETRY_AFTER, unless_exist: true)
 
         claimed << window
-        Rails.cache.write(key(:pending, window), token, expires_in: PENDING_TTL)
+        Rails.cache.write(key(:pending, window, clear_cache), token, expires_in: PENDING_TTL)
       end
       return if claimed.empty?
 
       imports = claimed.map do |window|
         from, to, start_date, end_date = window
-        { from: from, to: to, start_date: start_date, end_date: end_date, pending_key: key(:pending, window) }
+        request = { from: from, to: to, start_date: start_date, end_date: end_date, pending_key: key(:pending, window, clear_cache) }
+        clear_cache ? request.merge(clear_cache: true) : request
       end
       enqueued = Zakah::PriceHistoryImportJob.perform_later(family, imports, token)
     rescue StandardError => error
@@ -123,13 +169,17 @@ class Zakah::PriceHistory
     ensure
       unless enqueued
         claimed.each do |window|
-          pending_key = key(:pending, window)
-          attempt_key = key(:attempt, window)
+          pending_key = key(:pending, window, clear_cache)
+          attempt_key = key(:attempt, window, clear_cache)
           Rails.cache.delete(pending_key) if Rails.cache.read(pending_key) == token
           Rails.cache.delete(attempt_key) if Rails.cache.read(attempt_key)&.fetch(:token) == token
         end
       end
     end
 
-    def key(kind, window) = [ "zakah_price_history", kind, *window ].join(":")
+    # A clear_cache import claims keys of its own, so a page load's plain
+    # claim on the same window can't hold it back.
+    def key(kind, window, clear_cache = false)
+      [ "zakah_price_history", kind, *window, *("clear_cache" if clear_cache) ].join(":")
+    end
 end

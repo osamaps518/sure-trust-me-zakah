@@ -292,6 +292,98 @@ class Zakah::HawlTest < ActiveSupport::TestCase
     assert_not_equal :due, result_of(status).status
   end
 
+  test "a year recorded with nothing due leaves the walk with no confirmed start" do
+    today = Date.new(2026, 6, 25)
+    setting = seed_nothing_due_example(today)
+    record_year(:nothing_due)
+
+    status = Zakah::Hawl.new(@user.reload).status(today)
+
+    assert_nil status.confirmed_start_on
+    assert_nil status.found_start_on
+    assert_nil status.since_at_least_on
+    assert_nil status.anniversary_on
+    assert status.below_nisab_today
+    assert_nil status.reset
+    assert_empty status.gaps
+    setting.reload
+    assert_equal HAWL_START_ON, setting.hawl_start_on
+    assert setting.hawl_confirmed_at.present?
+  end
+
+  test "without the nothing-due row the year completes, and a due row starts the next hawl" do
+    today = Date.new(2026, 6, 25)
+    seed_nothing_due_example(today)
+
+    status = Zakah::Hawl.new(@user.reload).status(today)
+
+    assert_equal HAWL_START_ON, status.confirmed_start_on
+    assert_equal HAWL_ANNIVERSARY_ON, status.anniversary_on
+    assert status.complete
+
+    record_year(:due, due_amount: 500, currency: "USD")
+
+    status = Zakah::Hawl.new(@user.reload).status(today)
+
+    assert_equal HAWL_ANNIVERSARY_ON, status.confirmed_start_on
+    assert_nil status.reset
+    assert_not status.complete
+  end
+
+  test "after a year with nothing due the start found is the first day at nisab after its anniversary" do
+    today = Date.new(2026, 6, 25)
+    seed_nothing_due_example(today, HAWL_ANNIVERSARY_ON + 4 => 1000)
+    record_year(:nothing_due)
+
+    status = Zakah::Hawl.new(@user.reload).status(today)
+
+    assert_equal Date.new(2026, 6, 20), status.found_start_on
+    assert_nil status.confirmed_start_on
+    assert_not status.below_nisab_today
+    assert_equal [ gap(:hawl_start_unconfirmed, Date.new(2026, 6, 20)) ], status.gaps
+  end
+
+  test "after a year with nothing due the start found is never the anniversary or a day before it" do
+    today = Date.new(2026, 6, 25)
+    seed_nothing_due_example(today, HAWL_ANNIVERSARY_ON + 1 => 1000)
+    record_year(:nothing_due)
+
+    status = Zakah::Hawl.new(@user.reload).status(today)
+
+    assert_equal HAWL_ANNIVERSARY_ON + 1, status.found_start_on
+    assert_equal [ gap(:hawl_start_unconfirmed, HAWL_ANNIVERSARY_ON + 1) ], status.gaps
+  end
+
+  test "a start confirmed after a year with nothing due is walked to its own anniversary" do
+    today = Date.new(2026, 6, 25)
+    setting = seed_nothing_due_example(today, HAWL_ANNIVERSARY_ON + 4 => 1000)
+    record_year(:nothing_due)
+    setting.confirm_hawl_start(Date.new(2026, 6, 20))
+
+    status = Zakah::Hawl.new(@user.reload).status(today)
+
+    assert_equal Date.new(2026, 6, 20), status.confirmed_start_on
+    assert_equal Date.new(2027, 6, 10), status.anniversary_on
+    assert_equal hijri(1449, 1, 5), status.anniversary_hijri
+    assert_nil status.reset
+    assert_not status.complete
+  end
+
+  test "a start given to the walk replaces the stored start and the saved years" do
+    today = Date.new(2026, 8, 2)
+    travel_to_family_day(@user, today)
+    seed_confirmed_balances(HAWL_ANNIVERSARY_ON => 20_000).update!(hawl_start_on: Date.new(2026, 8, 1))
+    seed_metal_quotes(HAWL_START_ON - 1, today)
+    record_year(:unknown)
+
+    status = Zakah::Hawl.new(@user.reload, start_on: HAWL_START_ON).status(today)
+
+    assert_equal HAWL_START_ON, status.confirmed_start_on
+    assert_equal HAWL_ANNIVERSARY_ON, status.anniversary_on
+    assert status.complete
+    assert_500_due status
+  end
+
   test "an unvalued day does not break a confirmed hawl" do
     start = HAWL_START_ON
     today = start + 9
@@ -531,6 +623,21 @@ class Zakah::HawlTest < ActiveSupport::TestCase
       start = HAWL_START_ON
       seed_checking_balances(@user, { start - 1 => 400, start => 1000 }.merge(extra))
       confirm(start)
+    end
+
+    # Example C (docs/specs-zakah/journey.md, Batch 1): a Hanafi year that ends
+    # below nisab on its anniversary, read on today.
+    def seed_nothing_due_example(today, extra = {})
+      travel_to_family_day(@user, today)
+      setting = seed_confirmed_balances({ HAWL_START_ON + 3 => 1200, HAWL_ANNIVERSARY_ON => 400 }.merge(extra))
+      setting.update!(madhab: "hanafi")
+      seed_metal_quotes(HAWL_START_ON - 1, today)
+      setting
+    end
+
+    def record_year(outcome, **attributes)
+      ZakahYear.create!(user: @user, anniversary_on: HAWL_ANNIVERSARY_ON, start_on: HAWL_START_ON, outcome: outcome,
+                        **attributes)
     end
 
     def seed_quotes_with_hole_after_start(today)

@@ -1,5 +1,5 @@
 <%# locals: (years:, calendar:) %>
-<% tones = { due: :warning, paid: :success, estimate_incomplete: :neutral } %>
+<% tones = { due: :warning, paid: :success, nothing_due: :neutral, unknown: :neutral } %>
 <%= render DS::Card.new(class: "gap-4", data: { zakah_history: true }, aria: { label: t("zakah.history.title") }) do %>
   <div class="space-y-1">
     <h2 class="text-lg font-medium text-primary"><%= t("zakah.history.title") %></h2>
@@ -8,25 +8,68 @@
 
   <ul class="divide-y divide-subdued">
     <% years.each do |year| %>
-      <li id="<%= dom_id(year) %>" class="flex flex-wrap items-center justify-between gap-3 py-3" data-zakah-year="<%= year.status %>">
-        <div class="space-y-1">
-          <p class="text-sm font-medium text-primary">
-            <%= t("zakah.history.due_on", date: zakah_date(year.anniversary_on, calendar.from_date(year.anniversary_on))) %>
-          </p>
-          <% if year.due %>
-            <p class="text-sm text-secondary tabular-nums privacy-sensitive"><%= format_money(year.due) %></p>
-          <% end %>
-        </div>
-        <div class="flex items-center gap-2">
-          <%= render DS::Pill.new(label: t("zakah.history.status.#{year.status}"), tone: tones.fetch(year.status), marker: false) %>
-          <% if year.paid? %>
-            <%= render DS::Button.new(text: t("zakah.history.undo"), href: zakah_year_payment_path(year), method: :delete,
-                                      variant: :secondary, size: :sm, icon: "undo-2") %>
-          <% elsif year.due %>
-            <%= render DS::Button.new(text: t("zakah.history.mark_paid"), href: zakah_year_payment_path(year), method: :post,
+      <% anniversary = year.anniversary_on.iso8601 %>
+      <li class="space-y-2 py-3" data-zakah-year="<%= year.status %>" data-zakah-anniversary="<%= anniversary %>">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-1">
+            <p class="text-sm font-medium text-primary">
+              <%= t("zakah.history.due_on", date: zakah_date(year.anniversary_on, calendar.from_date(year.anniversary_on))) %>
+            </p>
+            <% if year.due %>
+              <p class="text-sm text-secondary tabular-nums privacy-sensitive"><%= format_money(year.due) %></p>
+            <% end %>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <% if year.provisional? %>
+              <%= render DS::Pill.new(label: t("zakah.history.not_recorded"), tone: :neutral, marker: false) %>
+            <% end %>
+            <%= render DS::Pill.new(label: t("zakah.history.status.#{year.status}", date: (format_date(year.paid_on) if year.paid?)),
+                                    tone: tones.fetch(year.status), marker: false) %>
+            <% if year.paid? %>
+              <%= render DS::Button.new(text: t("zakah.history.undo"), href: zakah_year_payment_path(anniversary), method: :delete,
+                                        variant: :secondary, size: :sm, icon: "undo-2",
+                                        confirm: CustomConfirm.new(title: t("zakah.history.undo_confirm.title"),
+                                                                   body: t("zakah.history.undo_confirm.body", date: format_date(year.anniversary_on)),
+                                                                   btn_text: t("zakah.history.undo_confirm.button"))) %>
+            <% elsif year.outcome == :due %>
+              <%= render DS::Link.new(text: t("zakah.history.mark_paid"), href: new_zakah_year_payment_path(anniversary), frame: :modal,
                                       size: :sm, icon: "check") %>
-          <% end %>
+            <% end %>
+          </div>
         </div>
+
+        <% reason = zakah_record_reason(year.record) if year.outcome == :unknown %>
+        <% if reason %>
+          <p class="text-xs text-secondary" data-zakah-year-reason><%= reason %></p>
+        <% end %>
+
+        <% if year.unchecked_days.to_i.positive? %>
+          <p class="text-xs text-secondary" data-zakah-unchecked-days>
+            <%= t("zakah.history.unchecked_days", count: year.unchecked_days, total: year.total_days) %>
+          </p>
+        <% end %>
+
+        <% if year.record.present? %>
+          <% rules = year.record["rules"] || {} %>
+          <% custom = rules["madhab"] == Zakah::Madhab::CUSTOM %>
+          <%= render DS::Disclosure.new(title: t("zakah.history.record.title"), align: "left", data: { zakah_record: true }) do %>
+            <dl class="space-y-1 px-3">
+              <%= render DS::DetailRow.new(label: t("zakah.history.record.madhab"),
+                                           value: custom ? rules["name"] || t("zakah.madhabs.default_custom_name") : zakah_madhab_name(rules["madhab"])) %>
+              <% { nisab: year.record.dig("nisab", "threshold"), net: year.record.dig("figures", "net") }.each do |key, amount| %>
+                <%= render DS::DetailRow.new(label: t("zakah.history.record.#{key}"), value_class: "tabular-nums privacy-sensitive",
+                                             value: zakah_amount(year.money(amount))) %>
+              <% end %>
+              <% (year.record["accounts"] || []).each do |line| %>
+                <%= render DS::DetailRow.new(label: line["name"], value_class: "tabular-nums privacy-sensitive",
+                                             value: zakah_amount(year.money(line["value"])),
+                                             data: { zakah_record_account: true }) %>
+              <% end %>
+            </dl>
+          <% end %>
+        <% elsif !year.provisional? %>
+          <p class="text-xs text-secondary" data-zakah-no-record><%= t("zakah.history.record.none") %></p>
+        <% end %>
       </li>
     <% end %>
   </ul>

@@ -1,16 +1,9 @@
 # The Zakah page and assistant use the same valuation from the hawl walk.
+# The report reads and never writes a zakah table (project.md D4).
 class Zakah::Report
-  # Years saved in one page load; more stay for the next load.
-  MAX_ROLL_OVERS = 10
-
-  # The latest saved year, valued again on its anniversary.
-  LastYear = Data.define(:year, :hawl, :breakdown, :nisab, :net, :result)
-
   attr_reader :user, :today, :setting, :rules, :prices, :hawl, :net, :comparison, :result
 
-  # roll_over: save each completed hawl year and value the next one. Only the
-  # Zakah page asks for it; the assistant only reads.
-  def initialize(user, today: Date.current, import_prices: false, roll_over: false)
+  def initialize(user, today: Date.current, import_prices: false)
     @user = user
     @today = today
     @setting = user.zakah_setting_or_default
@@ -18,11 +11,6 @@ class Zakah::Report
     @net_wealth = Zakah::NetWealth.new(user, rules: rules)
     @import_prices = import_prices
     evaluate
-    MAX_ROLL_OVERS.times do
-      break unless roll_over && save_completed_year
-
-      evaluate
-    end
   end
 
   def breakdown = hawl.valuation_breakdown
@@ -39,23 +27,74 @@ class Zakah::Report
     @hawl_history ||= Zakah::Hawl.history_check(hawl.start_breakdown, on: hawl.confirmed_start_on || hawl.found_start_on)
   end
 
-  # The user's own completed years, newest first.
-  def years = @years ||= user.zakah_years.order(anniversary_on: :desc).to_a
+  # The completed years as Zakah::Report::Year, newest first: the recorded
+  # rows, and above them the oldest completed year with no row, worked out on
+  # the read, unless a row is unknown (project.md D6). The rows are read once,
+  # and the running cycle walks from the same read.
+  def years = @years ||= [ provisional_year, *rows.map { |row| Year.recorded(row) } ].compact
 
   def calendar = @calendar ||= Zakah::Calendar.for(rules.hawl.value.fetch(:calendar))
 
-  # While the hawl that started at the latest saved year's anniversary is
-  # pending, that year's due result, so the page can keep showing it. Nil
-  # otherwise, or when the year can't be valued as due again.
-  def last_year
-    return @last_year if defined?(@last_year)
+  # Whether a visit could change what Zakah::YearRecorder finds: a completed
+  # year has no row, or an unknown row is older than the newest zakah answer.
+  # Never while an account was never asked about, or while the prices of the
+  # year the recorder walks first are importing or waiting to retry
+  # (docs/design-zakah/completed-years.md). Queues and claims nothing.
+  def needs_recording?
+    return false unless provisional_year || unknown_row_behind_answers?
+    return false if never_asked_accounts?
 
-    @last_year = (value_last_year if result.status == :hawl_pending)
+    prices = first_year_to_record&.then { |range| Zakah::PriceHistory.new(@net_wealth, today: today).range_status(range) }
+    !(prices&.importing || prices&.retry_at)
   end
 
   private
+    def rows = @rows ||= user.zakah_years.order(anniversary_on: :desc).to_a
+
+    def unknown_row_behind_answers?
+      answered_at = [ user.zakah_setting&.updated_at, ZakahAccountSetting.where(user: user).maximum(:updated_at) ].compact.max
+      answered_at.present? && rows.any? { |row| row.outcome_unknown? && row.updated_at < answered_at }
+    end
+
+    def never_asked_accounts?
+      user.accessible_accounts.visible.where.not(id: ZakahAccountSetting.where(user: user).select(:account_id)).exists?
+    end
+
+    # The dates of the year the recorder walks first: the oldest unknown row,
+    # else the provisional year. Nil when the start of that year isn't known.
+    def first_year_to_record
+      row = rows.select(&:outcome_unknown?).last
+      return provisional_year&.then { |year| year.start_on..year.anniversary_on } unless row
+
+      start_on = row.start_on || Zakah::Hawl.new(user, net_wealth: @net_wealth, saved_before: row.anniversary_on,
+                                                       saved_years: rows).saved_start_on
+      start_on..row.anniversary_on if start_on && start_on < row.anniversary_on
+    end
+
+    def newest_unknown_row = rows.first&.outcome_unknown? ? rows.first : nil
+
+    # The running cycle's year once it has completed from a confirmed start:
+    # the oldest with no row, as the walk starts after the latest row. None
+    # while any row is unknown, as nothing is recorded after it.
+    def provisional_year
+      return if rows.any?(&:outcome_unknown?) || !hawl.complete
+
+      Year.new(anniversary_on: hawl.anniversary_on, start_on: hawl.confirmed_start_on,
+               outcome: Zakah::YearRecorder::OUTCOMES.fetch(result.status).to_sym, due: result.due, paid_on: nil,
+               record: nil, currency: user.family.primary_currency_code, provisional: true)
+    end
+
+    # While the newest row is unknown, the running cycle stays on that year,
+    # walked as the recorder walks it again, not from its anniversary.
+    def walk_options
+      row = newest_unknown_row
+      return {} unless row
+
+      row.start_on ? { start_on: row.start_on } : { saved_before: row.anniversary_on }
+    end
+
     def evaluate
-      walk = Zakah::Hawl.new(user, net_wealth: @net_wealth)
+      walk = Zakah::Hawl.new(user, net_wealth: @net_wealth, saved_years: rows, **walk_options)
       if @import_prices
         @prices = Zakah::PriceHistory.new(@net_wealth, today: today,
                                           valued_on: [ walk.saved_anniversary_on || today, today ].min,
@@ -66,35 +105,5 @@ class Zakah::Report
       @net = Zakah::Calculator.net(breakdown, rules: rules)
       @comparison = Zakah::Calculator.compare(net: net.net, nisab: nisab)
       @result = Zakah::Calculator.result(hawl: hawl, comparison: comparison, net: net.net, rules: rules)
-      @hawl_history = nil
-    end
-
-    def value_last_year
-      year = years.first
-      return unless year && year.anniversary_on == hawl.confirmed_start_on
-
-      last_hawl = Zakah::Hawl.new(user, net_wealth: @net_wealth, saved_before: year.anniversary_on).status(today)
-      return unless last_hawl.complete && last_hawl.anniversary_on == year.anniversary_on
-
-      last_net = Zakah::Calculator.net(last_hawl.valuation_breakdown, rules: rules)
-      last_comparison = Zakah::Calculator.compare(net: last_net.net, nisab: last_hawl.valuation_nisab)
-      last_result = Zakah::Calculator.result(hawl: last_hawl, comparison: last_comparison, net: last_net.net, rules: rules)
-      return unless last_result.status == :due
-
-      LastYear.new(year: year, hawl: last_hawl, breakdown: last_hawl.valuation_breakdown, nisab: last_hawl.valuation_nisab,
-                   net: last_net, result: last_result)
-    end
-
-    # Saves the year a confirmed hawl just completed, so the next walk starts
-    # at its anniversary. Waits while prices are importing, so a year isn't
-    # saved as incomplete only because quotes are still on their way.
-    def save_completed_year
-      return false unless hawl.complete && hawl.confirmed_start_on
-      return false if prices&.importing
-      return false unless result.status.in?(%i[due incomplete])
-
-      user.zakah_years.record!(anniversary_on: hawl.anniversary_on, due: result.due)
-      @years = nil
-      true
     end
 end

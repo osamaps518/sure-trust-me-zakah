@@ -72,6 +72,16 @@ module ZakahHelper
     gap.message(date: gap.on && format_date(gap.on))
   end
 
+  # The message of a year's stored record's first gap: why the year was
+  # recorded as unknown, shown on its line and in Mark paid's error. Nil
+  # for a record with no gap, or none (docs/design-zakah/completed-years.md).
+  def zakah_record_reason(record)
+    gap = record&.dig("gaps", 0) or return
+
+    metal = gap["metal"] && t("zakah.metals.#{gap["metal"]}")
+    t("zakah.gaps.#{gap["reason"]}", account: gap["account"], metal: metal, date: gap["on"] && format_date(Date.iso8601(gap["on"])))
+  end
+
   def zakah_amount(money) = money ? format_money(money) : t("zakah.unknown_amount")
 
   def zakah_wealth_bar(net, threshold)
