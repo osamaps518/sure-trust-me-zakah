@@ -40,8 +40,8 @@ class Zakah::YearRecorder
   # For Mark paid: the row of the completed year that ends on anniversary_on,
   # recorded first if it has none. Doesn't wait for accounts never asked
   # about, and lists them in the record (docs/adr-zakah/ADR-0011); waits for
-  # prices only while their import runs or couldn't be queued, then counts
-  # the days still missing as unchecked (docs/adr-zakah/ADR-0010). Returns the row; a Stop
+  # prices only while their import runs, then counts the days still missing
+  # as unchecked (docs/adr-zakah/ADR-0010). Returns the row; a Stop
   # (:prices_importing, or :unknown while a row is unknown); or nil when no
   # completed year with no row ends on that date.
   def record_for_payment(anniversary_on)
@@ -146,11 +146,12 @@ class Zakah::YearRecorder
     end
 
     # Imports the year's prices if any day has none, and waits while any day
-    # still has none. Paying waits only while the import runs, or when none
-    # could be asked for (docs/adr-zakah/ADR-0010).
+    # still has none, an import that couldn't be queued included. Paying
+    # waits only while the import runs (docs/adr-zakah/ADR-0010).
     def wait_for_prices(net_wealth, year, paying:)
-      prices = Zakah::PriceHistory.new(net_wealth, today: today).import_range_if_missing(year)
-      waits = paying ? prices.importing || (prices.missing && !prices.retry_at) : prices.missing
+      history = Zakah::PriceHistory.new(net_wealth, today: today)
+      prices = history.import_range_if_missing(year)
+      waits = paying ? prices.importing : history.range_missing?(year)
       Stop.new(reason: :prices_importing, retry_at: prices.retry_at) if waits
     end
 

@@ -13,7 +13,7 @@ Sure's importer starts no earlier than the first date the provider ever returned
 ## Decision
 
 - **Before recording a year, the recorder asks for every day of it,** from its start to its anniversary, of gold, silver and the rates the user's accounts need (`Zakah::PriceHistory#import_range_if_missing`), with `clear_cache: true`.
-- **It waits while that import runs** and stops with `:prices_importing`. It waits too when the import couldn't be queued: the range's `Status` says a day is missing whatever the import's cache marks say, so a failed queue doesn't let a year with missing prices be recorded, and the next visit asks again.
+- **It waits while that import runs** and stops with `:prices_importing`. The job also waits when the import couldn't be queued: it asks whether a day is still missing (`Zakah::PriceHistory#range_missing?`, the same check the import made) rather than reading the import's cache marks, which a failed queue leaves empty. So a failed queue doesn't let the job record a year with missing prices, and the next visit asks again. Mark paid waits only while the import runs, so after a failed queue it records the year with those days unchecked, as with no worker.
 - **Once the import has run and some days still have no price,** the job keeps waiting until the import's retry is due, 6 hours later (`Zakah::PriceHistory::RETRY_AFTER`), and stops with `:prices_importing` and that `retry_at`. The user's own requests record the year anyway (later in Journey).
 - **The record counts the days it couldn't check:** `days.unchecked` is how many days after the start, through the anniversary, couldn't be compared with the nisab, for a missing price or a missing balance alike. `days.total` is all of those days.
 

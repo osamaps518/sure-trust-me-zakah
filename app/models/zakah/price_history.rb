@@ -8,10 +8,8 @@ class Zakah::PriceHistory
 
   # importing: a queued import will fill a missing window. retry_at: when a
   # page load may queue again the windows a failed import left missing.
-  # missing: a window has no stored price, whatever the imports' marks say,
-  # so it holds when an import couldn't be queued too.
-  Status = Data.define(:importing, :retry_at, :missing) do
-    def initialize(importing: false, retry_at: nil, missing: false)
+  Status = Data.define(:importing, :retry_at) do
+    def initialize(importing: false, retry_at: nil)
       super
     end
   end
@@ -52,6 +50,11 @@ class Zakah::PriceHistory
   # The Status import_range_if_missing would return, without queueing or
   # claiming anything.
   def range_status(range) = status(range_missing_windows(range), clear_cache: true)
+
+  # Whether a day in range (Dates) has no stored price, by the check
+  # import_range_if_missing made, so it holds when that import couldn't be
+  # queued too.
+  def range_missing?(range) = range_missing_windows(range).any?
 
   private
     def family = user.family
@@ -107,8 +110,11 @@ class Zakah::PriceHistory
     def missing_windows = missing_in(rate_dates, windows)
 
     def range_missing_windows(range)
-      dates = range_rate_dates(range)
-      missing_in(dates, group_windows(dates, range))
+      @range_missing_windows ||= Hash.new do |windows, dates_range|
+        dates = range_rate_dates(dates_range)
+        windows[dates_range] = missing_in(dates, group_windows(dates, dates_range))
+      end
+      @range_missing_windows[range]
     end
 
     def missing_in(rate_dates, windows)
@@ -134,10 +140,10 @@ class Zakah::PriceHistory
       return Status.new if missing.empty?
 
       keys = ->(kind) { missing.map { |window| key(kind, window, clear_cache) } }
-      return Status.new(importing: true, missing: true) if Rails.cache.read_multi(*keys.(:pending)).any?
+      return Status.new(importing: true) if Rails.cache.read_multi(*keys.(:pending)).any?
 
       attempts = Rails.cache.read_multi(*keys.(:attempt)).values
-      Status.new(retry_at: attempts.map { |attempt| attempt.fetch(:retry_at) }.min, missing: true)
+      Status.new(retry_at: attempts.map { |attempt| attempt.fetch(:retry_at) }.min)
     end
 
     def enqueue(missing, clear_cache: false)
