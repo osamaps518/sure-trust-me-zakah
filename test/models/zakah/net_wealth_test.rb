@@ -833,6 +833,44 @@ class Zakah::NetWealthTest < ActiveSupport::TestCase
     assert_raises(ArgumentError) { Zakah::NetWealth.new(@user, rules: rules).on(@day) }
   end
 
+  test "a provider's holding sync counts one to one for lack of a rate leaves the line unknown" do
+    brokerage = linked_brokerage
+    cache = Balance::SyncCache.new(brokerage)
+    today = Date.current
+
+    assert_equal [ 580, 1, 420 ], [ cache.get_holdings_value(today), cache.unconvertible_holding_count,
+                                    brokerage.balances.find_by!(date: today).end_cash_balance ]
+    %w[trading long_term_fixed].each do |kind|
+      line = line_for(brokerage, kind)
+      assert_equal cache.unconvertible_holding_count.positive?, missing_rate?(line), kind
+      assert_nil line.value, kind
+      assert_includes line.gaps, Zakah::Gap.new(reason: :missing_fx_rate, subject: brokerage, on: today), kind
+    end
+  end
+
+  test "with the rate stored, sync converts the provider's holding and the line is known" do
+    brokerage = linked_brokerage(rate: 1.2)
+    cache = Balance::SyncCache.new(brokerage)
+    today = Date.current
+    line = line_for(brokerage, "trading")
+
+    assert_equal [ 600, 0, 400 ], [ cache.get_holdings_value(today), cache.unconvertible_holding_count,
+                                    brokerage.balances.find_by!(date: today).end_cash_balance ]
+    assert_equal cache.unconvertible_holding_count.positive?, missing_rate?(line)
+    assert_equal [ usd(1000), [] ], [ line.value, line.gaps ]
+  end
+
+  test "cash held as a cash security is with the holdings in Sure's row, and counted once as cash" do
+    brokerage = linked_brokerage(rate: 1.2)
+    today = Date.current
+    row = brokerage.balances.find_by!(date: today)
+
+    assert_equal [ 1000, 400 ], [ row.end_balance, row.end_cash_balance ]
+    assert_equal Balance::SyncCache.new(brokerage).get_holdings_value(today), row.end_balance - row.end_cash_balance
+    assert_equal usd(520), line_for(brokerage, "long_term_fixed").value
+    assert_equal usd(1000), line_for(brokerage, "trading").value
+  end
+
   private
     # A ticked investment (USD, no subtype) with a row of 1000 / 400 cash on
     # the date and an `aapl` holding worth 600 USD (480 with eur_cash).
@@ -859,4 +897,38 @@ class Zakah::NetWealthTest < ActiveSupport::TestCase
     def eur_account
       @user.family.accounts.create!(owner: @user, name: "Euro savings", currency: "EUR", balance: 0, accountable: Depository.new)
     end
+
+    # Today becomes 20 June 2026. A ticked USD investment account a provider
+    # is linked to, synced with no rate or price provider, with a current
+    # anchor of 1,000 today and two of the provider's holdings today: a fund
+    # worth 480 USD, and 100 EUR held as the account's cash security.
+    # rate: a EUR rate stored for today.
+    def linked_brokerage(rate: nil)
+      travel_to Date.new(2026, 6, 20)
+      ExchangeRate.stubs(:provider).returns(nil)
+      Security.stubs(:provider).returns(nil)
+      today = Date.current
+      ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: today, rate: rate) if rate
+
+      account = @user.family.accounts.create!(owner: @user, name: "Linked brokerage", currency: "USD", balance: 0, accountable: Investment.new)
+      item = @user.family.coinstats_items.create!(name: "CoinStats", api_key: "test-key")
+      provider = AccountProvider.create!(account: account, provider: item.coinstats_accounts.create!(name: "Brokerage", currency: "USD"))
+      create_valuation(account: account, date: today, amount: 1000, kind: "current_anchor")
+      fund = Security.create!(ticker: "ZKFUND", name: "Zakah guard fund")
+      Holding.create!(account: account, security: fund, date: today, qty: 1, price: 480, amount: 480,
+                      currency: "USD", account_provider: provider)
+      Holding.create!(account: account, security: Security.cash_for(account, currency: "EUR"), date: today, qty: 100,
+                      price: 1, amount: 100, currency: "EUR", account_provider: provider)
+      Sync.create!(syncable: account).perform
+      tick(account)
+      account.reload
+    end
+
+    # The account's line today, with the kind given.
+    def line_for(account, kind)
+      ZakahAccountSetting.find_by!(user: @user, account: account).update!(asset_kind: kind)
+      Zakah::NetWealth.new(@user).on(Date.current).lines.find { |line| line.account == account }
+    end
+
+    def missing_rate?(line) = line.gaps.any? { |gap| gap.reason == :missing_fx_rate }
 end
