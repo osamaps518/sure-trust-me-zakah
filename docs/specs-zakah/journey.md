@@ -1,6 +1,6 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Line numbers were read at `c62d1dd3f`.
 
 ## Problem
 
@@ -496,12 +496,12 @@ Under `zakah.hawl.edit` (`config/locales/views/zakah/hawl/en.yml`):
 
 ## Failure modes and invariants
 
-`project.md`'s invariants and failure modes hold as written there. This section adds Journey's, and settles the row `project.md` left to Journey: a change of the hawl start. Two points are marked PROPOSED: they settle what the sections above leave open, and wait for the owner. The third, missing prices, was agreed on 2026-12-13.
+`project.md`'s invariants and failure modes hold as written there. This section adds Journey's, and settles the row `project.md` left to Journey: a change of the hawl start. Three points settle what the sections above leave open: missing prices, the job's re-check of an `unknown` row, and how long the job holds the lock. The owner agreed all three on 2026-12-13.
 
 What always holds:
 
 - Only `Zakah::YearRecorder` creates a year's row, changes its outcome, amount, start or record, or removes it. `paid_on` changes only by Mark paid and Undo.
-- **PROPOSED:** a row is removed only when the user confirms a preview that showed it removed: Recalculate, or "Correct my original date". The job never removes one.
+- A row is removed only when the user confirms a preview that showed it removed: Recalculate, or "Correct my original date". The job never removes one.
 - A paid year changes only by Undo, which clears `paid_on` and keeps the rest (`project.md`). Recalculate and a corrected start refuse while a paid year is in their way.
 - Every write the recorder makes holds the lock on the user's `zakah_settings` row. A change to several rows (Recalculate, "Correct my original date", "Start a new hawl") is one transaction: all of it is saved, or none.
 - The page and the assistant's tool never take the lock and never wait for it. A read during recording sees a year as provisional or as recorded, never half-written.
@@ -515,8 +515,8 @@ What always holds:
 | How often the job runs | One per user at a time, and only when `needs_recording?` is true; never on a timer. For each completed year it runs at most twice while prices come in normally: once to ask for the import, once to record. While a row stays `unknown`, once more per change to the zakah answers. While prices stay missing after an import, at most once per 6 hours of visits (next row). |
 | A year's import has run and some days still have no price | The job doesn't record the year. `needs_recording?` treats the wait before the next import (`RETRY_AFTER`, 6 hours, `app/models/zakah/price_history.rb:7`, `:37-38`) as pending, so a visit queues the job again only after it. The user's own requests (Mark paid, Recalculate, the start-date form) record anyway, counting those days as unchecked, as days with no balance history already are (D4). While an import is running, all of them wait. Without this, a year whose prices the provider can't give is never recorded and can never be paid, and the job is queued on every visit. |
 | An `unknown` row saved before this round, with a paid year after it | The old rollover saved incomplete years and walked on from them (`app/models/zakah/report.rb:21-25`, `:94`), so a paid year can follow one. Recalculate isn't offered on it, because a paid year follows, so only a change to the zakah answers re-checks it (`needs_recording?`'s second condition). Accepted. |
-| **PROPOSED:** the job re-checks an `unknown` row | It changes the row only when the walk now gives an outcome it may set: `due` with its amount, or `nothing_due` when no row follows. A broken hawl, or `nothing_due` with a row after it, leaves the row `unknown` and touches its `updated_at`. Where Recalculate is offered, its preview shows the break and what it removes. |
-| A request needs the lock while the job holds it | It waits. **PROPOSED:** the job takes the lock one year at a time, so a request waits for one year's walk at most. |
+| The job re-checks an `unknown` row | It changes the row only when the walk now gives an outcome it may set: `due` with its amount, or `nothing_due` when no row follows. A broken hawl, or `nothing_due` with a row after it, leaves the row `unknown` and touches its `updated_at`. Where Recalculate is offered, its preview shows the break and what it removes. |
+| A request needs the lock while the job holds it | It waits. The job takes the lock one year at a time, so a request waits for one year's walk at most. |
 | Mark paid on a year the job is recording | The request waits for the lock, then finds the row. If the amount is the one the dialog showed, the year is marked paid. If not, the dialog shows again with the new amount and nothing is marked. |
 | Mark paid sent twice (a double click, two tabs) | The second finds the year paid and changes nothing; the first date stays. To change the date, the user undoes the payment and marks it again. |
 | Mark paid with a date after today in the family's time zone | Refused: "The date paid can't be after today." |
