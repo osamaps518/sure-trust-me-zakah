@@ -1,0 +1,1010 @@
+# Journey
+
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 1 approved by the owner on 2026-12-13, with its issues created (#35 and its sub-issues #36 to #41). Batch 4's criteria drafted on 2026-12-13, waiting for the owner. Line numbers were read at `c62d1dd3f`.
+
+The design was reviewed with Batch 1 on 2026-12-13 at `3ba0f89ec`, and the owner agreed the review's changes the same day; the reports, and how each finding was settled, are in the owner's `audits/2026-12-13-journey-batch-1-*.md`.
+
+## Problem
+
+The zakah page's user opens it a few times a year with one question: how long until my zakah is due, have I reached nisab, or what do I owe. The page is laid out in the order the estimate is computed, a summary card and then five steps, so in most states the answer has to be dug out, and in some the page gives a dead end or a figure the user can't trust. What a completed year is was added in the team round's last hours: opening the page saves it, it holds only an amount, and the page and the assistant read it differently. Round two is judged on the product and on fixing what is weak, and this page is where both show.
+
+Along the user's way, in order:
+
+1. **Turning it on.** The toggle reloads Preferences and doesn't link to the page (`app/controllers/settings/preferences_controller.rb:39`, `app/views/settings/preferences/_zakah.html.erb`).
+2. **The first visit.** A dash, "Estimate incomplete" and five steps. Nothing says what to do first. Maliki applies unasked, and a named madhab can't be chosen: "Choose my madhab" opens "Your own rules" (`app/views/zakah/show.html.erb:9`, `config/locales/views/zakah/en.yml:119`), saving it always stores `custom` (`app/controllers/zakah/custom_madhabs_controller.rb:12`), and nothing in `app/` links to the endpoint that saves a named one (`app/controllers/zakah/madhabs_controller.rb:5-13`). A Hanafi user who goes through it is told by the assistant that they follow "My rules" (`app/models/assistant/function/get_zakah.rb:53-57`).
+3. **Reaching nisab.** This is the moment the user came to check. The card says "Estimate incomplete" and "—", and the button that confirms the date found is in step 5 (`app/views/zakah/_summary.html.erb:22-23`, `:47-48`, `:101-107`; `app/views/zakah/_hawl.html.erb:67-70`).
+4. **While the hawl runs.** The headline is the anniversary date, and the time left has to be worked out from a ring captioned "N of M days elapsed" (`app/views/zakah/_summary.html.erb:43-44`, `:119`; `config/locales/views/zakah/en.yml:163`). Below nisab the headline is "No zakah due", and the distance to nisab is never stated, though the assistant's tool has it (`app/models/assistant/function/get_zakah.rb:43`). The hawl step says wealth "must stay above the nisab" for the year under every madhab (`config/locales/views/zakah/hawl/en.yml:16`), which isn't the Hanafi rule the code applies (`app/models/zakah/madhabs/hanafi.rb:12`).
+5. **A year completes.** Opening the page saves it, in a GET, up to ten years at once (`app/controllers/zakah_controller.rb:5`, `app/models/zakah/report.rb:4`, `:21-25`, `:96`). The card then shows last year's amount beside the new year's ring (`app/views/zakah/show.html.erb:12-16`), while the assistant reports the new cycle and never mentions that year (`project.md`, D4's evidence). The row holds an amount, a currency and `paid_at` (`db/schema.rb:3201-3210`): nothing says what counted.
+6. **Paying.** Mark paid stores the time of the click (`app/models/zakah_year.rb:33`), which no screen shows. Undo is one tap with no question (`app/views/zakah/_history.html.erb:23-24`).
+7. **Coming back months later.**
+   - An account added since the user chose theirs is left out without a word. Only accounts with a saved tick count (`app/models/zakah/net_wealth.rb:95-99`), a new one starts unticked (`app/views/zakah/accounts/_table.html.erb:8`), and the page lists ticked accounts only (`app/views/zakah/_assets.html.erb:2-6`). Money moved into the new account lowers the counted wealth, and under three of the four madhabs one valued day below nisab resets the hawl (`app/models/zakah/hawl.rb:123-126`).
+   - A reset is explained with two numbers and advice to correct the balance history in Sure (`config/locales/views/zakah/hawl/en.yml:25-26`).
+   - The start-date form asks one question, "The day your wealth first reached the nisab", and takes any past date (`config/locales/views/zakah/hawl/en.yml:12`, `app/views/zakah/hawl/edit.html.erb:9`). Someone who has paid zakah for years answers truthfully and gets one saved year for each anniversary passed (`app/models/zakah/report.rb:21-25`). Where account history doesn't reach that far, those years have no amount and can't be marked paid (`app/models/zakah_year.rb:30-34`). A date before the latest saved year's anniversary is saved and then ignored, and the form still says saved (`app/models/zakah/hawl.rb:57`, `app/controllers/zakah/hawl_controller.rb:13-14`).
+8. **An incomplete estimate.** "Review N items" goes to the first step with any warning, blocking or not (`app/helpers/zakah_helper.rb:57`). An account with no settled ruling, or one that needs a gold weight, says the estimate "stays incomplete while this account is ticked" and offers "View account", where nothing can be fixed (`config/locales/views/zakah/en.yml:92-93`, `app/helpers/zakah_helper.rb:63-65`).
+9. **Asking the assistant.** Its tool returns the anniversary but not the days left, and is told never to calculate (`app/models/assistant/function/get_zakah.rb:10`, `:59-68`). The ask button sends the same question in every state (`config/locales/views/zakah/en.yml:9`).
+10. **On a phone.** Nothing links to the page below the `lg` width (`app/helpers/application_helper.rb:193`; `project.md`, Assumptions), and nobody has opened it at that width.
+
+Point 5's disagreement was run on 2026-12-12 (`project.md`, D4). Point 7's false reset, its years that can't be paid and its ignored date were reproduced the same day, and point 10 was checked in a browser at 390 px (Assumptions). The rest is read from the code.
+
+## Goals
+
+Journey builds G1, G2 and G3 of `project.md`, and the structure `project.md` gives it: D3's test, D4, D5's guard tests, D6 and the removal of two unused associations.
+
+- **J1. In every state, the card leads with that state's answer** (G1).
+
+  | State | The card leads with |
+  |---|---|
+  | Nothing chosen yet | What to do first, in order: the madhab the numbers will follow, the user's accounts, then the start date |
+  | Not at nisab | How far, as an amount |
+  | Reached nisab, start not confirmed | The date found, the anniversary it gives, and Confirm or "Use another date", in the card |
+  | Hawl running | The time left, then the amount so far, marked as not final |
+  | A year is due | The amount, due since when, and a pay button |
+  | The hawl was reset | What happened in plain words, and what to do next |
+  | Estimate incomplete | The first reason that blocks it, with that reason's way out |
+
+  In every state the card names the madhab the numbers follow and how many accounts they count. Turning zakah on leads to the page: the preference card links to it once the toggle is on.
+- **J2. A year's states are defined once, and a completed year is recorded in one place** (`project.md` G2, D4, D6). The card, the history list and the assistant read the same report. The assistant's tool gets the state's name and the days left, the same fields the card prints, and the ask button names what it asks about. No GET and no assistant call writes a zakah table.
+- **J3. A past year can be trusted and managed** (`project.md` G3, D6). Its record shows what counted. Mark paid asks for the date paid, with today as the default, and the history shows it. Undo asks first. The user can correct a recorded year while it is unpaid. Years saved before this round keep their amounts and paid marks.
+- **J4. The figure rests on answers the user gave, and says so where it doesn't.** Accounts the user was never asked about are counted and named on the card, with the way to answer. A named madhab can be chosen. An account the app can't rule on can be left out, and the figure then says "Left out: X". The start-date form asks what a date means when it implies completed years, or when years already exist. Where the page states the hawl rule, it states the one the user's madhab applies.
+- **J5. The card fits a phone's width, and a phone can reach the page.**
+- **J6. The structure `project.md` promises is in place:** `project.md` D3's test, D5's seven guard tests, and the two unused associations removed.
+
+### How we'll know it worked
+
+- Each row of J1's table has a test of what the card leads with.
+- For the same user and day, the card and the assistant's tool name the same state. The case in `project.md` D4's evidence (one saved year, the next hawl pending) no longer disagrees.
+- A test shows that opening the page and calling the tool write no zakah row.
+- The false reset and the unpayable years of point 7, reproduced before the build (Assumptions), can't be reproduced after it.
+
+### Already decided
+
+The owner's answers of 2026-12-12, from the ideas round held before this spec. Step 2 writes each as a decision; they are listed here so the design starts from them.
+
+- **A due year on the card.** It is the headline, with a pay button, until a set time after the first visit that follows the anniversary (two to four weeks: step 2 picks the number). After that it is a line on the card: its amount, due since when, and the pay button. The line can't be skipped. Undoing a payment returns the year to the headline only while its time isn't up.
+- **Several unpaid years** are listed newest first. No order of payment is enforced: any due year can be marked paid.
+- **The madhab is chosen in one dialog.** On save, three choices that equal a madhab's store that madhab, and anything else stores `custom`. The four madhabs give four different combinations (`app/models/zakah/madhabs/custom.rb:8-10`), so the match is never ambiguous.
+- **Reaching nisab with a found start waiting for confirmation** is a card state of its own.
+- **Accounts never asked about.** The card says how many were added since the user chose theirs and links to the form that exists. After a reset they are asked about before Confirm is offered, because confirming overwrites the only stored start (`app/models/zakah_setting.rb:25-29`).
+- **An account the app can't rule on** has one way out: leave it out, shown as "Left out: X".
+- **The start-date form asks.** The field is reworded to mean the start of the current zakah year. When the date implies completed years, or years exist, the form offers: "I already paid those years" (start from the latest anniversary and record nothing before it), "Correct my original date" (preview the years affected, with a paid year in the way named), or "Start a new hawl" (the earlier years are kept). If prices are still importing and an affected year can't be previewed, the old date stays and the form says when to retry.
+- **The walk stops at a year whose outcome is unknown,** as it stops at a year with no row (`project.md`, D6).
+
+## Non-goals
+
+- A reminder that the anniversary has come (a calendar file, or a dot on the nav item).
+- A payment ledger: part payments, payees, "remaining".
+- Paying in advance (`project.md`, Extras).
+- An enforced order of payment between unpaid years.
+- Counting an account the app can't rule on by the user's own answer (Extras).
+- Choosing which accounts counted in a past year (Extras; `project.md`, D6).
+- Deducting an earlier year's unpaid zakah from the next year's wealth, as the Hanafi view does. The app values each year on its own, and the design doc says so as a known limit.
+- Naming which account fell when a hawl is reset (Extras).
+- The phone layout beyond the summary card: the five steps and the forms (Extras).
+- A setup wizard, or a stored "setup finished" mark. The first visit's order comes from the card's own states.
+- Reworking the five steps. They stay below the card as the working-out, and change only where the card takes something over from them or a line states a rule wrongly.
+- Performance work beyond what `project.md` D4 and D6 remove (`project.md`, Non-goals).
+- Year comparison, monthly savings and a printed report, from the team round's list of later features.
+
+## Design
+
+Journey changes three things in zakah's core: the report gets a state and stops writing, one service records completed years, and a year's row holds the record of what counted. The card, the history list, the assistant and the forms are then rebuilt on that answer. The five steps below the card stay as the working-out. The two designs this comes from, and the owner's answers to where they differed, are in the owner's `second-designs/2026-12-12-journey-design-compared.md`.
+
+```mermaid
+flowchart LR
+  page[Page GET] -. queues, not on prefetch .-> job[Record job]
+  pay[Mark paid] --> rec
+  recalc[Recalculate] --> rec
+  start[Start-date form] --> rec
+  job --> rec[Year recorder]
+  rec --> rows[(zakah_years)]
+  rows --> report[Zakah::Report]
+  report --> card[Card and history]
+  report --> tool[Assistant tool]
+```
+
+### The report answers with a state
+
+`Zakah::Report` no longer saves anything: `roll_over`, `MAX_ROLL_OVERS`, `save_completed_year` and `last_year` go (`app/models/zakah/report.rb:4`, `:11-25`, `:47-54`, `:72-98`). Its answer has three parts.
+
+- **The running cycle,** as today: the hawl, the breakdown, the net, the nisab and the result.
+- **The completed years,** newest first. These are the saved rows, plus the oldest completed year with no row, worked out on the read and marked provisional. The report goes no further than that year, or than a recorded year whose outcome is unknown (`project.md`, D6).
+- **The state,** one of seven, from J1's table. When more than one applies, the first in this order wins:
+  1. `year_due`: an unpaid, due year inside its headline time. If several are, the newest leads.
+  2. `setup`: no accounts chosen yet (`Zakah::NetWealth::NO_ACCOUNTS_CHOSEN`, `app/models/zakah/net_wealth.rb:9`).
+  3. `reset`: the hawl broke since the confirmed start.
+  4. `start_found`: a start was found and isn't confirmed.
+  5. `incomplete`: something blocks the estimate.
+  6. `below_nisab` or `hawl_running`.
+
+Each state's headline facts are worked out once, in the report, so the card and the assistant print the same thing: the days left, the amount still needed to reach nisab, the first blocking reason and its way out, the madhab's name, how many accounts count, the accounts never asked about, and the accounts left out.
+
+**The headline time** is 28 days from the year's row's `created_at`. The row is written by the job that the first visit after the anniversary queues, so that is when the clock starts. A provisional year (no row yet) is always inside it. Once the time is up, the year is a line on the card. Undoing a payment brings a year back to the headline only if its 28 days aren't up.
+
+### One service records years
+
+The year recorder is the only code that writes a completed year's row. It has four callers:
+
+- **The job the page queues.** A GET of the page that finds a completed year with no row, or an unpaid year recorded as unknown, queues it, the way the page queues the price import (`app/models/zakah/price_history.rb:104-120`). A Turbo prefetch queues it too (D2).
+- **Mark paid,** for a year with no row.
+- **Recalculate.**
+- **The start-date form,** for a new hawl.
+
+It runs per user, holding a lock on the user's `zakah_settings` row, so a job and a request never record from two different starts. It works in the family's time zone (`app/models/assistant/function/get_zakah.rb:28`). It takes each completed year without a row, oldest first, and for each one:
+
+1. **Waits for prices.** If any day of the year has no stored gold, silver or exchange rate, it asks `Zakah::PriceHistory` to import the whole year and stops. Today the import covers the last 365 days and only the two end dates of an older year (`app/models/zakah/price_history.rb:50-63`). A year-long window is the size it already imports. Sure's importer skips an older year once a recent one is stored, so this import asks it to fetch the range afresh (D4). Once that import has run and some days still have no price, the job keeps waiting and is queued again at most every 6 hours, while the user's own requests record the year, counting those days as unchecked (Failure modes).
+2. **Waits for answers.** If a visible account has no `zakah_account_settings` row, the user was never asked about it, and the recorder stops. Saving the accounts form writes a row for every listed account, ticked or not (`app/components/DS/toggle.html.erb:3`, `app/controllers/zakah/accounts_controller.rb:17-22`). Mark paid doesn't wait for this (D5).
+3. **Walks the year and saves its row.** The row holds the outcome, the amount, the start, the record, and how many days couldn't be checked.
+4. **Moves on or stops.** It goes on to the next year, or stops at an unknown outcome. A later run gives an unpaid unknown year its outcome once that can be worked out.
+
+A year with nothing due is recorded and doesn't start the next year. The hawl's start becomes unconfirmed again, and the finder looks only at days after that anniversary (`project.md`, D6).
+
+### The year's row
+
+| Column | |
+|---|---|
+| `anniversary_on`, `due_amount`, `currency` | as today |
+| `start_on` | new: the start this year was counted from |
+| `outcome` | new: `due`, `nothing_due` or `unknown`, with a check constraint, as `zakah_account_settings` has for its kinds (`db/schema.rb`) |
+| `paid_on` | new date, replaces `paid_at`. The migration copies each `paid_at` as a date in the family's time zone |
+| `record` | new JSON, empty for years saved before this round (the page says "no record of what counted") |
+| `created_at` | as today: when the year was recorded, which starts its headline time |
+
+The record holds:
+
+- **The rules:** the madhab or the user's own rules' name, the three choices, and the rate.
+- **The nisab:** the threshold, which metal set it, and the gold and silver price per gram on the anniversary.
+- **The figures:** the zakatable total, the debt deducted, the surplus used, and the net.
+- **The accounts:** each counted account's name, kind, treatment and value on the anniversary, and the accounts left out.
+- **The days:** how many days the year had, and how many couldn't be checked.
+- **The gaps:** for a year that couldn't be worked out, why.
+
+These are copies, not links: an account deleted later keeps its line.
+
+### Paying, undoing, recalculating
+
+- **The payment routes name a year by its anniversary,** so they work for a provisional year (`config/routes.rb:517-519` takes a row id today).
+- **Mark paid** opens a dialog asking for the date paid, today by default and never in the future. For a year with no row it records the year first. If the recorded amount differs from the one the dialog showed, the dialog shows again with the new amount.
+- **Undo** asks first (`DS::Button`'s `confirm:`, `app/components/DS/button.rb:8`, `:29`).
+- **Recalculate** is offered on an unpaid recorded year with no paid year after it. It previews every affected year: that year and each unpaid year after it, each walked from the row before it with the user's answers as they are now (`Zakah::Hawl.new(user, saved_before:)`, `app/models/zakah/hawl.rb:43-48`). Each is walked from its own row's `start_on`, not with `saved_before:` alone: that walk takes the later of the user's stored start and the row before (`app/models/zakah/hawl.rb:57`), so once the stored start has moved past a year (a new start confirmed after a year with nothing due, or "Start a new hawl") it would walk the newer cycle. A row saved before this round has no `start_on`: it is walked with `saved_before:`, and if that walk doesn't end on the row's anniversary the row is left as it is. Each year shows its old and new result. If a year breaks or comes out with nothing due, the preview shows the years after it as removed. The same when it comes out unknown: nothing is worked out past an unknown year (`project.md` D6), so the unpaid years after it are shown as removed, and the job records them again once that year has its outcome. On confirm the recorder works it out again under the lock. If anything differs from what the preview showed, the preview shows again. Otherwise every change is saved in one transaction.
+
+### The start-date form
+
+The field asks for the start of the current zakah year. When the date implies a completed year, or years are recorded, or a year has completed under the current start and isn't recorded yet, the form asks what the user means:
+
+- **"I already paid those years":** the stored start becomes the latest anniversary of that date on or before today. Nothing before it is recorded.
+- **"Correct my original date":** a preview, as Recalculate's, of the years from the new date. A paid year on or after the new date is named, and nothing is saved until its payment is undone. On confirm, the unpaid rows on or after the new date are replaced in one transaction.
+- **"Start a new hawl":** the years already completed under the old start are recorded first, in the request. Then the new date is saved.
+
+Under "I already paid those years" and "Start a new hawl", a start on or before the latest recorded anniversary is refused, and the form names that anniversary; "Correct my original date" is the way to an earlier one. Today such a date is saved and then ignored (`app/models/zakah/hawl.rb:57`). If the recorder can't settle a year the answer needs, because prices are importing or accounts were never asked about, nothing is saved. The form then says why, and when to try again or which accounts to review.
+
+### The card and what it links to
+
+The card is drawn per state, from the report alone. Every state shows four things:
+
+- **The madhab line,** "Your numbers follow Maliki", with Change. This is also the first-visit step for the madhab. Maliki stays the default, and nothing records whether the user chose it.
+- **How many accounts count.**
+- **Accounts never asked about,** with a link to the accounts form.
+- **"Left out: X"** for each account left out.
+
+Every unpaid due year that isn't the headline follows as one line, newest first, with the pay button, in every state. A reset while some accounts were never asked about says the drop may be money moved into one of them, and leads with reviewing them. Confirm is offered once they are answered. The ask button's question is chosen by state.
+
+- **The madhab dialog.** "Choose my madhab" opens one dialog: four madhabs as presets that fill the three choices, which stay editable. On save, three choices equal to a madhab's store that madhab, and anything else stores `custom` (`Zakah::Madhabs::Custom.choices_of`, `app/models/zakah/madhabs/custom.rb:19-24`). The dialog's route and controller are renamed from `custom_madhab` to `madhab`, replacing today's update-only `Zakah::MadhabsController`, which nothing links to.
+- **An account the app can't rule on.** Its way out is "Leave it out", which unticks that one account. "Left out: X" lists the unticked accounts whose ruling is "review", or whose kind needs a gold weight. Both are worked out from the answers, so no column is added.
+- **The hawl rule's text** comes from the user's madhab: one text per break rule (`config/locales/views/zakah/hawl/en.yml:16`, `app/models/zakah/hawl.rb:18-21`).
+- **The assistant's tool** returns the state, the days left, the amount needed to reach nisab, and the years (anniversary, outcome, amount, date paid, provisional or not). It reads the report alone, and its own query for unticked accounts goes (`app/models/assistant/function/get_zakah.rb:74-78`).
+- **Turning zakah on.** Once the toggle is on, the preference card links to the page. There is no redirect.
+- **The phone.** The zakah nav item, with its gate, is added at the top of the phone's account drawer (`app/views/layouts/application.html.erb:37-50`). The layout already mentions zakah (`:18`), so this is one more line in a listed file, not a new seam. The owner may change it after trying Sure on a phone.
+- **J6.** `project.md` D3's test, D5's seven guard tests and the removal of the two unused associations are built as `project.md` states them.
+
+## Decisions
+
+Journey's own decisions. The project's are cited as `project.md` D1 to D6, and Journey builds D3 to D6 as written there. The two designs these come from, and the owner's picks, are in the owner's `second-designs/2026-12-12-journey-design-compared.md`.
+
+### D1. The report names one state: the first of seven, in a fixed order, that applies
+
+- **Why:** J1 and J2. The card leads with one answer, and the assistant has to name the same one (`project.md` D4), so the choice is made once, in the report. The order puts the debt first: once a year completes its zakah is owed (ADR-0007), so a due year leads even if the user has since unticked every account. `reset` comes before `start_found`, because after a reset the finder proposes a new start (`app/models/zakah/hawl.rb:84-85`), and a user shown only "start found" wouldn't know their old one broke. What the other states would add is a line under the headline in every state: unpaid years that aren't the headline, accounts never asked about, accounts left out, the madhab.
+- **Rejected:** a state for each combination (a due year and a reset, say). Seven card layouts become dozens, and the assistant gets the same mix to explain.
+- **Rejected:** each reader deciding for itself, as today: `project.md` D4.
+- **Cost:** when two states apply, the second one waits. A due year hides a reset until it is paid or its time is up, and the reset is still in the steps below.
+- **Confirmed by:** set in the criteria pass.
+- **Revisit when:** a state needs the headline at the same time as another.
+- **Built:** -
+
+### D2. A due year leads the card for 28 days from its row's `created_at`, and every GET of the page queues the recording, prefetches included
+
+- **Why:** the owner's rule is that the time counts from the first visit after the anniversary. That visit queues the job that writes the row, so the row's `created_at` is that moment, with no new column, endpoint or script. 28 days: many people pay from their next salary, about a month away, and come back to mark it paid. After that the year stays on the card as a line with its pay button.
+
+  Prefetches have to queue it, which changes what the Design section first said. Prefetch is on in this app: no page sets `turbo-prefetch` to false, and the nav item takes no `data:` option (`app/views/layouts/shared/_nav_item.html.erb:1`). On hover Turbo sends the GET with `X-Sec-Purpose: prefetch`, and a click within 10 seconds uses that response and sends no second request ([Turbo, history and cache](https://github.com/hotwired/turbo/blob/main/_autodocs/api-reference/history-cache.md): a click "consumes the cache"; [fetch](https://github.com/hotwired/turbo/blob/main/_autodocs/api-reference/fetch.md): the cached response is used "instead of issuing a new fetch"). A page that skipped prefetches would queue nothing on the usual visit, hover then click.
+- **Rejected:** 21 days (Codex's pick): about a week short of a monthly salary.
+- **Rejected:** a script that posts when the page becomes visible, storing the visit's date (Codex's design): a new endpoint, a new column and JavaScript, to close the hover gap named under Cost.
+- **Rejected:** turning prefetch off on the zakah link: Sure's `_nav_item.html.erb` would need a `data:` option, which adds a seam (`project.md` D3). The drawer entry and the Preferences link would need it too.
+- **Cost:** hovering the nav item without clicking starts the 28 days. When the recorder waits for prices or answers, the row and the clock start later than the visit, so the year leads longer, never shorter. Rows saved before this round have an old `created_at` and start as lines. A row replaced by "Correct my original date" is a new year and starts its own time; Recalculate updates rows in place and keeps it.
+- **Confirmed by:** AC1 and AC34, for the queueing. The 28 days: Batch 2's criteria pass.
+- **Revisit when:** the owner finds 28 days wrong in use.
+- **Built:** -
+
+### D3. A year's row gains `start_on`, `outcome` and one JSON `record`, and `paid_on` replaces `paid_at`
+
+- **Why:** J3 and `project.md` D6, which says what a row holds but not how. Nothing queries a year's figures: the card, the history and the assistant read whole rows. So the record is one `jsonb` column, as `zakah_settings.custom_rules` is (`db/schema.rb:3197`): one shape to write and one to test. `outcome` is a column because the walk and the recorder query it (stop at `unknown`), checked by a constraint like those on `zakah_account_settings` (`db/schema.rb:3185-3186`). `paid_at` holds the time of the click (`app/models/zakah_year.rb:33`); J3 asks for the date paid, and Rails names a date `_on`. The migration copies each `paid_at` as a date in the family's time zone.
+- **Rejected:** the figures in columns with the rules and account lines in JSON (this session's first design): columns nothing filters on, and two places to read one year.
+- **Rejected:** a table of account lines per year: a fourth zakah table for data that is only ever read with its year.
+- **Rejected:** keeping `paid_at` and storing a date in it (Codex's design): a name that says time and holds a date misleads.
+- **Rejected:** a version key in the record: it is for a later shape nobody has asked for. Old rows already have an empty record, so readers handle a missing one from the start.
+- **Cost:** a figure inside the record can't be filtered in SQL. If a later shape changes it, readers handle both.
+- **Confirmed by:** AC9, AC11, AC12, AC13, AC22, AC23
+- **Revisit when:** something has to query a figure across years.
+- **Built:** -
+
+### D4. The recorder imports every day's prices of a year before recording it, and the record counts the days still unchecked
+
+- **Why:** a day with no price can't be valued, and such a day never breaks the hawl (`app/models/zakah/hawl.rb:123-127`). Today's import covers the last 365 days in full and only single dates before that (`app/models/zakah/price_history.rb:55-60`, `:74-79`). Both cases in Assumptions come from this: a drop in an older year wasn't seen until every day had a price, and a year was recorded as due with most of its days unvalued. A whole year is the window the import already fetches for the recent year.
+
+  It can't be asked for the plain way, though. Sure's importer starts no earlier than the first date the provider ever returned for the pair (`app/models/exchange_rate/importer.rb:199-203`). Once the recent year is stored, an older range has no day it expects, so it is skipped without a call to the provider (`:18`, `:300-306`; Assumptions). The recorder's import passes `clear_cache: true`, the importer's own switch for fetching a range afresh (`:232-233`). `ExchangeRate.import_provider_rates` takes it (`app/models/exchange_rate/provided.rb:249`) and the import job passes it on (`app/jobs/zakah/price_history_import_job.rb:10`), so nothing of Sure's changes. The page's own import of an older anniversary's two dates meets the same skip and stays as it is: the recorder's import is what brings an older year's prices.
+- **Rejected:** recording and saying how many days weren't checked, without the import (Codex's pick): the drop reproduced in Assumptions would still be recorded as due.
+- **Rejected:** clearing the pair's first-date mark, or changing the importer: the first writes a table of Sure's, and the second is a new seam (`project.md` D3).
+- **Rejected:** refusing to record a year with any unchecked day: days before an account's history in Sure begins can never be valued, so that year, and every year after it, would never be recorded.
+- **Cost:** an old year waits one more import before it is recorded, and its quotes are fetched and stored. Days with no balance history stay unchecked; the record and the page say how many. A day the provider can't price after the import stays unchecked too, but only in a year the user records themselves (Mark paid, Recalculate, the start-date form): the job doesn't record it. A year paid during a provider outage can miss a drop below nisab, and its record says how many days weren't checked.
+  - The fresh fetch replaces the prices already stored inside that year with the provider's (`app/models/exchange_rate/importer.rb:62-65`).
+  - Sure's importer stores a price for every date after the provider's first one in a range, carrying the last price forward (`app/models/exchange_rate/importer.rb:56-85`). So a day the provider skipped inside the year is valued at the price before it, however old, and counts as checked. Days stay unchecked only before the provider's first price, or when it returns nothing at all.
+  - The same holds for a year paid while the worker is stopped, or more than 15 minutes behind: the payment doesn't wait for an import that hasn't started (Contracts, `Zakah::YearRecorder`).
+  - An exchange rate the import stores makes Sure rebuild the balances that went without it, in a job of its own (`app/models/exchange_rate/importer.rb:158-162`, `app/models/exchange_rate/balance_refresh.rb:32-36`, `:79-86`). Zakah's missing-rate warning clears as soon as the rate is stored (`app/models/zakah/net_wealth/missing_rates.rb:86-96`), so a year recorded before that rebuild ends holds a balance without the entry Sure had dropped. Accepted: nothing of Sure's says when such a rebuild has ended (it is a queued job before any sync exists), it takes a foreign-currency entry or holding whose rate was missing, and Recalculate corrects an unpaid year.
+- **Confirmed by:** AC5, AC7, AC15, AC16, AC25, AC27, AC41
+- **Revisit when:** the price provider limits how much history one import may fetch.
+- **Built:** -
+
+### D5. The recorder waits while there are accounts the user was never asked about; Mark paid records anyway
+
+- **Why:** money moved into an account never asked about reads as a drop, and resets the hawl under three of the madhabs (Assumptions). A year recorded at that moment would be fixed with the wrong figure, and only Recalculate, which the user has to find, would correct it. "Never asked" needs no column: saving the accounts form writes a row for every listed account, ticked or not (`app/components/DS/toggle.html.erb:3`, `app/controllers/zakah/accounts_controller.rb:17-22`), so an account with no row was never asked about. Mark paid is the exception: the user has seen the amount and paid it, and a payment kept from the record by an account question is worse than a figure the card already warns about. That record lists the accounts never asked about.
+- **Rejected:** recording anyway and flagging the year: the correction is then the user's to find.
+- **Rejected:** Mark paid waiting too: the payment couldn't be recorded until the form was saved.
+- **Cost:** a user who never answers keeps the year provisional, and leading the card, until they do or they pay. An account opened in Sure after the anniversary still has to be answered before that year is recorded, though it held nothing then.
+- **Confirmed by:** AC6, AC26, AC40
+- **Revisit when:** users report being stuck on a provisional year by an account opened later.
+- **Built:** -
+
+### D6. Recalculate previews every affected year, and saves all of them in one transaction or none
+
+- **Why:** a recalculated year can move, break or come out as nothing due, and each unpaid year after it is anchored on the row before it. `Zakah::Hawl.new(user, saved_before:)` walks each of them from that row, with no chaining in memory (`app/models/zakah/hawl.rb:43-58`; checked two years back, Assumptions). That holds only while the user's stored start is no later than the year walked, because the walk takes the later of the two (`:57`). So each year is walked from its own row's `start_on`, which D3 stores, and `saved_before:` is left for rows that have none. So the user sees every result before anything changes. If the confirm finds anything different from the preview, the preview shows again.
+- **Rejected:** previewing the one year, then deleting it and the unpaid rows after it for the recorder to write again (this session's first design): the later years' results appear only after the save, and the user could lose a year they didn't expect to.
+- **Cost:** a preview runs one walk per affected year.
+- **Confirmed by:** set in the criteria pass.
+- **Revisit when:** a preview is too slow with many unpaid years.
+- **Built:** -
+
+### D7. The start-date form asks what a date means, and only "Correct my original date" can go before a recorded year
+
+- **Why:** this answers `project.md`'s open question 1. Today the field has one meaning, a truthful old date gives years that can't be paid, and a date before the latest saved year is saved and ignored (Assumptions; `app/models/zakah/hawl.rb:57`). The three answers, the preview, the paid year that blocks a correction and the wait for prices are in the Design section. "I already paid those years" and "Start a new hawl" never touch recorded years, so a start before the latest one is refused there, and the form names it. The form also asks when a year has completed under the current start and has no row yet. Saving a new start would otherwise drop that year unseen, because the start is one overwritten date (`app/models/zakah_setting.rb:25-29`).
+- **Rejected:** the date deciding by itself (after the latest anniversary a new hawl, before it a correction): an account opened with Sure's default date two years back (`app/models/account/opening_balance_manager.rb:68-75`) makes a date that means "this never happened" look like a new hawl (`project.md`, Open questions).
+- **Rejected:** always correcting, or always a new hawl: each one is wrong for the user the other fits, and a correction rewrites unpaid years.
+- **Cost:** someone with recorded years answers one more question when they change the date.
+- **Confirmed by:** set in the criteria pass.
+- **Revisit when:** a paid year has to be corrected (`project.md` D6).
+- **Built:** -
+
+### D8. The madhab is chosen in one dialog, the three choices decide what is stored, and nothing records whether it was chosen
+
+- **Why:** J4. Four presets fill the three choices; three choices equal to a madhab's store that madhab (`Zakah::Madhabs::Custom.choices_of`, `app/models/zakah/madhabs/custom.rb:19-24`), and the four give four different combinations (`:8-10`), so the match is never ambiguous. Maliki stays the default, and the card's madhab line, with Change, is the first-visit step: it never blocks. The dialog edits the `madhab` column whatever it stores, so its route and controller are renamed from `custom_madhab` to `madhab`, and today's update-only `Zakah::MadhabsController` and its route are replaced (`app/controllers/zakah/madhabs_controller.rb`, `config/routes.rb:515-516`): nothing links to them, and the dialog does what they did. The rename touches 13 lines in 7 files, nearly all of which this dialog rewrites anyway. The column `custom_madhab_name` keeps its name: it is the name of the user's own rules.
+- **Rejected:** a separate picker for the named madhabs (the ideas round's report): two places to change one setting.
+- **Rejected:** a stored mark that the user chose (Codex's design): Non-goals rule out a stored "setup finished" mark, and Maliki is a choice the user can see and change.
+- **Cost:** the app can't tell a user who chose Maliki from one who never looked, so the madhab line shows in every state.
+- **Confirmed by:** set in the criteria pass.
+- **Revisit when:** the default madhab stops being a sound answer for a user who never chose.
+- **Built:** -
+
+### D9. "Leave it out" unticks the account, and "Left out" is worked out from ticks and rulings
+
+- **Why:** J4. An unticked account isn't counted (`app/models/zakah/net_wealth.rb:95-99`), so leaving one out is unticking it. "Left out: X" lists the unticked accounts whose ruling is "review", or whose kind needs a gold weight. No column.
+- **Rejected:** a stored "left out" flag: a second way to say the account isn't counted.
+- **Cost:** an account the user unticked for another reason, with such a ruling, is shown as left out too. The statement is still true.
+- **Confirmed by:** set in the criteria pass.
+- **Revisit when:** counting such an account by the user's own answer is built (Extras).
+- **Built:** -
+
+### D10. A phone reaches the page from the top of the account drawer
+
+- **Why:** J5. Below `lg` nothing links to the page (Assumptions). The drawer is in the layout, which already mentions zakah (`app/views/layouts/application.html.erb:18`, `:37-50`), so this is one more line in a listed seam: the number `project.md` D3's test holds for that file goes up. The owner may move it after trying Sure on a phone.
+- **Rejected:** the Preferences link only: user menu, Settings, Preferences, then the link.
+- **Rejected:** a seventh bottom-bar entry: the bar already has six (Assumptions), and it is Sure's.
+- **Cost:** the drawer, which lists accounts, gets one entry that isn't one.
+- **Confirmed by:** set in the criteria pass.
+- **Revisit when:** the owner has tried it on a phone.
+- **Built:** -
+
+### D11. Turning zakah on shows a link to the page, with no redirect
+
+- **Why:** J1 says the preference card links to the page once the toggle is on. The toggle's save is Sure's controller (`app/controllers/settings/preferences_controller.rb:39`), and a link changes only zakah's partial.
+- **Rejected:** redirecting to the page after the toggle (Codex's design): a change to Sure's controller flow, and a user turning several preferences on is taken away from the page.
+- **Cost:** one more click.
+- **Confirmed by:** set in the criteria pass.
+- **Revisit when:** the owner tries it and wants the redirect.
+- **Built:** -
+
+## Contracts
+
+Journey's shapes for `project.md`'s contracts: the names other code calls and the words the user reads. Bodies, helper names and private methods are the builder's. There is no mockup: the card keeps today's `DS::Card`, pill, headline and lines (`app/views/zakah/_summary.html.erb`), so no new shape is drawn. Strings are English only, as all of zakah's are (`config/locales/views/zakah/`).
+
+### The year's row
+
+One migration, `ActiveRecord::Migration[8.1]`, after `20261205160000_create_zakah_years.rb`.
+
+| Column | Type | |
+|---|---|---|
+| `start_on` | date, null | Null only for rows saved before this round |
+| `outcome` | string, not null | Check constraint: `due`, `nothing_due` or `unknown` |
+| `paid_on` | date, null | Replaces `paid_at`, which is removed |
+| `record` | jsonb, not null, default `{}` | |
+
+Two more check constraints: `due_amount` is present exactly when `outcome` is `due`, and `paid_on` is set only when `outcome` is `due`. The unique index on `user_id, anniversary_on` stays (`db/schema.rb:3209`).
+
+**Existing rows.** A row with an amount becomes `due`, one without becomes `unknown`: today only due and incomplete years are saved (`app/models/zakah/report.rb:94`). Each `paid_at` becomes a date in the family's `resolved_time_zone` (`app/models/family.rb:855`), converted in Ruby because the zone names are Rails's. `start_on` stays null and `record` empty. A paid row always has an amount (`app/models/zakah_year.rb:31`), so every row passes the constraints. Rolling back sets `paid_at` to the start of `paid_on` in that zone.
+
+**`ZakahYear`.**
+
+- `enum :outcome, { due:, nothing_due:, unknown: }, prefix: true, validate: true`. The prefix keeps `outcome_due?` apart from `due`, which still returns the amount as `Money` or nil.
+- `paid?` reads `paid_on`. `status` returns `:paid`, `:due`, `:nothing_due` or `:unknown`, for the history's pill.
+- `mark_paid(on:)` returns false unless the outcome is `due` and the date isn't after today in the family's zone. `undo_payment` clears `paid_on`. These two are the only writes outside the recorder.
+- `record!` goes: the recorder writes rows.
+
+**The record,** as stored. Amounts are decimal strings in the row's `currency`; kinds and treatments are keys, so they translate when shown. Readers treat a missing key, or `{}`, as "no record".
+
+```json
+{
+  "rules": { "madhab": "hanafi", "name": null, "worn_jewelry": "counted", "debt_method": "full", "hawl_break": "at_ends", "rate": "0.025" },
+  "nisab": { "threshold": "5950.00", "metal": "silver", "gold_per_gram": "85.10", "silver_per_gram": "1.05" },
+  "figures": { "zakatable_total": "12000.00", "debt_deducted": "500.00", "surplus_used": "0.00", "net": "11500.00" },
+  "accounts": [ { "name": "Checking", "accountable_type": "Depository", "asset_kind": null, "treatment": "full_balance", "value": "8000.00" } ],
+  "left_out": [ "Gold coins" ],
+  "never_asked": [],
+  "days": { "total": 354, "unchecked": 0 },
+  "gaps": []
+}
+```
+
+An amount the walk couldn't work out is `null`, never left out: for a year whose account has no balance that day, `figures.zakatable_total`, `figures.net` and that account's `value`. `gaps` says why the year's result is blocked, as the anniversary's valuation gave the reasons and in its order: `{ "reason": "before_history", "account": "Checking Account", "metal": null, "on": "2026-03-19" }`, where `reason` is a key under `zakah.gaps`. It is `[]` for a year worked out in full. The reason an `unknown` year shows, in Mark paid's error and on its line, is the first gap's message. It is read from the record and not worked out again, so it says why the year was recorded as unknown.
+
+`name` is the user's own rules' name when `madhab` is `custom`. `never_asked` is filled only by Mark paid, which doesn't wait for answers (D5). `days.total` is the anniversary minus the start: the days the walk checks (`app/models/zakah/hawl.rb:114`), which don't include the start day. A Hijri year gives 354 or 355, and now and then 353: 1 Rajab 1419 to 1 Rajab 1420 is 1998-10-22 to 1999-10-10 (`config/zakah/umm_al_qura.yml`).
+
+### `Zakah::Report`
+
+- `new(user, today: Date.current, import_prices: false)`. `roll_over:`, `MAX_ROLL_OVERS`, `LastYear` and `last_year` go. It writes no zakah table.
+- `state`: one of `:year_due`, `:setup`, `:reset`, `:start_found`, `:incomplete`, `:below_nisab`, `:hawl_running`, in D1's order.
+- `years`: newest first, each a `Zakah::Report::Year` with `anniversary_on`, `start_on`, `outcome`, `due`, `paid_on`, `record`, `provisional?` and `headline?`. A provisional year has no row and no record. While the newest row is `unknown`, nothing follows it in `years`, and the running cycle stays on that year: `hawl` is that year's, not a new one started from its anniversary, as the walk would start it today (`app/models/zakah/hawl.rb:57`).
+- `headline_year`: the year the card leads with in `:year_due`, else nil. A year is in its headline time while `created_at` is less than 28 days ago, or while it is provisional.
+- `days_left`: `anniversary_on - today` in `:hawl_running`, else nil.
+- `amount_to_nisab`: the nisab minus the net, as `Money`, in `:below_nisab`, else nil.
+- `amount_so_far`: the running cycle's net times the rate, while it is at or above nisab; nil otherwise.
+- `blocker`: in `:incomplete`, the first `Zakah::Gap` that blocks the result; nil otherwise.
+- `madhab_name`, `counted_accounts_count`, `never_asked_accounts` (visible accounts the user can open with no `zakah_account_settings` row, as listed by `app/controllers/zakah/accounts_controller.rb:32`), and `left_out_accounts` (D9).
+- `needs_recording?`: true when a visit could change what the recorder finds, and only then. No account is in `never_asked_accounts`, no price import for the year in question is pending or waiting to retry (`Zakah::PriceHistory::Status#retry_at` in the future), and one of these holds:
+  - the oldest completed year has no row; or
+  - an unpaid row is `unknown`, and the newest `updated_at` among the user's `zakah_settings` and `zakah_account_settings` rows is later than that row's `updated_at`.
+
+  Both cases wait for the accounts and the prices: an `unknown` year whose re-check stopped for either would otherwise be queued again on every visit.
+
+  A visit doesn't queue the recorder on a timer. Saving the accounts form changes `never_asked_accounts`, and an answer saved in any zakah form changes the second case. A fix made in Sure (an account's type, balance history or currency) is picked up by Recalculate, which the year's line offers.
+- `hawl`, `breakdown`, `net`, `nisab`, `comparison`, `result`, `prices`, `hawl_history`, `calendar`, `rules` and `setting` stay, describing the running cycle.
+
+### `Zakah::YearRecorder`
+
+The only code that creates a row or changes anything in it but `paid_on`. Every entry point takes the lock on the user's `zakah_settings` row (created first if missing, as `zakah_setting!` does, `app/controllers/concerns/zakah_feature_guardable.rb:33`) and works in the family's time zone.
+
+| Entry point | Called by | Answers |
+|---|---|---|
+| Record what is pending | the job | the years recorded, and why it stopped, if it did |
+| Record one year for payment | Mark paid | the row, or why it can't be recorded. Doesn't wait for answers (D5), or for prices once an import has run |
+| Preview a recalculation, or a corrected start | Recalculate, the start-date form | one change per affected year (its anniversary, before and after: outcome, amount and start, or removed), and a digest of them |
+| Apply that change, with the digest | the same | saved in one transaction, or a new preview if the digest differs |
+| Start a new hawl | the start-date form | the years under the old start recorded, then the new start saved; or why not |
+| Already paid | the start-date form | the start set to the date's latest anniversary on or before today; no row written |
+
+Why it stops or refuses, one symbol each: `:prices_importing` (with `retry_at` from `Zakah::PriceHistory::Status`), `:never_asked` (with the accounts), `:unknown` (the year it stopped at), `:start_before_recorded` (with the latest recorded anniversary), `:paid_year_in_the_way` (with that year).
+
+"Once an import has run" means the range's `Status` is no longer `importing`: the import job ended, or its 15-minute pending mark ran out because no worker took it in time (`app/models/zakah/price_history.rb:5`, `:35`). The second case is on purpose. With no worker a year can still be marked paid, in that request (`project.md`, Failure modes, the worker isn't running), and a mark only the import job could set would make that impossible.
+
+`Zakah::Hawl.new` gains `start_on:`, the start to walk from in place of the stored one. The recorder passes a row's own `start_on` whenever it walks a recorded year again: the job's re-check of an `unknown` row, Recalculate, and the preview of a corrected start.
+
+`Zakah::PriceHistory` gains a way to import a given date range if missing, returning the `Status` it returns today (`app/models/zakah/price_history.rb:11-15`). Its imports are queued with `clear_cache: true` (D4).
+
+### `Zakah::RecordYearsJob`
+
+`perform(user)`, on `:low_priority` as `Zakah::PriceHistoryImportJob` is. When the recorder re-checks an `unknown` row and it stays unknown, it touches the row's `updated_at`, so the same answers never queue it twice. It touches the row only after walking the year. A re-check that stops for prices, or for accounts never asked about, leaves the row as it was, so the visit after the import, or after the accounts form is saved, queues it again. `ZakahController#show` queues it when `needs_recording?`, at most once per user at a time: it claims a cache key with `unless_exist`, as the price import does (`app/models/zakah/price_history.rb:109`), and the job deletes the key when it ends. The key expires after 15 minutes if the job dies. The 15 minutes count from the claim, so a job that waits longer than that in the queue can be followed by a second. That one is harmless: it waits for the lock and finds the years recorded (the unique index, `db/schema.rb:3209`). "One at a time" is the usual case, not a guarantee.
+
+### Routes
+
+All under `resource :zakah` (`config/routes.rb:510`). Years are named by their anniversary: `resources :years, only: [], param: :anniversary_on`, with an ISO date (`2026-03-14`). A date that isn't one of the report's completed years answers 404.
+
+| Route | Action | Params |
+|---|---|---|
+| `GET /zakah` | `zakah#show` | queues the job |
+| `GET /zakah/years/:anniversary_on/payment/new` | `zakah/payments#new` | the Mark paid dialog, in the modal frame |
+| `POST /zakah/years/:anniversary_on/payment` | `zakah/payments#create` | `paid_on`, and `expected_due`, the amount the dialog showed |
+| `DELETE /zakah/years/:anniversary_on/payment` | `zakah/payments#destroy` | |
+| `GET /zakah/years/:anniversary_on/recalculation/new` | `zakah/recalculations#new` | the preview, in the modal frame |
+| `POST /zakah/years/:anniversary_on/recalculation` | `zakah/recalculations#create` | `preview_digest` |
+| `GET`, `PATCH /zakah/hawl` | `zakah/hawl#edit`, `#update` | `zakah_setting[hawl_start_on]`, `meaning` (`already_paid`, `correct` or `new_hawl`), and `preview_digest` when confirming a correction |
+| `GET`, `PATCH /zakah/madhab` | `zakah/madhabs#edit`, `#update` | the dialog of D8: `zakah_setting[custom_madhab_name]` and `zakah_setting[custom_rules]`, as `custom_madhab` takes them today |
+
+`/zakah/custom_madhab` and `Zakah::CustomMadhabsController` become the row above; today's update-only `PATCH /zakah/madhab` goes (D8). Recalculate on a year that isn't offered it (paid, or a paid year after it) answers 404. "Leave it out" submits the accounts form for that one account, which the form already accepts (`app/controllers/concerns/zakah_account_form.rb:5-9`).
+
+**Already-open pages.** A page loaded before the deploy posts a payment to a row id, which isn't a date, and gets 404. Accepted: the reload shows the new buttons.
+
+### The assistant's tool
+
+`get_zakah` reads the report alone. Its output, compared with today's (`app/models/assistant/function/get_zakah.rb:29-48`):
+
+- **New:** `state`; `days_left`; `amount_to_nisab`; `amount_so_far`; `due_year` (`anniversary_on`, `due`, and `record`, the year's stored record, once it has one) in `year_due`; `counted_accounts`; `never_asked` and `left_out` (account names); `years`, newest first, up to `LIST_LIMIT`, each `anniversary_on`, `outcome`, `due`, `paid_on` and `provisional`, with `more_years`.
+- **Gone:** `status` (`state` replaces it), `due` (`amount_so_far` and `due_year` replace it), `net_minus_nisab` (`amount_to_nisab`), and the unticked accounts added to `accounts` (`:74-78`).
+- **The rest stays:** `valued_on`, `currency`, `madhab`, `hawl`, the net, debt and nisab figures, `accounts` (the counted lines), `gaps`, `sources`.
+
+Its description gains these sentences: "`days_left`, `amount_to_nisab` and `amount_so_far` are worked out already: quote them. When `more_accounts` is false and no `account_name` was given, an account in none of `accounts`, `never_asked` or `left_out` was left unticked by the user. In `year_due`, explain the due year from `due_year.record`: the other figures describe the running cycle."
+
+- The third sentence and `record` in `due_year` are there because in `year_due` the ask button asks how that year was worked out, and the tool's net, nisab and accounts are the running cycle's: in Example A they say 30,000 for a year due on 20,000.
+- The second sentence's condition is there because `accounts` stops at `LIST_LIMIT` and can be narrowed by name (`app/models/assistant/function/get_zakah.rb:2`, `:20`, `:71`), so without it a ninth counted account would be called unticked.
+- Old chats keep the old shape in their stored results. A chat continued after the deploy sends them to the model again with its history (`app/models/assistant/responder.rb:171-213`), beside the new description. Accepted: a new question calls the tool again, and the newer result has the new shape.
+
+### The card's words
+
+Keys go under `zakah.summary` in `config/locales/views/zakah/en.yml` unless said otherwise. `%{madhab}` is `madhab_name`; dates are `zakah_date`'s, Gregorian with Hijri (`app/helpers/zakah_helper.rb`).
+
+| State | Pill | Headline | Under it | Action |
+|---|---|---|---|---|
+| `setup` | Getting started | Three steps to your first estimate | 1. Your numbers follow %{madhab}. Change it if you follow another madhab. 2. Choose the accounts that hold your wealth. 3. Confirm the day your wealth first reached nisab. | Choose accounts |
+| `below_nisab` | Below nisab | %{amount} below nisab | Your hawl starts the day your net zakatable wealth reaches %{nisab}. | |
+| `start_found` | Nisab reached | You reached nisab on %{date} | With this start date, your hawl anniversary is %{anniversary}. | Confirm this date; Use another date |
+| `hawl_running` | Hawl running | %{count} days left (one: 1 day left) | Your hawl ends on %{date}. So far: %{amount}, an estimate until that day. | |
+| `year_due` | Zakah due | %{amount} | Due since %{date}. %{rate} of the net zakatable wealth held that day. | Mark as paid |
+| `reset` | Hawl reset | Your hawl started again | On %{date} your net zakatable wealth fell to %{net}, below the nisab of %{nisab}, so the year that began on %{start} no longer counts. Then either: It reached nisab again on %{found}. Or: A new hawl starts when your wealth reaches nisab again. | Confirm this date, when a start was found |
+| `incomplete` | Estimate incomplete | The blocker's message (`zakah_gap_message`) | %{count} more to review (only when there are more) | The blocker's way out |
+
+In every state but `setup`, these lines follow, each only when it has something to say:
+
+- Your numbers follow %{madhab}. **Change**
+- Counting %{count} accounts (one: Counting 1 account)
+- New since you chose your accounts: %{names}. They aren't counted until you choose. **Review accounts**
+- Left out: %{names}
+
+In every state, `setup` included, each unpaid due year that isn't the headline has its line, newest first: %{amount} due since %{date}. **Mark as paid**. This includes a year still inside its headline time: two years recorded by one job, as in AC4, are both inside it, and the older one has only this line on the card.
+
+**A reset with accounts never asked about** puts this before the reset's text, and offers Confirm only once they are answered: "%{names} were added since you chose your accounts. If money moved into one of them, the drop may not be real. Choose for them first." with **Review accounts**.
+
+**The blocker's way out.** "needs review" and "needs a gold weight" get **Leave it out** (D9), which replaces their "View account". Every other reason keeps today's action (`zakah_gap_action`, `app/helpers/zakah_helper.rb:59-66`). Three reasons have no action there and get one: `missing_debt_offset` opens the debts form, where that answer is given (`edit_zakah_debts_path`), and `hawl_history_limit` and `hawl_day_unknown` open the start-date form, as today's card does when no start can be found (`app/views/zakah/_summary.html.erb:109-114`). A missing price has no action: nothing the user does brings it. Their messages stop saying the estimate "stays incomplete while this account is ticked", since the button now says what to do (`config/locales/views/zakah/en.yml:92-93`): "%{account} has no settled ruling in this madhab yet." and "%{account} is valued by its pure gold weight, which you can't enter yet.
+
+**The ask button** asks by state, under `zakah.ask`:
+
+| State | Question |
+|---|---|
+| `setup` | How do I set up my zakah? |
+| `below_nisab` | How is my nisab calculated, and how close am I to reaching it? (today's `nisab`) |
+| `start_found` | What does reaching nisab on this date mean for my zakah? |
+| `hawl_running` | What happens when my hawl ends? |
+| `year_due` | How was my zakah for this year worked out? |
+| `reset` | Why did my hawl start again? |
+| `incomplete` | today's `gap`: "%{message} How does this affect my zakah estimate, and what can I do about it?" |
+
+### Paying and correcting
+
+| Where | Words |
+|---|---|
+| Mark paid dialog | Title: Mark %{date} as paid. Body: %{amount} for the zakah year that ended on %{date}. Field: Date paid (today by default). Button: Mark as paid |
+| Its errors | The date paid can't be after today. / This year's amount is now %{amount}. Check it, then mark it as paid. / This year can't be worked out yet, so it can't be marked as paid. %{reason} |
+| Undo's confirm | Title: Undo this payment? Body: The year due %{date} will show as unpaid again. Button: Undo payment |
+| Recalculate | Button: Recalculate. Preview title: Recalculate with your answers today. A year: %{date}: %{before} → %{after}. A removed year: %{date}: removed, because the hawl broke on %{on}, or: removed, because nothing was due on %{prior}, or: removed, because %{prior} can't be worked out yet. Nothing changes: Nothing changes. Button: Save these results |
+| Preview out of date | Something changed since you opened this. Check the new results. |
+| History statuses (`zakah.history.status`) | Due; Paid on %{date}; Nothing due; Not worked out yet. A provisional year adds: Not recorded yet |
+| An unknown year that Recalculate is offered on | %{reason} Fixed this in Sure? **Recalculate** |
+| History record | What counted (a disclosure with the record). No record: No record of what counted for this year. Unchecked days: %{count} of %{total} days couldn't be checked. |
+
+### The start-date form
+
+Under `zakah.hawl.edit` (`config/locales/views/zakah/hawl/en.yml`):
+
+| Where | Words |
+|---|---|
+| Field | Start of your current zakah year |
+| Description | The day your current hawl began. Zakah is due one Hijri year later. |
+| The question | This date means a zakah year has already ended. Which is it? |
+| I already paid those years | Your zakah year starts on %{date}, its latest anniversary. Nothing earlier is recorded. |
+| Correct my original date | See which years change before anything is saved. |
+| Start a new hawl | Your recorded years stay as they are. |
+| Refused: before a recorded year | Choose a date after %{date}, your latest recorded anniversary, or choose "Correct my original date". |
+| Refused: a paid year in the way | The year due %{date} is marked as paid. Undo that payment before you correct the date. |
+| Waiting for prices | Prices for these years are still coming in. Try again after %{time}. Your date hasn't changed. |
+| Waiting for answers | Choose for these accounts first: %{names}. Your date hasn't changed. **Review accounts** |
+
+### Elsewhere
+
+- **The hawl rule's text** replaces `zakah.hawl.explanation` with one per break rule: `any_day`: "Hawl: one full Hijri year in which your wealth never falls below the nisab." `at_ends`: "Hawl: one full Hijri year. Your wealth must reach the nisab when it starts and when it ends; a dip in between doesn't break it, losing all of it does." (`config/locales/views/zakah/en.yml`, `rule_notes.hawl_break.at_ends`, already says the second.)
+- **The madhab dialog** keeps "Choose my madhab" as its link. Its presets are the four names in `zakah.madhabs.names`; its save button and notices stay.
+- **Preferences,** once the toggle is on: a link, "Open the Zakah page", to `zakah_path`, under `zakah.preference`.
+- **The phone drawer:** the entry is `zakah_nav_item`'s, with its label and gate (`app/helpers/application_helper.rb:193`).
+
+## Failure modes and invariants
+
+`project.md`'s invariants and failure modes hold as written there. This section adds Journey's, and settles the row `project.md` left to Journey: a change of the hawl start. Three points settle what the sections above leave open: missing prices, the job's re-check of an `unknown` row, and how long the job holds the lock. The owner agreed all three on 2026-12-13.
+
+What always holds:
+
+- Only `Zakah::YearRecorder` creates a year's row, changes its outcome, amount, start or record, or removes it. `paid_on` changes only by Mark paid and Undo.
+- A row is removed only when the user confirms a preview that showed it removed: Recalculate, or "Correct my original date". The job never removes one.
+- A paid year changes only by Undo, which clears `paid_on` and keeps the rest (`project.md`). Recalculate and a corrected start refuse while a paid year is in their way.
+- Every write the recorder makes holds the lock on the user's `zakah_settings` row. A change to several rows (Recalculate, "Correct my original date", "Start a new hawl") is one transaction: all of it is saved, or none.
+- The page and the assistant's tool never take the lock and never wait for it. A read during recording sees a year as provisional or as recorded, never half-written.
+- The recorder never records past a year with no row, or past one whose outcome is `unknown`. Rows saved before this round can already sit past one (below).
+- A preview is applied only if a fresh one, worked out under the lock, has the same digest.
+- Mark paid marks the amount the dialog showed, or nothing.
+
+| Situation | Behaviour |
+|---|---|
+| The page is opened again while the job is queued or running | Not queued again: the job's cache key is held until it ends, and expires after 15 minutes if it dies (Contracts). A job still waiting in the queue after those 15 minutes can be followed by a second (next row). |
+| How often the job runs | One per user at a time (normally: a second can follow a job that waited more than 15 minutes in the queue, and finds nothing to do), and only when `needs_recording?` is true; never on a timer. For each completed year it runs at most twice while prices come in normally: once to ask for the import, once to record. While a row stays `unknown`, once more per change to the zakah answers (and, like a year with no row, not while its prices are importing or an account was never asked about). While prices stay missing after an import, at most once per 6 hours of visits (next row). |
+| A year's import has run and some days still have no price | The job doesn't record the year. `needs_recording?` treats the wait before the next import (`RETRY_AFTER`, 6 hours, `app/models/zakah/price_history.rb:7`, `:37-38`) as pending, so a visit queues the job again only after it. The user's own requests (Mark paid, Recalculate, the start-date form) record anyway, counting those days as unchecked, as days with no balance history already are (D4). While an import is running, all of them wait. Without this, a year whose prices the provider can't give is never recorded and can never be paid, and the job is queued on every visit. |
+| An `unknown` row saved before this round, with a paid year after it | The old rollover saved incomplete years and walked on from them (`app/models/zakah/report.rb:21-25`, `:94`), so a paid year can follow one. Recalculate isn't offered on it, because a paid year follows, so only a change to the zakah answers re-checks it (`needs_recording?`'s second condition). Accepted. |
+| The job re-checks an `unknown` row | It changes the row only when the walk now gives an outcome it may set: `due` with its amount, or `nothing_due` when no row follows. A broken hawl, or `nothing_due` with a row after it, leaves the row `unknown` and touches its `updated_at`. Where Recalculate is offered, its preview shows the break and what it removes. The re-check walks the year from the row's own `start_on`. A row saved before this round has none and is walked with `saved_before:`; if that walk doesn't end on the row's anniversary, because the user's start has moved since, the row stays `unknown` and is touched. |
+| The start is changed while a completed year has no row yet | Batch 3's form asks first (D7). Until Batch 3 is merged the form is today's and the year is dropped (Batches, Batch 1). |
+| A year is recorded between an exchange-rate import and the balance rebuild that import starts | It holds the balance from before the rebuild. Accepted (D4, Cost): Recalculate corrects an unpaid year. |
+| A request needs the lock while the job holds it | It waits. The job takes the lock one year at a time, so a request waits for one year's walk at most. |
+| Mark paid on a year the job is recording | The request waits for the lock, then finds the row. If the amount is the one the dialog showed, the year is marked paid. If not, the dialog shows again with the new amount and nothing is marked. |
+| Mark paid sent twice (a double click, two tabs) | The second finds the year paid and changes nothing; the first date stays. To change the date, the user undoes the payment and marks it again. |
+| Mark paid with a date after today in the family's time zone | Refused: "The date paid can't be after today." |
+| Mark paid with a date before the anniversary | Taken. Accepted: `paid_on` has no earliest date (Contracts), and paying in advance is an Extras feature, not a check here. |
+| Mark paid on a year that can't be paid | An anniversary that isn't a completed year: 404. An `unknown` year: "This year can't be worked out yet, so it can't be marked as paid." with the reason. A `nothing_due` year, which has no pay button: 404, as Recalculate answers for a year it isn't offered on. Undo on an unpaid year changes nothing. |
+| Two tabs confirm the same Recalculate or corrected start | The second's digest no longer matches, so it shows the new preview ("Something changed since you opened this"), usually "Nothing changes". |
+| A later year is marked paid between a Recalculate preview and its confirm | Recalculate is no longer offered, so the confirm answers 404 (Contracts). Accepted: it takes two tabs racing. |
+| The background worker isn't running | `project.md`'s row holds. A provisional year is always inside its headline time (D2), so it leads the card until the user pays it or starts a new hawl. If the year's prices are missing, Mark paid records it once the import's 15-minute pending mark has run out, with those days unchecked (Contracts, `Zakah::YearRecorder`). |
+| The start-date form can't settle a year it needs | Nothing is saved. The form says why: when to retry for prices, or which accounts to choose for (Contracts). |
+| The user changes the hawl start (`project.md`'s open row) | Settled by D7. Nothing at or before the latest recorded anniversary changes unless the user confirms "Correct my original date", and a paid year in the way refuses it. |
+| Zakah is turned off while the job is queued | The job records anyway. A year is valued as of its anniversary whenever the job runs, and turning zakah off keeps the user's rows. |
+| The user is deleted while the job is queued | The job is discarded (`app/jobs/application_job.rb:17`); the rows went with the user (`app/models/user.rb:46`). |
+| The family's primary currency changes after a year is recorded | The row keeps its amount and currency. The running cycle and later years use the new one, and so does a provisional year until it is recorded. |
+| A row saved before this round | It keeps its amount and paid mark. `start_on` is null and the record empty, so the page says "No record of what counted". Recalculate, on an unpaid one, writes its start and record. A paid one never gains a record. |
+| The migration is rolled back | `paid_at` is rebuilt from `paid_on`; `start_on`, `outcome` and every record are dropped. Accepted: rolling back gives up this round's records. |
+
+## Assumptions
+
+Checked on 2026-12-12, before the design, on the code at `c62d1dd3f`. The reproductions are one throwaway test file, run in the dev container: 6 runs, 20 assertions, no failures. The phone check is a throwaway system test in headless Chrome at 390 x 844. Both files, their output and the screenshots are kept outside the repo, in the owner's `journey-design/` folder.
+
+- **Money moved into an account the user was never asked about resets the hawl.** Checking holds 10,000 from a confirmed start, and on one day 9,800 moves to a new, unticked account. The report says the hawl reset that day, net 200 against a nisab of 595, and the status is below nisab. With the new account ticked, the same data gives no reset and a running hawl on 10,000.
+- **A truthful old start date saves a year for each anniversary, and the older ones can't be paid.** A start four years back, on an account whose history in Sure starts 90 days ago: one read with `roll_over` saved four years. The three older ones have no amount and `mark_paid` returns false.
+- **A year can be recorded as due though most of its days couldn't be valued.** The fourth year of that case was recorded as due, 250, with a history that covers its last 31 days only. A day that can't be valued never breaks the hawl (`app/models/zakah/hawl.rb:123-127`).
+- **A drop below nisab in a year older than the price window isn't seen.** This is the audit's finding, and the one `project.md` asks about recording several past years in one run. A confirmed start two and a half years back, with a month at 100 inside the first year. With gold and silver prices stored as the page's import asks for them, the last year and the old anniversary only (`app/models/zakah/price_history.rb:50-63`), both completed years were recorded as due and no reset was reported. With a price stored for every day, the same data gives a reset on the day of the drop and no recorded year.
+- **A start date before the latest saved year is saved and ignored.** The form's save returned true and stored the date, and the walk still started at the saved year's anniversary.
+- **A recorded year can be worked out again while its row exists,** two years back too: `Zakah::Hawl.new(user, saved_before:)` gave the older of two saved years its own start, its anniversary and the amount in its row (`app/models/zakah/hawl.rb:43-48`). Open question 1 leaned on this. It holds only while the user's stored start is on or before that year's: the walk takes the later of the stored start and the row before (`:57`). Read from the code in the spec review of 2026-12-13, not run.
+- **At 390 px the page doesn't scroll sideways, and the summary card fits.** In three states (first visit, hawl running, a year due) the card is 351 px wide and nothing in it passes its edge. While the hawl runs, the headline date wraps to two lines.
+- **The accounts form doesn't fit at 390 px.** Its assets table is 383 px wide in a 335 px box, so 48 px of the Kind column sit behind a sideways scroll, and Save is below the first screen. The start-date dialog fits.
+- **No visible link leads to the page at 390 px.** The page has one link to `/zakah`, in the desktop sidebar, which is hidden below `lg`. The bottom bar has six entries (Home, Transactions, Bills, Reports, Plan, Assistant), the drawer lists accounts only, and the user menu has Settings, Changelog, Contact and Log out.
+- [ACK] A real phone. Headless Chrome has no touch and draws a 15 px scrollbar, so a phone has slightly more room than measured, and the measurement is the worst case. Risk accepted by the owner on 2026-12-13. Checked by a system test at 390 x 844 in the criteria of the batch that builds the card: the card doesn't scroll sideways, and the drawer entry shows. The owner also tries the built card on a phone before that batch is merged.
+- Not measured: the audit's finding that the walk runs twice per load from the second year on (`app/models/zakah/report.rb:50-54`, `:72-87`). `project.md` D4 and D6 remove the second walk: a recorded year is read from its row.
+
+The design's own, checked on 2026-12-13 on the code at `fac145a65`, the same app code. The browser check is a throwaway system test in headless Chrome, and the timing a throwaway script on the dev database; both, and their output, are in the owner's `journey-design/assumptions/`.
+
+- **Hovering the Zakah link prefetches the page, and the click reuses it** (D2, and the audit's F6). At desktop width, a hover sent one `GET /zakah` with `X-Sec-Purpose: prefetch`, and the click after it sent nothing. Turbo here is turbo-rails 2.0.16 (`Gemfile.lock:874`). Its build listens for `mouseenter` only, so a tap on a phone sends an ordinary GET, which queues the job just the same.
+- **The job's claim holds once per user across processes.** Production caches in Redis (`config/environments/production.rb:73`), and Rails writes `unless_exist` as Redis `SET NX` (activesupport 8.1.4.1, `redis_cache_store.rb:389-390`). Tests use `:null_store` (`config/environments/test.rb:32`), where every write succeeds, so a test of the claim swaps in a `MemoryStore`, as `test/jobs/zakah/price_history_import_job_test.rb:10-11` does.
+- **A request waits for the lock and doesn't fail.** `config/database.yml` sets no lock or statement timeout; only `Transfer` and `Rule::SafeRegex` set one, inside their own transactions (`app/models/transfer.rb:203`, `app/models/rule/safe_regex.rb:63`). Postgres's `lock_timeout` is 0 by default, which means no limit ([PostgreSQL, client connection defaults](https://www.postgresql.org/docs/current/runtime-config-client.html)).
+- **One year's walk takes about a second.** For a dev user with 32 accounts, a walk took 1.4 s cold and 0.3 s warm, about 33 queries each; a walk from a saved year's start (`saved_before:`) took 0.6 s. So a request waits about a second behind the job, and a run that walks a few years ends well inside the 15 minutes its key lasts.
+- **`:low_priority` is a queue the worker reads** (`config/sidekiq.yml`), with the lowest weight, behind syncs.
+- **The contracts' Rails features exist.** Rails is 8.1.4.1 (`Gemfile.lock:631`). `enum` takes `prefix:` and `validate: true`; with `validate:`, an unknown value makes the record invalid instead of raising ([Rails 8.1, `ActiveRecord::Enum`](https://api.rubyonrails.org/v8.1.3/classes/ActiveRecord/Enum.html)).
+- **An older year's prices use the same call as today's recent year:** a start and an end date a year apart (`app/models/zakah/price_history.rb:55-60`). Of the providers Sure offers for rates (`app/models/provider/registry.rb:243-244`), only Twelve Data has gold and silver: a live call to Yahoo Finance for XAU/USD and XAG/USD answered "No chart data found" for 2024 and for 2019, and Frankfurter has none. Twelve Data's docs give the maximum of 5000 days when dates are set ([`time_series/cross`](https://twelvedata.com/docs/llms/market-data/time-series-cross.md)); its `/time_series` page names only the default of 30, and Sure sends no `outputsize` (`app/models/provider/twelve_data.rb:93-97`).
+- **Twelve Data returns every trading day of gold for a full year, older years included,** with the call Sure sends. Live, on 2026-12-13: XAU/USD gave 277 days for the last year, 257 for December 2024 to November 2025 and 260 for 2021, with no gap over 4 days, all from `/time_series` with no `outputsize` (`app/models/provider/twelve_data.rb:89-104`). The `/time_series` page's default of 30 doesn't apply when dates are set.
+- **Silver needs a paid Twelve Data plan.** On the free plan XAG/USD answers 404, "This symbol is available starting with the Grow or Venture plan". Sure then tries `/time_series/cross`, which costs 5 more credits and fails with "base parameter is missing or invalid", and that error replaces the plan message (`app/models/provider/twelve_data.rb:100-124`). Every madhab's nisab compares both metals (`basis: :lower`, `app/models/zakah/madhabs/base.rb:13`), and a missing price leaves the nisab with a gap (`app/models/zakah/nisab.rb:49-67`). So on a free key no estimate completes, today as well as for Journey's older years.
+- **Sure's importer skips an older year after a recent one, unless asked with `clear_cache: true`.** Checked on 2026-12-13 with a throwaway script in the dev container, a stand-in provider and a rolled-back transaction (the owner's `journey-design/assumptions/importer_clamp.rb` and `importer-clamp-output.txt`). After a year ending today was imported for a pair, a plain import of 2024-06-26 to 2025-06-16 made no call to the provider and stored nothing. With `clear_cache: true` it asked for 2024-06-21 to 2025-06-16 and stored all 356 days. Twelve Data sets no `max_history_days`, so the importer doesn't shorten the range (`app/models/provider/exchange_rate_concept.rb:85-87`).
+- [ACK] That a Grow or Venture plan returns a full year of silver, older years included. Not checked: it needs the paid plan. Risk accepted by the owner on 2026-12-13, and the docs say a plan with silver is needed (PR #34). Checked by the recorder's test in the criteria: a year whose import leaves days with no price is not recorded by the job, and Mark paid records it with those days counted as unchecked.
+
+Batch 4's split, checked on 2026-12-13 on the code at `c62d1dd3f`. The scan is a throwaway script run in the dev container; it and its output are in the owner's `journey-design/assumptions/` (`seam_scan.rb`, `seam-scan-output.txt`).
+
+- **The seam list can be found without git.** Read from the folders 4.1 names, about 8,600 files in under a second, the scan finds the same 18 files with the same numbers as `git grep -ic zakah`: the 15 seams, `app/models/account.rb`, and the two Maliki migration files. git doesn't run in the dev container from a worktree: `git ls-files` answers "fatal: not a git repository".
+- **Nothing reads the two associations.** `zakah_account_settings` appears in `app/`, `lib/`, `config/` and `test/` only on the two `has_many` lines (`app/models/user.rb:45`, `app/models/account.rb:36`), and `ZakahAccountSetting` names no inverse (`app/models/zakah_account_setting.rb:11-12`).
+- **Every rule in `project.md` D5 has a public method on Sure's side to compare with:** the ones 4.2's and 4.3's Read first name.
+- **Batch 4 shares no file with Batch 1.** Batch 1's sub-issues list none of `app/models/user.rb`, `app/models/account.rb`, `test/models/zakah/rates_test.rb`, `test/models/zakah/net_wealth_test.rb` or `test/models/zakah_account_setting_test.rb`; the other files here are new. ADR-0012 and ADR-0013 follow Batch 1's ADR-0008 to -0011.
+
+Batch 4's criteria, checked on 2026-12-13 on the same code. One throwaway test file runs every example of AC52 to AC59 through Sure's code and through zakah's, in the dev container: 7 runs, no errors. It and its output are in the owner's `journey-design/assumptions/` (`guard_examples_test.rb`, `guard-examples-output.txt`).
+
+- **On every example, zakah's copy and Sure's rule give the same answer,** with the values the criteria state. So no guard is expected to fail on these cases when it is built.
+- **A stored rate of zero can't exist:** the database refuses it (`chk_exchange_rates_rate_positive`, `db/schema.rb:833`). No criterion has that case.
+- **A whole sync gives every row the guards need:** rows in two currencies after a currency change, and a provider's EUR holding kept on a linked account (4.3, Read first).
+- **Destroying the fixture's member, then the shared account, removes their zakah answers today,** with the associations still there. AC46 keeps that true without them.
+- **Found, and outside this batch:** on a linked account, a holding valued one to one on the anchor's day moves every earlier row by the same amount, and zakah names no gap on those days. The linked brokerage's 100 EUR of cash alone, with a deposit of 50 on the 15th and no rate stored: zakah gives 900 for the 18th with no gap, and 880 for the same account built with 1.2 stored. Rule 3's copy checks a row against the holdings of its own date (`app/models/zakah/net_wealth.rb:211-217`), and the reverse calculator carries the anchor day's cash back (`app/models/balance/reverse_calculator.rb:6-10`). No guard of this batch covers it, because zakah copies no rule for it. Waiting for the owner.
+
+## Open questions
+
+None. The six that step 1 left are answered in Decisions: correcting a recorded year (D6), how long a due year leads (D2), waiting for accounts never asked about (D5), how a phone reaches the page (D10), what the row holds (D3), and days that couldn't be valued (D4).
+
+## Batches
+
+Four batches, one PR each.
+
+**Sequence:** Batches 2 and 3 wait for Batch 1: the card's states read the recorded years, and Recalculate is part of the recorder. Once Batch 1 is merged they can run in parallel; they share the two zakah locale files and `config/routes.rb`, so the second to merge rebases. Batch 4 waits for none and can run alongside any of them. `project.md` D3's test pins how many lines of each listed file mention zakah, and Batches 1 and 2 change some of those numbers (`db/schema.rb` gains the three `chk_zakah_years_*` constraints, the layout gains the drawer entry), so whichever of them merges after Batch 4 updates its number, and if Batch 4 merges after one of them, 4.1 pins the numbers it finds then. Batch 4 removes `User#zakah_account_settings` and `Account#zakah_account_settings`, which nothing reads today (`project.md`, Design), so no other batch starts to read them.
+
+**Every sub-issue's Check** runs in the dev container from the sub-issue's worktree (`AGENTS.md`): `bin/rails test` on the files it names, with `PARALLEL_WORKERS=4`; `bin/rubocop` on its Ruby files; `bundle exec erb_lint` on its ERB files.
+
+### Batch 1: A completed year is recorded once, with what counted, and paid on a date
+
+- **Status:** Approved
+- **Parent issue:** #35
+- **Planned at:** `c62d1dd3f` (`main`; the spec branch changes no app code)
+- **Order:** 1.1 and 1.2 in parallel. Then 1.3, which needs only 1.1. Then 1.4, 1.5 and 1.6, in turn.
+
+Once merged, opening the page writes nothing. A completed year is recorded by a job the page queues, in one place, with its outcome and what counted. The history list shows each year's status, its record and its unchecked days, and a year not recorded yet. Mark paid asks for the date paid, and Undo asks first.
+
+It builds J2 except the tool and the ask button, J3 except correcting a recorded year, D3, D4 and D5, the queueing half of D2, `project.md` D6 except Recalculate and the start-date form, and the "never writes" half of `project.md` D4.
+
+Until Batch 2 is merged, the card shows the running cycle only: a due year is in the history list with its pay button, no longer on the card, because `last_year` goes with the rollover.
+
+Until Batch 3 is merged, the start-date form is today's: saving another start, or clearing it, while a completed year isn't recorded yet drops that year (`app/controllers/zakah/hawl_controller.rb:9-14`, `app/models/zakah_setting.rb:25-29`). Today the page's GET saves the year before the user can reach the form. In this batch a job saves it a moment later, or not until the accounts never asked about are answered. Accepted for the days between the two batches.
+
+#### Criteria
+
+Agreed by the owner on 2026-12-13, with the four points they settled: what `days.total` counts (Contracts, the record), the running cycle while the newest row is `unknown` (Contracts, `Zakah::Report`), a payment posted for a `nothing_due` year (Failure modes), and 1.4 filling `left_out`. The spec review changed Example F and AC8, and added cases to AC15, AC22, AC28, AC30 and AC33, agreed by the owner on 2026-12-13.
+
+**The examples** the criteria use. Dates are in the family's time zone and amounts in USD. Unless an example says otherwise, gold is 100 a gram and silver 1 a gram on every day, so the nisab is 595; the madhab is Maliki; and every visible account has an answer in the accounts form.
+
+- **A, one year.** `seed_anniversary_example` (`test/support/zakah_walk_test_helper.rb:27-32`) with its start confirmed. Checking Account holds 10,000 from the start, 2025-06-26, 20,000 on the anniversary, 2026-06-16, and 30,000 from the day after. Today is 2026-06-17. The year is due 500.00 (2.5% of 20,000) and has 355 days, 2025-06-27 to 2026-06-16.
+- **B, two years.** A, opened on 2027-06-07. A second year ended on 2027-06-06: 750.00 (2.5% of 30,000), counted from 2026-06-16.
+- **C, nothing due.** The Hanafi case of `test/models/zakah/hawl_test.rb:266-278`: start 2025-06-26 confirmed with 1,000, 1,200 from 2025-06-29, and 400 from the anniversary, 2026-06-16.
+- **D, an account never asked about.** A, plus "New savings" with 5,000 from 2026-01-10 and no `zakah_account_settings` row. Without it the year is 500.00; with it ticked, 625.00 (2.5% of 25,000).
+- **E, a hidden drop** (Assumptions; R3 in the owner's `journey-design/journey_repro_test.rb`). Start 2025-06-26 confirmed, 10,000 throughout except 100 from 2025-10-01 to 2025-10-30. Today is 2027-12-01. Prices are stored as a page load asks for them: the last year, and the days just before 2026-06-16.
+- **F, prices the provider can't give.** A, with no silver price before 2025-07-22, where the provider's history begins, so the 25 days from 2025-06-27 to 2025-07-21 have none. The year's import has already run. The gap sits before the provider's first price because a real import can't leave one inside the year: Sure's importer carries the last price over a gap inside the range (D4's Cost).
+- **G, a start older than the history** (R2). Start 2022-06-01 confirmed. Checking Account's history starts on 2026-03-19 with 10,000, not from a recorded zero. Today is 2026-06-17. The anniversaries passed are 2023-05-22, 2024-05-10, 2025-04-30 and 2026-04-19.
+- **H, a late history.** A, but Checking Account's history starts on 2026-03-19, not from a recorded zero, so 265 of the year's 355 days have no balance.
+
+The whole batch, from the user's side:
+
+| # | Criterion | Checked by | Completed by |
+|---|---|---|---|
+| AC1 | **The first visit after an anniversary.** Example A, no row yet. `GET /zakah` changes no row of a zakah table and queues one `Zakah::RecordYearsJob`. The history lists the year that ended on 2026-06-16: $500.00, "Due", "Not recorded yet", Mark as paid. After the job has run, a second visit lists it without "Not recorded yet" and with What counted (Maliki, nisab $595.00, Checking Account $20,000.00), and queues nothing. One row exists. | `test/controllers/zakah_controller_test.rb`: two `GET /zakah`, the queued job performed between them | 1.5 |
+| AC2 | **Paying on a date, and undoing.** Example A, recorded, opened on 2026-06-20. The dialog at `/zakah/years/2026-06-16/payment/new` names $500.00 and offers 2026-06-20 as the date paid. Posting `paid_on` 2026-06-18 makes the history say "Paid on" that date, with Undo and no Mark as paid. Undo's button asks "Undo this payment?" before it sends. After it the year is Due again, with the same amount and What counted, and the hawl's start and its confirmation haven't moved. | `test/controllers/zakah/payments_controller_test.rb`: the three payment routes, then `GET /zakah` | 1.6 |
+| AC3 | **Paying when no job has run.** Example A, no row, nothing queued or performed. Posting the payment with `paid_on` 2026-06-17 and `expected_due` 500.00 records the year (due, 500.00, start 2025-06-26, with its record) and marks it paid on 2026-06-17, in that one request. | `payments_controller_test.rb`: `POST /zakah/years/2026-06-16/payment` | 1.6 |
+| AC4 | **Coming back after two anniversaries.** Example B, no rows. The first visit lists only the year that ended on 2026-06-16, not recorded yet. After the job, the history lists 2027-06-06 at $750.00 above 2026-06-16 at $500.00, both Due, each with its own Mark as paid, and a further visit queues nothing. | `zakah_controller_test.rb`: `GET /zakah` and the job | 1.5 |
+| AC5 | **A drop in an old year is found before the year is recorded.** Example E. The first visit's job writes no row and queues an import of gold and silver for every day of 2025-06-26 to 2026-06-16. With a price then stored for every day, the next visit writes no row and shows the hawl reset on 2025-10-01. Before this batch both years were saved as due (`repro-output.txt`, R3). | `zakah_controller_test.rb`: `GET /zakah` and the job, with the prices seeded in place of the provider | 1.5 |
+| AC6 | **An account never asked about holds the year back.** Example D. A visit queues nothing, and the year stays "Not recorded yet" at $500.00. After the accounts form is saved with New savings ticked, the next visit queues the job, and the year is recorded at $625.00 with both accounts under What counted. | `zakah_controller_test.rb`: `GET /zakah`, `PATCH /zakah/accounts`, `GET /zakah` | 1.5 |
+| AC7 | **Prices the provider can't give don't block paying.** This is the check Assumptions' silver `[ACK]` names. Example F. The job records nothing and the year stays "Not recorded yet", with Mark as paid. Marking it paid records it as due, $500.00, and the history then says "25 of 355 days couldn't be checked." | `test/models/zakah/year_recorder_test.rb` for the job's half; `payments_controller_test.rb` for the payment and the history | 1.6 |
+| AC8 | **A start older than the account's history.** Example G. After the job, the history lists one year, 2023-05-22, "Not worked out yet", with no amount and no Mark as paid, and none of the three later anniversaries. Posting a payment for 2023-05-22 marks nothing and says "This year can't be worked out yet, so it can't be marked as paid." with the reason (the record's first gap: Checking Account's balance history starts on 2026-03-19 and not from a recorded zero). For 2024-05-10 it answers 404. Before this batch four years were saved and three couldn't be paid (R2). | `payments_controller_test.rb`: `GET /zakah` after the job, then the two posts | 1.6 |
+| AC9 | **A year saved before this round.** A row with 500.00 USD, paid at 2026-06-17 02:30 UTC, in a family whose zone is America/New_York. After the migration the history shows $500.00, "Paid on" 2026-06-16 (that family's date, not UTC's) and "No record of what counted for this year." | `test/migrations/add_record_to_zakah_years_migration_test.rb` for the row; `test/views/zakah/history_test.rb` for the words | 1.6 |
+| AC10 | **A year with nothing due.** Example C. After the job, the history lists 2026-06-16 as "Nothing due", with no amount and no Mark as paid. With 1,000 from 2026-06-20, a visit on 2026-06-25 offers 2026-06-20 as the start to confirm, and however often the page is opened no further year is recorded. | `zakah_controller_test.rb`: `GET /zakah` and the job | 1.5 |
+
+Each sub-issue:
+
+| # | Criterion | Checked by | Sub-issue |
+|---|---|---|---|
+| AC11 | The migration, on three rows saved before it: 500.00 USD paid at 2026-06-17 02:30 UTC (family in America/New_York), 250.00 USD unpaid, and one with no amount. Up: the first is `due` with `paid_on` 2026-06-16, the second `due` and unpaid, the third `unknown`. Amounts and currencies are as they were, `start_on` is null and `record` is `{}`. Down: the first row's `paid_at` is 2026-06-16 00:00 in America/New_York, and the four new columns are gone. | `add_record_to_zakah_years_migration_test.rb`: `migrate(:down)` and `migrate(:up)`, as `make_maliki_the_default_madhab_migration_test.rb` runs them | 1.1 |
+| AC12 | The database refuses each of these, with the model's validations skipped: an `outcome` of "paid"; `due` with no amount; an amount on an `unknown` year; `paid_on` on a `nothing_due` year. | `test/models/zakah_year_test.rb`: `update_columns` raises `ActiveRecord::StatementInvalid` | 1.1 |
+| AC13 | `ZakahYear`, for a `due` year of 500.00 in a family in America/New_York at 2026-06-18 02:00 UTC, which is 2026-06-17 there. `mark_paid(on: 2026-06-18)` returns false and marks nothing. `mark_paid(on: 2026-06-17)` sets `paid_on`, and a second `mark_paid(on: 2026-06-10)` leaves it at 2026-06-17. On an `unknown` or `nothing_due` year `mark_paid` returns false. `undo_payment` clears `paid_on` and nothing else. `status` is `:paid`, `:due`, `:nothing_due` or `:unknown`. `due` is still 500.00 USD after the family's currency changes to EUR. | `zakah_year_test.rb`: the model's public methods | 1.1 |
+| AC14 | For Example A with no row, and for a user with no zakah rows at all: `GET /zakah` and a `get_zakah` call leave every row of `zakah_years`, `zakah_settings` and `zakah_account_settings` as it was. | `zakah_controller_test.rb` through `GET /zakah`; `test/models/assistant/function/get_zakah_test.rb` through `call` | 1.1 |
+| AC15 | Asked for 2025-06-26 to 2026-06-16, with a ticked EUR account and no prices stored: one `Zakah::PriceHistoryImportJob` is queued for XAU, XAG and EUR to USD, each covering those dates with `clear_cache: true`, and the answer is `importing`. Asked again before it runs: nothing more is queued, and it is still `importing`. With a price on every day except 2025-12-01 to 2025-12-31 the import is still queued: the two end dates aren't enough. With a price on every day nothing is queued, and the answer has neither `importing` nor `retry_at`. With a ticked USD investment account whose last balance row before the range, on 2025-05-10, has a EUR holding, and no EUR to USD rate near that day: the import of EUR to USD for 2025-05-10 is queued too. | `test/models/zakah/price_history_test.rb`: the range import, with `assert_enqueued_with` | 1.2 |
+| AC16 | After that import has run and the provider gave nothing: the answer has `retry_at` 6 hours after the first ask and isn't `importing`. Asking again before then queues nothing; after it, it queues again. | `price_history_test.rb`, the job performed with `ExchangeRate.import_provider_rates` stubbed | 1.2 |
+| AC17 | Reading a range's status queues nothing and claims nothing. For a range never asked for, one whose import is pending, and one waiting to retry, it answers neither, `importing`, and `retry_at`. After the first of those reads, asking still queues the import. | `price_history_test.rb`: `assert_no_enqueued_jobs` around the read | 1.2 |
+| AC18 | A page load imports what it did before: the existing tests of `import_if_missing` and of the job pass with no edit. | `price_history_test.rb` and `test/jobs/zakah/price_history_import_job_test.rb`, unchanged | 1.2 |
+| AC19 | Example C with its year recorded as `nothing_due`, read on 2026-06-25 with 400 on every day since. The walk has no confirmed start, finds none, says wealth is below nisab today, and reports no reset. `zakah_settings` still holds the start 2025-06-26 and its confirmation. With the row deleted, the same read is again a completed year from 2025-06-26. With the row `due` instead, the next hawl starts on 2026-06-16, as today. | `test/models/zakah/hawl_test.rb`: `Zakah::Hawl#status` | 1.3 |
+| AC20 | The same, with 1,000 from 2026-06-20: the start found is 2026-06-20. Today's finder passes over the low to a day before the anniversary (`project.md` D6). With 1,000 from 2026-06-17 instead, it is 2026-06-17: never the anniversary or a day before it. | `hawl_test.rb`: `Zakah::Hawl#status` | 1.3 |
+| AC21 | After the user confirms 2026-06-20, the walk's confirmed start is 2026-06-20 and its anniversary 2027-06-10 (5 Muharram 1449). | `hawl_test.rb`: `Zakah::Hawl#status` | 1.3 |
+| AC22 | Example A. Recording what is pending writes one row: `anniversary_on` 2026-06-16, `start_on` 2025-06-26, `due`, 500.00 USD, unpaid. Its record holds, as decimal strings: the rules `maliki`, with Maliki's three choices and the rate 0.025; the nisab 595, set by silver, with gold at 100 and silver at 1 a gram; a zakatable total of 20,000, debt deducted 0, surplus used 0 and net 20,000; one account line, Checking Account, `Depository`, `full_balance`, 20,000; nothing left out and no account never asked about; 355 days, 0 unchecked; and no gaps. A second run changes nothing. | `test/models/zakah/year_recorder_test.rb`: the recorder's "record what is pending" | 1.4 |
+| AC23 | The record copies the answers of the day it is written. With the user's own rules, named "Family rules", `rules` holds `custom`, that name and their three choices. An unticked crypto account, "Coins" (its ruling is "review", `app/models/zakah/madhabs/base.rb:33`), is under `left_out`; an unticked savings account is not. | `year_recorder_test.rb` | 1.4 |
+| AC24 | Example B. One run writes both rows, the older first: 2026-06-16 (start 2025-06-26, 500.00) and 2027-06-06 (start 2026-06-16, 750.00, net 30,000). | `year_recorder_test.rb` | 1.4 |
+| AC25 | Waiting for prices. Example E: no row, it stops with `:prices_importing`, and the import of 2025-06-26 to 2026-06-16 is queued. With a price on every day: no row and nothing pending, because the hawl broke on 2025-10-01. Example F: no row, `:prices_importing` with its `retry_at`, and no second import queued. | `year_recorder_test.rb` | 1.4 |
+| AC26 | Waiting for answers. Example D: no row, and it stops with `:never_asked`, naming New savings. Once New savings is ticked: 625.00, with both accounts in the record (20,000 and 5,000). Once it is answered and left unticked instead: 500.00, with Checking Account alone. | `year_recorder_test.rb` | 1.4 |
+| AC27 | Example H. The year is recorded all the same: `due`, 500.00, 355 days, 265 unchecked. | `year_recorder_test.rb` | 1.4 |
+| AC28 | Example G. One row, 2023-05-22, `unknown`, no amount, 355 of 355 days unchecked. Its record has a null net, a null value for Checking Account, and one gap: `before_history`, Checking Account, 2026-03-19. It stops with `:unknown`, naming that year, and writes no row for 2024-05-10, 2025-04-30 or 2026-04-19, on this run or the next. | `year_recorder_test.rb` | 1.4 |
+| AC29 | Example C. One row, 2026-06-16, `nothing_due`, no amount, start 2025-06-26. Run again on 2027-07-01, more than a Hijri year later, it writes no second row. | `year_recorder_test.rb` | 1.4 |
+| AC30 | Re-checking an unpaid `unknown` row at 2026-06-16. If the walk now gives 500.00 due (Example A), the row becomes `due` with the amount, `start_on` 2025-06-26 and its record, and keeps its `created_at`. If it is still unknown, only `updated_at` changes, and it moves forward. If it now gives nothing due (Example C), the row becomes `nothing_due` when no row follows it; with a row at 2027-06-06 after it, it stays `unknown`, its `updated_at` moves, and the later row is untouched. If the hawl now breaks inside the year (Example A with 100 from 2025-10-01 to 2025-10-30), it stays `unknown` and the row is still there. If the re-check stops for prices or for an account never asked about, the row's `updated_at` doesn't move. With the user's stored start since moved to 2026-08-01, the re-check still walks 2025-06-26 to 2026-06-16 and gives 500.00. | `year_recorder_test.rb` | 1.4 |
+| AC31 | The family's zone decides the day. For a family in Pacific/Auckland, Example A run at 2026-06-15 13:00 UTC, which is 01:00 on the 16th there, records the year. Run at 11:00 UTC, 23:00 on the 15th there, it records nothing. | `year_recorder_test.rb`, called outside a request | 1.4 |
+| AC32 | `Zakah::Report#years`. Example A with no row: one year, 2026-06-16, start 2025-06-26, `due`, $500.00, unpaid, provisional, no record. Recorded: the same, not provisional, with its record. Example B with no rows: 2026-06-16 alone. Example B with 2026-06-16 recorded: 2027-06-06, provisional at $750.00, then 2026-06-16. Example G once recorded: 2023-05-22 alone, nothing provisional after it, and the running cycle still on that year (`hawl.anniversary_on` is 2023-05-22). | `test/models/zakah/report_test.rb`: `Zakah::Report#years` and `#hawl` | 1.5 |
+| AC33 | `needs_recording?` is true for Example A with no row. It is false once that year is recorded; for Example D; while the year's import is pending; and while its `retry_at` is ahead, becoming true again once that has passed. For an unpaid `unknown` row it is false until a `zakah_settings` or `zakah_account_settings` row is saved after the row's `updated_at`, true then, and false again once the job has re-checked the row and left it unknown. With such a newer answer it is still false while that year's import is pending, and while an account was never asked about. | `report_test.rb`: `Zakah::Report#needs_recording?` | 1.5 |
+| AC34 | Queueing, with a `MemoryStore` cache. Example A: `GET /zakah` queues one job for the user, and a second GET before it runs queues none. A GET sent with `X-Sec-Purpose: prefetch` queues like any other. After the job has ended, whether it recorded, stopped for prices or raised, a visit that still needs recording queues again. A visit that doesn't need recording queues nothing. | `zakah_controller_test.rb` with `assert_enqueued_jobs`; `test/jobs/zakah/record_years_job_test.rb` for the key after the job | 1.5 |
+| AC35 | `Zakah::RecordYearsJob.perform_now(user)` records Example A's year. It is on the `low_priority` queue. It records too when the user turned zakah off after it was queued. | `record_years_job_test.rb` | 1.5 |
+| AC36 | The history list, drawn from the report's years. A due year: its amount, "Due", Mark as paid. Nothing due: "Nothing due", no amount, no button. Unknown: "Not worked out yet", no button. A provisional year adds "Not recorded yet". A recorded year has What counted, showing its record: the madhab, the nisab, the net, and each account's name and value. That line stays after the account is deleted in Sure. An empty record says "No record of what counted for this year." Example H's year says "265 of 355 days couldn't be checked.", and a year with none unchecked has no such line. | `test/views/zakah/history_test.rb`: the `_history` partial given the report's years | 1.5 |
+| AC37 | The payment routes name a year by its anniversary. For 2026-06-15 (no anniversary), "abc", a row's id, and an anniversary only another user has a year for, `new`, `create` and `destroy` answer 404 and change nothing. With zakah turned off they redirect to the dashboard, as every zakah route does. | `payments_controller_test.rb` | 1.6 |
+| AC38 | The dialog, for Example A in a family in America/New_York at 2026-06-20 02:00 UTC: the title "Mark %{date} as paid" and the body "$500.00 for the zakah year that ended on %{date}", both with 2026-06-16; a Date paid field set to 2026-06-19, the family's today; and the button "Mark as paid". | `payments_controller_test.rb`: `GET /zakah/years/2026-06-16/payment/new` | 1.6 |
+| AC39 | `create`, for Example A recorded. With `paid_on` 2026-06-17 and `expected_due` 500.00: paid on that date, then back to the page. With a `paid_on` after the family's today: "The date paid can't be after today.", nothing marked. With `expected_due` 400.00: "This year's amount is now $500.00. Check it, then mark it as paid.", nothing marked. Sent a second time with another date: the first date stays. With a `paid_on` before the anniversary, 2026-06-01: taken. On Example C's `nothing_due` year: 404, nothing marked. On an `unknown` year saved before this round, whose record is empty: "This year can't be worked out yet, so it can't be marked as paid." with no reason after it, nothing marked. | `payments_controller_test.rb`: `POST /zakah/years/:anniversary_on/payment` | 1.6 |
+| AC40 | Paying a year not recorded yet. Example A with `expected_due` 400.00: the year is recorded at 500.00 and left unpaid, and the dialog shows the new amount. Example D with `expected_due` 500.00: recorded at 500.00 and paid, with New savings under `never_asked` in its record and Checking Account alone among its accounts. | `payments_controller_test.rb`; `year_recorder_test.rb` for the record | 1.6 |
+| AC41 | Paying and prices. Example F: recorded as `due`, 500.00, 25 of 355 days unchecked, and paid. Example A with those prices missing and their import still pending: no row, nothing marked, and "This year can't be worked out yet, so it can't be marked as paid." with the reason, that prices are still coming in. | `payments_controller_test.rb`; `year_recorder_test.rb` for "record one year for payment" | 1.6 |
+| AC42 | Undo. `DELETE` on a paid year clears `paid_on` and leaves its amount, outcome, start and record. On an unpaid year it changes nothing. The history's Undo button carries the confirmation "Undo this payment?", "The year due %{date} will show as unpaid again." and "Undo payment". A paid year says "Paid on" its date, a year saved before this round included. | `payments_controller_test.rb`: `DELETE /zakah/years/:anniversary_on/payment`; `history_test.rb` for the button and the words | 1.6 |
+
+**Review only,** each with its reason:
+
+- **The lock.** Every write of the recorder holds the lock on the user's `zakah_settings` row, the job one year at a time, and a request waits behind it (Failure modes). Showing it takes two database connections racing, which is slow and unreliable in this suite. The reviewer reads the recorder's entry points.
+- **Only `Zakah::YearRecorder` writes a year's row, and the page and the tool never take the lock.** Both are absences across the code: the reviewer searches for writes to `zakah_years` and for the lock. AC14 covers the reads.
+- **The setting "created first if missing".** No case reaches it in this batch: a completed year needs a confirmed start, and that is on the row.
+- **The card until Batch 2.** It loses the `last_year` summary and shows the running cycle. Batch 2 redraws it, and its criteria cover it.
+- **A user deleted while the job is queued.** `ApplicationJob` discards the job (`app/jobs/application_job.rb:17`), which is Sure's.
+- **The payments controller before 1.6.** From 1.1 it marks paid with today's date, and from 1.5 it answers 404 for a year with no row, though that year's button shows. Both are replaced inside the batch, and AC3 covers the button once 1.6 is built.
+- **The records:** ADR-0008 to ADR-0011 and `docs/design-zakah/completed-years.md`.
+
+#### 1.1 The year's new columns, and the page stops writing (#36)
+
+- **Needs:** none
+- **Reserves:** migration `20261213100000`, after `20261205160000`, and schema version `2026_12_13_100000`; ADR-0008.
+- **Read first:**
+  - `db/migrate/20261205140000_make_maliki_the_default_madhab.rb` and `test/migrations/make_maliki_the_default_madhab_migration_test.rb`: a zakah data migration and its test.
+  - `db/migrate/20261204120000_create_zakah_settings.rb:23-32`: how zakah's check constraints are written.
+  - `Family#resolved_time_zone` (`app/models/family.rb:855`).
+- **Don't:**
+  - Convert `paid_at` in SQL: the zone names are Rails's (Contracts, existing rows).
+  - Keep `ZakahYear.record!` or the rollover for the sub-issues that follow. Nothing writes a year between this one and 1.5, which is fine inside the batch.
+  - Redraw the card: it loses the `last_year` summary and shows the running cycle. Batch 2 redraws it.
+- **Files:**
+  - `db/migrate/20261213100000_add_record_to_zakah_years.rb` (create): the four columns, the three check constraints, the existing rows and the rollback, as Contracts say.
+  - `db/schema.rb` (change): written by running the migration (`bin/rails db:migrate`), on the dev and test databases (the hackathon folder's `AGENTS.md`).
+  - `test/migrations/add_record_to_zakah_years_migration_test.rb` (create)
+  - `app/models/zakah_year.rb` (change): the enum, `paid?`, `status`, `mark_paid(on:)` and `undo_payment`; `record!` goes.
+  - `test/models/zakah_year_test.rb` (create)
+  - `app/models/zakah/report.rb` (change): `roll_over:`, `MAX_ROLL_OVERS`, `LastYear`, `last_year`, `value_last_year` and `save_completed_year` go.
+  - `app/controllers/zakah_controller.rb` (change): no `roll_over:`.
+  - `app/controllers/zakah/payments_controller.rb` (change): `mark_paid(on:)` with today in the family's zone, until 1.6 adds the dialog.
+  - `app/views/zakah/show.html.erb`, `app/views/zakah/_summary.html.erb` (change): the `last_year` summary and the `year:` local go.
+  - `app/views/zakah/_history.html.erb`, `config/locales/views/zakah/en.yml` (change): the pills of the four statuses (Contracts, history statuses).
+  - Tests that relied on the rollover, rewritten with rows created directly: `test/models/zakah/report_test.rb` (`:27`, `:52`, `:73`), `test/controllers/zakah/payments_controller_test.rb` (`:16`), `test/controllers/zakah_controller_test.rb` (`:584`) and `test/views/zakah/summary_test.rb` (`:30`).
+  - Two tests that confirm a start and then expect the page's GET to have saved the year and started the next hawl: `test/controllers/zakah_controller_test.rb` (`:426`, its lines `:452-458`) and `test/system/zakah_test.rb` (`:59-69`). After this sub-issue the hawl step still starts on 26.06.2025 and no year is listed, until 1.5 lists it as not recorded yet.
+  - `test/controllers/zakah_controller_test.rb`, `test/models/assistant/function/get_zakah_test.rb` (change): opening the page and calling the tool write no zakah row.
+  - `docs/adr-zakah/ADR-0008-*.md`, `docs/design-zakah/completed-years.md` (create)
+- **Criteria:** AC11, AC12, AC13, AC14
+- **Decisions built:** D3; `project.md` D4, the half that says the report never writes (Batch 2 moves the last readers onto it).
+- **Records:** ADR-0008 for D3. Creates `docs/design-zakah/completed-years.md`: the row and the record's shape.
+- **Check:** the tests named above, and every other test file with `zakah` in its path, since any of them may lean on the rollover. `test/system/zakah_test.rb` needs selenium (the hackathon folder's `AGENTS.md`).
+
+#### 1.2 Prices for a whole past year (#37)
+
+- **Needs:** none
+- **Reserves:** none
+- **Read first:** `Zakah::PriceHistory` (`app/models/zakah/price_history.rb`): `#import_if_missing` (`:31-39`), `#windows` (`:73-79`) and `#enqueue` (`:104-132`), the claims and the `Status` to reuse; `test/models/zakah/price_history_test.rb` for its cache setup.
+- **Don't:** change what a page load imports today, the last 365 days and two dates of an older year (`:50-63`). The recorder asks for a past year; the page doesn't (D4).
+- **Files:**
+  - `app/models/zakah/price_history.rb` (change): import a given date range if missing, every day of gold, silver and the rates the user's accounts need, returning `Status` (Contracts, `Zakah::YearRecorder`); and read that range's `Status` without queueing, for `needs_recording?` (1.5). The rates are the ones `Zakah::NetWealth#rate_windows_between` names for the range, and one of them can be dated before it: a balance row carried into the range's first days checks its holdings' rate on the row's own date (`app/models/zakah/net_wealth/history.rb:52-55`, `:127`). Today's import covers such a date (`app/models/zakah/price_history.rb:58-60`), and the range's import and its `Status` do too. The range's imports carry `clear_cache: true` (D4); a page load's stay as they are.
+  - `test/models/zakah/price_history_test.rb` (change)
+- **Criteria:** AC15, AC16, AC17, AC18
+- **Decisions built:** D4, the import.
+- **Records:** none. 1.4 writes D4's ADR and documents the import.
+- **Check:** `test/models/zakah/price_history_test.rb`, `test/jobs/zakah/price_history_import_job_test.rb`.
+
+#### 1.3 The walk after a year with nothing due (#38)
+
+- **Needs:** 1.1 (`outcome`)
+- **Reserves:** none
+- **Read first:** `Zakah::Hawl` (`app/models/zakah/hawl.rb`): `#saved_start_on` (`:54-58`), `#last_year_on` (`:94-100`) and `#discover_start` (`:134-156`); the Hanafi case at `test/models/zakah/hawl_test.rb:266-278`; `test/support/zakah_walk_test_helper.rb`.
+- **Don't:** write `zakah_settings` to unconfirm the start. The walk works it out from the row, so removing the row (Batch 3) needs no second change.
+- **Files:**
+  - `app/models/zakah/hawl.rb` (change): a `nothing_due` row doesn't start the next year. While the latest one is on or after the confirmed start, the walk has no confirmed start, and the finder looks only at days after that anniversary (`project.md` D6, a year that completes with nothing due).
+  - `test/models/zakah/hawl_test.rb` (change)
+  - `docs/design-zakah/completed-years.md` (change)
+- **Criteria:** AC19, AC20, AC21
+- **Decisions built:** `project.md` D6, a year with nothing due.
+- **Records:** the design doc.
+- **Check:** `test/models/zakah/hawl_test.rb`, `test/models/zakah/report_test.rb`.
+
+#### 1.4 The year recorder (#39)
+
+- **Needs:** 1.2, 1.3
+- **Reserves:** ADR-0009, ADR-0010, ADR-0011.
+- **Read first:**
+  - `Zakah::Report#evaluate` (`app/models/zakah/report.rb:57-70`): one walk and the figures a record copies.
+  - `Zakah::Hawl.new(user, saved_before:)` (`app/models/zakah/hawl.rb:43-48`).
+  - `zakah_setting!` (`app/controllers/concerns/zakah_feature_guardable.rb:33`): the setting is created before it is locked.
+  - The tool's zone (`app/models/assistant/function/get_zakah.rb:28`).
+- **Don't:**
+  - Hold the lock across more than one year (Failure modes).
+  - Record past an `unknown` year, or remove a row: the job's path never removes one (Failure modes).
+- **Files:**
+  - `app/models/zakah/year_recorder.rb` (create): "Record what is pending" (Contracts). The lock and the family's zone; the waits for prices, and the 6-hour rule after an import has run; the wait for answers; the walk; the row with its outcome, start, record and unchecked days, the record's `left_out` worked out by D9's rule (a record is fixed once written, so it can't wait for Batch 2's card line); the re-check of an unpaid `unknown` row; and the stop reasons `:prices_importing`, `:never_asked` and `:unknown`. The record's `gaps`, and `null` for an amount that couldn't be worked out.
+  - `app/models/zakah/hawl.rb`, `test/models/zakah/hawl_test.rb` (change): `start_on:`, the start to walk from in place of the stored one (Contracts, `Zakah::YearRecorder`).
+  - `test/models/zakah/year_recorder_test.rb` (create)
+  - `docs/adr-zakah/ADR-0009-*.md`, `-0010-*.md`, `-0011-*.md` (create); `docs/design-zakah/completed-years.md` (change)
+- **Criteria:** AC22 to AC31
+- **Decisions built:** `project.md` D6, one service; D4; D5, the wait (Mark paid's exception is 1.6).
+- **Records:** ADR-0009 for `project.md` D6, ADR-0010 for D4, ADR-0011 for D5; the design doc.
+- **Check:** `test/models/zakah/year_recorder_test.rb`, `test/models/zakah/hawl_test.rb`.
+
+#### 1.5 The report's years, and the job the page queues (#40)
+
+- **Needs:** 1.4
+- **Reserves:** none
+- **Read first:** `Zakah::PriceHistory#enqueue` (`app/models/zakah/price_history.rb:104-132`), the `unless_exist` claim; `app/jobs/zakah/price_history_import_job.rb`, and its test's `MemoryStore` (`test/jobs/zakah/price_history_import_job_test.rb:10-11`).
+- **Don't:**
+  - Skip prefetch requests (D2).
+  - Let the report write or take the lock (Failure modes).
+  - Add `headline?` or `headline_year`: the card that reads them is Batch 2's.
+- **Files:**
+  - `app/models/zakah/report.rb` (change): `years` as `Zakah::Report::Year`, newest first, with the provisional year, stopping at an `unknown` row, with the running cycle staying on that year while it is the newest; `needs_recording?` (Contracts).
+  - `app/models/zakah/report/year.rb` (create)
+  - `app/jobs/zakah/record_years_job.rb` (create): Contracts, `Zakah::RecordYearsJob`.
+  - `app/controllers/zakah_controller.rb` (change): queues it when `needs_recording?`, claiming the cache key.
+  - `app/views/zakah/show.html.erb`, `app/views/zakah/_history.html.erb`, `config/locales/views/zakah/en.yml` (change): the history list reads the report's years. Each year's status, "Not recorded yet", what counted in a disclosure, "No record of what counted", and the unchecked days (Contracts, Paying and correcting). Mark as paid and Undo name the year by its anniversary, so a year with no row has its button.
+  - `config/routes.rb` (change): years named by their anniversary, with `payment` `create` and `destroy` (Contracts, Routes). A provisional year has no row id for today's route to take (`:517-519`).
+  - `app/controllers/zakah/payments_controller.rb`, `test/controllers/zakah/payments_controller_test.rb` (change): the row is found by its anniversary. A year with no row answers 404 until 1.6 records it.
+  - `test/models/zakah/report_test.rb`, `test/controllers/zakah_controller_test.rb` (change); `test/jobs/zakah/record_years_job_test.rb`, `test/views/zakah/history_test.rb` (create)
+  - `docs/design-zakah/completed-years.md` (change)
+- **Criteria:** AC32 to AC36; the batch's AC1, AC4, AC5, AC6 and AC10
+- **Decisions built:** D2, the queueing (Batch 2 builds the 28 days and writes its ADR); `project.md` D4, the completed years as part of the report.
+- **Records:** the design doc.
+- **Check:** the five test files named above.
+
+#### 1.6 Paying a year on a date (#41)
+
+- **Needs:** 1.5
+- **Reserves:** none
+- **Read first:** `app/views/zakah/hawl/edit.html.erb`, a `DS::Dialog` form in the modal frame; `DS::Button`'s `confirm:` (`app/components/DS/button.rb:6-10`).
+- **Don't:** make Mark paid wait for accounts never asked about (D5), or for prices once their import has run (D4).
+- **Files:**
+  - `config/routes.rb` (change): `payment` gains `new` (Contracts, Routes); 1.5 named the years by anniversary.
+  - `app/controllers/zakah/payments_controller.rb` (change): the year found among the report's years by its anniversary, a provisional one included, or 404; `new` shows the dialog; `create` takes `paid_on` and `expected_due`; `destroy` undoes.
+  - `app/views/zakah/payments/new.html.erb` (create)
+  - `app/models/zakah/year_recorder.rb` (change): "Record one year for payment", with `never_asked` in the record.
+  - `app/views/zakah/_history.html.erb`, `config/locales/views/zakah/en.yml` (change): Mark as paid opens the dialog, Undo asks first, and a paid year says "Paid on %{date}".
+  - `test/controllers/zakah/payments_controller_test.rb`, `test/models/zakah/year_recorder_test.rb`, `test/views/zakah/history_test.rb` (change)
+  - `docs/design-zakah/completed-years.md` (change)
+- **Criteria:** AC37 to AC42; the batch's AC2, AC3, AC7, AC8 and AC9
+- **Decisions built:** `project.md` D6, Mark paid on a year with no row; D5, Mark paid's exception.
+- **Records:** the design doc.
+- **Check:** the three test files named above.
+
+### Batch 2: The card leads with each state's answer
+
+- **Status:** Planned
+
+J1, the rest of J2 (the tool's state and days left, the ask button by state), J4 except the start-date form, and J5. D1, D2's 28 days, D8, D9, D10 and D11. The rest of `project.md` D4: the tool reads only the report, and the families estimate comes through it instead of the helper's own call (`app/helpers/zakah_helper.rb:188-189`). The 390 px system test of Assumptions' `[ACK]`.
+
+Left to its criteria pass by Batch 1's spec review: the way out for `missing_amount`, `missing_anniversary` and `outside_calendar_range`, which have no action in `zakah_gap_action` and none in Contracts; and the closing quote mark missing after "which you can't enter yet." in the card's words.
+
+### Batch 3: A recorded year can be corrected
+
+- **Status:** Planned
+
+J3's correction and J4's start-date form: Recalculate and its preview (D6), the start-date form's three answers (D7), and the recorder's entry points for them (preview, apply, start a new hawl, already paid).
+
+Left to its criteria pass by Batch 1's spec review: the form's question, "This date means a zakah year has already ended. Which is it?", doesn't fit the case D7 gained, a year completed under the current start with no row when the new date implies none; "I already paid those years" reads oddly there too.
+
+### Batch 4: The structure `project.md` promises
+
+- **Status:** Split
+- **Parent issue:** -
+- **Planned at:** `c62d1dd3f` (`main`; the spec branch changes no app code)
+- **Order:** 4.1 and 4.2 in parallel, then 4.3.
+
+Once merged, a test fails when one of Sure's files starts to mention zakah, or when a listed file's number of zakah lines changes. The two associations nothing reads are gone. And each of the seven rules zakah copies from Sure has a test that gets Sure's answer from Sure's own code, so it fails when the copy and the rule part ways.
+
+It builds J6: `project.md` D3 and D5, and the removal of the two unused associations (`project.md`, Design).
+
+#### Criteria
+
+Drafted on 2026-12-13 and waiting for the owner. Three points are marked PROPOSED until he answers: checking by hand that a test fails when it should (AC44, AC45, AC47, AC48), what the seam test's failure tells its reader to do (AC51), and a linked account in rule 5's guard (AC57). The numbers continue from Batch 1's.
+
+**The examples** the criteria use. Dates are in 2026 and today is 20 June. Amounts are in USD unless they say EUR, and rates are EUR to USD. No rate provider is configured (`ExchangeRate.stubs(:provider).returns(nil)`, as `test/models/demo/zakah_generator_test.rb:62`), so Sure answers from stored rates alone. "Synced" means a whole sync, `Sync.create!(syncable: account).perform` (`:72` of the same file). Every value was run through Sure's code and through zakah's on 2026-12-13, and the two agreed in every case (Assumptions).
+
+- **The list.** The 17 files D3's test pins, each with its number of lines that mention zakah:
+
+  | File | Lines |
+  |---|---|
+  | `app/controllers/settings/preferences_controller.rb` | 3 |
+  | `app/helpers/application_helper.rb` | 6 |
+  | `app/models/assistant.rb` | 1 |
+  | `app/models/user.rb` | 5 |
+  | `app/views/layouts/application.html.erb` | 1 |
+  | `app/views/settings/preferences/show.html.erb` | 1 |
+  | `config/locales/breadcrumbs/en.yml` | 1 |
+  | `config/locales/views/layout/en.yml` | 1 |
+  | `config/routes.rb` | 3 |
+  | `db/migrate/20261205140000_make_maliki_the_default_madhab.rb` | 3 |
+  | `db/schema.rb` | 13 |
+  | `docs/onboarding/guide.md` | 1 |
+  | `lib/tasks/demo_data.rake` | 4 |
+  | `test/controllers/settings/preferences_controller_test.rb` | 22 |
+  | `test/migrations/make_maliki_the_default_madhab_migration_test.rb` | 4 |
+  | `test/models/assistant_test.rb` | 4 |
+  | `test/models/user_test.rb` | 16 |
+
+  These are `main`'s numbers at `c62d1dd3f` (Assumptions) less the two association lines: `app/models/user.rb` was 6, and `app/models/account.rb`, at 1, leaves the list. If Batch 1 or 2 merges first, 4.1 pins the numbers it finds then (Sequence).
+- **A linked brokerage.** An investment account in USD that a provider is linked to (an `AccountProvider`, as `test/models/holding/current_for_investment_accounts_test.rb:15-17`), with a current anchor of 1,000 today and two of the provider's holdings today: a fund worth 480 USD, and 100 EUR of cash held as the account's cash security (`Security.cash_for(account, currency: "EUR")`). Synced.
+
+The whole batch, from the owner's side:
+
+| # | Criterion | Checked by | Completed by |
+|---|---|---|---|
+| AC43 | **With nothing changed, the seam test passes on the list.** `test/architecture/zakah_seams_test.rb` passes, and what it pins is the 17 files above with those numbers. `app/models/account.rb` isn't among them. | `zakah_seams_test.rb`, which reads the folders 4.1 names | 4.1 |
+| AC44 | PROPOSED. **A new seam is noticed.** With the line `# zakah` added to `app/models/family.rb`, which mentions it nowhere today, the seam test fails, and its message names `app/models/family.rb` as not listed, with 1 line found. With the line taken out it passes. | By hand: the builder makes the change, runs `zakah_seams_test.rb`, undoes it, and the PR shows the failure's output | 4.1 |
+| AC45 | PROPOSED. **A seam added to a listed file, or one that goes, is noticed.** Each of these alone fails the test, with a message that names the file and both numbers: a line `# zakah` added to `config/routes.rb` (3 pinned, 4 found); `docs/onboarding/guide.md:332` deleted (1 pinned, 0 found); `lib/tasks/demo_data.rake` renamed to `lib/tasks/demo.rake` (the old path gone, and the new one not listed, with 4). | By hand, as AC44 | 4.1 |
+| AC46 | **Deleting an account or a user still deletes their zakah answers.** The member and the admin have each answered about the shared Checking Account. Destroying the member removes the member's answer and leaves the admin's and the account. Destroying the account removes the answers left about it. | `test/models/zakah_account_setting_test.rb`: `User#destroy` and `Account#destroy` | 4.1 |
+| AC47 | PROPOSED. **A guard fails when Sure changes the rule it copies: rates, and records sync couldn't convert.** Each of these changes to Sure's code, made alone, fails the test named, and with it undone the test passes. Rule 6: `app/models/exchange_rate/provided.rb:62` looks back without a limit (`..date` in place of `(date - NEAREST_RATE_LOOKBACK_DAYS)..date`), failing `test/models/zakah/rates_test.rb`. Rule 1: `app/models/balance/sync_cache.rb:144` without `.excluding_pending`, failing `test/models/zakah/net_wealth/missing_rates_test.rb`. Rule 2: `app/models/holding/portfolio_cache.rb:55` gives no price (`return nil` in place of `converted_amount = price.price`), failing the same file. Changing the number 5 itself fails nothing and needn't: zakah reads Sure's constant (`app/models/zakah/rates.rb:5`). | By hand: the builder makes each change, runs the test, undoes it, and the PR shows the three failures. Afterwards `git diff` shows none of the three files | 4.2 |
+| AC48 | PROPOSED. **The same, for the balance rows sync writes.** Rule 3: `app/models/balance/sync_cache.rb:75` counts a holding it can't convert as nothing (`converted = 0`), failing `test/models/zakah/net_wealth_test.rb`. Rule 4: `app/models/balance/chart_series_builder.rb:218` reads the other currency's rows (`<>` in place of `=`), failing `test/models/zakah/net_wealth/history_test.rb`. Rule 5: `app/models/balance/forward_calculator.rb:117` removed, so the calculator starts from the anchor's balance though an entry is dated before it, failing `history_test.rb`. Rule 7: `app/models/balance/base_calculator.rb:76` leaves the holdings in the cash (`total_balance` alone), failing `net_wealth_test.rb`. | By hand, as AC47, with the four failures in the PR | 4.3 |
+| AC49 | **The seven copies match Sure as it is today.** The four guard files pass with nothing under `app/models/zakah/` changed: `rates_test.rb`, `net_wealth/missing_rates_test.rb`, `net_wealth/history_test.rb` and `net_wealth_test.rb`. If one fails because a copy differs from Sure, its sub-issue stops as blocked with the case (4.2, Don't), and what to do about the difference is the owner's to decide. | The four files, each asking Sure's code and zakah's in the same test | 4.3 |
+
+Each sub-issue:
+
+| # | Criterion | Checked by | Sub-issue |
+|---|---|---|---|
+| AC50 | The seam test needs no git and passes over what git doesn't track. It passes in the dev container from a worktree, where git answers "not a git repository", and in CI. With a file `docs/reviews/note.md` that says "zakah" it still passes: the owner's main checkout has one there. | The sub-issue's Check for the container, the PR's CI run for CI, and by hand for `docs/reviews/` | 4.1 |
+| AC51 | PROPOSED. The failure says what to do. Its message has one line for each file at fault, all of them and not only the first, with the path, the number pinned and the number found. It ends by telling the reader to change the list in the test and in `docs/design-zakah/zakah-in-sure.md` if the seam is meant, as `test/architecture/ai_feature_guard_test.rb:44` tells its reader what to add. | By hand: the outputs of AC44 and AC45 | 4.1 |
+| AC52 | Rule 6. Asked for 10 June, `ExchangeRate.find_or_fetch_rate` and a `Zakah::Rates` loaded for that day give the same rate with the same date, or both give none. With 1.3 stored on the 10th and 1.2 on the 9th: 1.3, of the 10th. With 1.1 on the 5th alone: 1.1, of the 5th. With 1.1 on the 4th alone, six days back: none. With 1.1 on the 7th and 1.2 on the 9th: 1.2, of the 9th. With 1.1 on the 11th alone: none. With nothing stored: none. | `test/models/zakah/rates_test.rb`: `Zakah::Rates.load` then `#find_or_fetch_rate`, beside `ExchangeRate.find_or_fetch_rate` | 4.2 |
+| AC53 | Rule 1. One USD depository for each case, with 1.1 stored on 1 June alone. `Zakah::NetWealth::MissingRates.since` gives the account a date exactly when `Balance::SyncCache#unconvertible_entry_count` is above zero. No date: a USD entry on the 3rd; a EUR entry on the 3rd, and one on the 6th, five days after the rate; a EUR entry on the 14th that carries its own rate of 1.1, and one that carries 0.00006; a pending EUR entry on the 14th, and a EUR entry dated the 25th, neither of which Sure reads. A date: a EUR entry on the 7th, six days after the rate (the 7th); a EUR entry on the 3rd whose own rate is 0, written straight into `extra` because the model refuses it (the 3rd). With a pending EUR entry on the 10th, EUR entries on the 14th and the 16th and a USD one on the 12th, Sure drops two and the date is the 14th. | `test/models/zakah/net_wealth/missing_rates_test.rb`: `MissingRates.since`, beside `Balance::SyncCache#entries` and `#unconvertible_entry_count` | 4.2 |
+| AC54 | Rule 2. A USD investment account with an opening anchor of 10,000 on 1 June and a purchase of 3 units at 200 on the 10th, synced. `MissingRates.since` gives a date exactly when `Holding::PortfolioCache#get_price` returns 200, the number unconverted. The purchase is in EUR with its own rate of 1.1 and no rate is stored: 200, the date is the 10th, and `SyncCache` drops no entry. The same with 1.1 stored on the 8th: 220, no date. The purchase is in USD and the security has a price of 200 EUR on the 12th with no rate: 200 for the 12th, and the date is the 12th. The same with 1.1 stored on the 11th: 220, no date. The purchase is in USD and the EUR price is dated 20 May, before the account's history: no price, no date. | `missing_rates_test.rb`: `MissingRates.since`, beside `PortfolioCache#get_price` | 4.2 |
+| AC55 | Rule 4. A depository created in EUR with an opening anchor of 1,000 on the 10th and an expense of 100 on the 15th, synced. Then 1.1 is stored for the 10th and 1.2 for the 15th, its currency is changed to USD, and it is synced again. Sure's own writes leave a EUR row and a USD row on each day from the 10th to the 15th. For every day from the 10th to the 20th, `History#row_on` gives the total the chart's `balance_series` gives in USD: 1,100 up to the 14th and 980 from the 15th, never the EUR rows' 1,000 or 900. | `test/models/zakah/net_wealth/history_test.rb`: `Zakah::NetWealth::History#row_on`, beside `Balance::ChartSeriesBuilder#balance_series` | 4.3 |
+| AC56 | Rule 5. A manual depository, synced. "Sure's first row" is the earliest balance row the sync wrote. An opening anchor of 1,000 on the 10th and an expense of 50 on the 15th: Sure's first row is the 10th and starts at 1,000, and `History#first_row` gives the 10th with a start of 1,000. An opening anchor of 0 on the 10th and a deposit of 300 on the 12th: the 10th, starting at 0, and zakah's start is 0. An opening anchor of 1,000 on the 10th and an expense of 50 dated the 5th: Sure's first row is the 5th and starts at 0, not the anchor's 1,000, and zakah gives the 5th with no start. The same with a reconciliation of 800 dated the 5th in place of the expense: the same. No opening anchor and a deposit of 300 on the 12th: Sure's first row is the 11th and starts at 0, the account has no opening anchor, and zakah gives the 11th with no start. | `history_test.rb`: `History#first_row`, beside the rows a sync wrote and `Account#has_opening_anchor?` | 4.3 |
+| AC57 | PROPOSED. Rule 5, a linked account. The fixture's linked depository with a current anchor of 500 today and an expense of 100 on the 15th, synced: Sure's first row is the 14th and starts at 600, worked back from the anchor, and zakah gives the 14th with a start of 600. | `history_test.rb`, as AC56 | 4.3 |
+| AC58 | Rule 3. The linked brokerage with no rate stored: `Balance::SyncCache#get_holdings_value` for today is 580, the EUR cash counted one to one, `#unconvertible_holding_count` is 1, and today's row has 420 of cash. Zakah's line for the account is unknown, with `missing_fx_rate` on today's date, whether its kind is trading or long-term shares. With 1.2 stored for today: 600, 0 and 400 of cash, and the line is 1,000 as trading, with no gap. | `test/models/zakah/net_wealth_test.rb`: `Zakah::NetWealth#on`, beside `SyncCache#get_holdings_value` and `#unconvertible_holding_count` | 4.3 |
+| AC59 | Rule 7. The linked brokerage with 1.2 stored for today: the row Sure writes has a total of 1,000 and 400 of cash, so the 120 USD of EUR cash is with the holdings. Zakah's line as long-term shares, which count cash only, is 520: the row's 400 and the 100 EUR at 1.2, counted once. As trading it is 1,000. | `net_wealth_test.rb`: `Zakah::NetWealth#on`, beside the row a sync wrote | 4.3 |
+
+**Review only,** each with its reason:
+
+- **That a seam still does nothing with zakah off.** The test counts lines and can't tell what a line does (`project.md` D3, Cost). The reviewer reads the lines the diff changes in a listed file: here, one deleted line in `app/models/user.rb`.
+- **Nothing of zakah's own code changes.** Under `app/`, the batch's diff is two deleted lines, `app/models/user.rb:45` and `app/models/account.rb:36`. It is an absence across the diff, so the reviewer reads `git diff --stat`.
+- **How each guard gets Sure's answer:** from Sure's public methods, in the same test, with no `send` and no balance row written by hand (4.2 and 4.3, Don't). It is how the test is written, which a passing run doesn't show. AC47 and AC48 show the result.
+- **Rule 8, the pension list.** Its guard exists (`test/models/zakah/classification_test.rb:42-54`) and the batch doesn't touch it.
+- **The records:** ADR-0012, ADR-0013 and `docs/design-zakah/zakah-in-sure.md`, with the seams as built and the eight rules, each with where its copy is and the test that guards it.
+
+#### 4.1 The seam list, pinned by a test (-)
+
+- **Needs:** none
+- **Reserves:** ADR-0012.
+- **Read first:**
+  - `test/architecture/ai_feature_guard_test.rb`: how Sure pins a list in a test. A constant, a scan with `Dir[Rails.root.join(...)]`, and a failure message that says what to do (`:38-46`).
+  - `project.md`, Design, "Where zakah sits in Sure": the list, and what each seam is.
+- **Don't:**
+  - Find the files with `git ls-files`: git doesn't run in the dev container from a worktree (Assumptions), so the test could only pass in CI.
+  - Scan the repo's root: `.worktrees/`, `log/`, `tmp/` and `node_modules/` sit there untracked.
+  - Replace `dependent: :destroy` with anything: the foreign keys already delete those rows (`db/schema.rb:3425-3426`).
+- **Files:**
+  - `test/architecture/zakah_seams_test.rb` (create): the pinned list, each file with its number of lines that mention zakah, and the scan.
+    - It reads every file under `app`, `bin`, `config`, `db`, `lib`, `spec`, `test` and `docs`, except `docs/reviews/` and `app/assets/builds/`, which git doesn't track.
+    - A line mentions zakah when it contains `zakah` in any case. A file whose path does is zakah's own and isn't read.
+    - It fails, naming the file and both numbers, when an unlisted file mentions zakah, when a listed file's number differs, and when a listed file is gone or no longer mentions it.
+    - After the removals below the list is 17 files: the 15 seams and the two Maliki migration files (`project.md`, Design).
+  - `app/models/user.rb`, `app/models/account.rb` (change): `has_many :zakah_account_settings` goes from both (`:45`, `:36`).
+  - `test/models/zakah_account_setting_test.rb` (change): deleting a user or an account still deletes their answers, now by the foreign key alone.
+  - `docs/adr-zakah/ADR-0012-*.md`, `docs/design-zakah/zakah-in-sure.md` (create)
+- **Criteria:** AC50, AC51; the batch's AC43, AC44, AC45 and AC46
+- **Decisions built:** `project.md` D3; the two unused associations removed.
+- **Records:** ADR-0012 for `project.md` D3. Creates `docs/design-zakah/zakah-in-sure.md`: the seams as built, what the test pins and what it can't tell, and how a pull request changes the list.
+- **Check:** `test/architecture/zakah_seams_test.rb`, `test/models/zakah_account_setting_test.rb`, `test/models/user_test.rb`, `test/models/account_test.rb`.
+
+#### 4.2 Guard tests for rates, and for what sync couldn't convert (-)
+
+- **Needs:** none
+- **Reserves:** none
+- **Read first:**
+  - `project.md` D5, rules 1, 2 and 6, with the lines each one cites.
+  - The guard that exists, for pensions (`test/models/zakah/classification_test.rb:42-54`): it compares zakah's answer with Sure's own list.
+  - `Balance::SyncCache#entries` and `#unconvertible_entry_count` (`app/models/balance/sync_cache.rb:28-30`, `:13-16`): what Sure kept, and how many entries it dropped.
+  - `Holding::PortfolioCache#get_price` (`app/models/holding/portfolio_cache.rb:35-64`).
+  - `ExchangeRate.find_or_fetch_rate` (`app/models/exchange_rate/provided.rb:52-65`), and how a test takes the provider away (`test/models/demo/zakah_generator_test.rb:62`).
+  - `LedgerTestingHelper#create_account_with_ledger` (`test/support/ledger_testing_helper.rb:2`) and `EntriesTestHelper`: how Sure's own tests build an account with entries, rates, prices and holdings.
+- **Don't:**
+  - Write Sure's answer by hand. Each guard gets it from Sure's code in the same test. The tests that exist write the rows themselves (`test/models/zakah/net_wealth_test.rb:153-171`), and they stay as they are.
+  - Reach Sure's private methods with `send`: the methods named above are public.
+  - Change zakah's code, or loosen a guard, to make it pass. A guard that fails because the copy differs from Sure is the finding `project.md` D5 expects: stop and report the sub-issue as blocked, with the case.
+- **Files:**
+  - `test/models/zakah/rates_test.rb` (change): rule 6. For the same stored rates, `Zakah::Rates#find_or_fetch_rate` and `ExchangeRate.find_or_fetch_rate` with no provider give the same rate, or both give none.
+  - `test/models/zakah/net_wealth/missing_rates_test.rb` (create): rules 1 and 2.
+    - Rule 1: `Zakah::NetWealth::MissingRates.since` gives an account a date exactly when `Balance::SyncCache` dropped one of its entries, and the date is the earliest dropped entry's.
+    - Rule 2: for a trade and for a security price in another currency, it gives a date exactly when `PortfolioCache#get_price` returned the number unconverted. The account is synced first: a price counts only from the account's first balance row on (`app/models/zakah/net_wealth/missing_rates.rb:66`).
+- **Criteria:** AC52, AC53, AC54; the batch's AC47
+- **Decisions built:** `project.md` D5, rules 1, 2 and 6.
+- **Records:** none. 4.3 writes D5's ADR and lists every guard.
+- **Check:** the two test files named above.
+
+#### 4.3 Guard tests for the balance rows Sure's sync writes (-)
+
+- **Needs:** 4.1 (the design doc), 4.2 (its guards, which the doc lists)
+- **Reserves:** ADR-0013.
+- **Read first:**
+  - `project.md` D5, rules 3, 4, 5 and 7, with the lines each one cites.
+  - 4.2's guards.
+  - `Balance::ForwardCalculator#calculate`, run on a ledger as its own test does (`test/models/balance/forward_calculator_test.rb:12-22`), and `#opening_starting_balances` (`app/models/balance/forward_calculator.rb:110-124`).
+  - `Balance::SyncCache#get_holdings_value` and `#unconvertible_holding_count` (`app/models/balance/sync_cache.rb:36-38`, `:21-24`).
+  - `Balance::BaseCalculator#derive_cash_balance_on_date_from_total` (`app/models/balance/base_calculator.rb:74-82`), and `Security.cash_for` (`app/models/security.rb:130`).
+  - `Balance::ChartSeriesBuilder#balance_series` and its currency filter (`app/models/balance/chart_series_builder.rb:15`, `:218`).
+  - A whole sync run in a test: `Sync.create!(syncable: account).perform` (`test/models/demo/zakah_generator_test.rb:72`).
+  - What a sync keeps, checked on 2026-12-13 (Assumptions):
+    - Rows in two currencies. The balance upsert is keyed by currency and the purge goes by date alone (`app/models/balance/materializer.rb:79-82`, `:118`), so an account whose currency was changed between two syncs has a row in each currency for the same days.
+    - A holding in another currency, only as a provider's. A forward sync deletes the holdings no trade explains and calculates its own in the account's currency (`app/models/holding/materializer.rb:382-397`, `app/models/holding/forward_calculator.rb:81`). So rules 3 and 7 use an account a provider is linked to, as `test/models/holding/current_for_investment_accounts_test.rb:15-17` links one.
+  - Zakah's line needs an account its user can open and has ticked: one in the user's own family with an owner, as `eur_account` makes (`test/models/zakah/net_wealth_test.rb:859-861`). `create_account_with_ledger` puts its account in another family (`test/support/ledger_testing_helper.rb:12`).
+- **Don't:**
+  - Write the balance rows with `create_balance`: the rows a guard reads are the ones Sure's calculator wrote.
+  - The three in 4.2.
+- **Files:**
+  - `test/models/zakah/net_wealth/history_test.rb` (create): rules 4 and 5.
+    - Rule 4: for an account with rows in two currencies, `Zakah::NetWealth::History#row_on` reads the row `ChartSeriesBuilder` charts.
+    - Rule 5: after a sync of a manual account, which runs Sure's forward calculator, `History#first_row` has a start exactly when the calculator started from the opening anchor's balance, and none when it assumed zero.
+  - `test/models/zakah/net_wealth_test.rb` (change): rules 3 and 7.
+    - Rule 3: a holding in another currency with no rate is counted one to one by `get_holdings_value`, and zakah's line for that account is unknown, with `missing_fx_rate`. With the rate stored, neither happens.
+    - Rule 7: cash held as a cash security is left out of the cash balance in the row Sure calculates, and a cash-only account's value in zakah counts it once.
+  - `docs/adr-zakah/ADR-0013-*.md` (create); `docs/design-zakah/zakah-in-sure.md` (change)
+- **Criteria:** AC55 to AC59; the batch's AC48 and AC49
+- **Decisions built:** `project.md` D5, rules 3, 4, 5 and 7.
+- **Records:** ADR-0013 for `project.md` D5. The design doc gains the eight rules: where each copy is, and the test that guards it, the pension one included.
+- **Check:** the two test files named above.

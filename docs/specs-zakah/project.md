@@ -175,7 +175,7 @@ These are the project's decisions.
 - **Rejected:** listing the seams in a document only, because nothing would notice a new one.
 - **Rejected:** pinning the files without the numbers, because 8 of the 15 are Sure's own code files, where a new seam is most likely to go, and a new line in one of them would pass.
 - **Cost:** a pull request that adds or removes a zakah line in a listed file has to change the test's number too. That is the point. The test counts lines; it can't tell that a changed line still does nothing with zakah off, which stays a reviewer's job.
-- **Confirmed by:** review only
+- **Confirmed by:** `journey.md`, Batch 4: AC43 (the list, with the two associations gone), AC44 and AC45 (a new seam, a changed number and a missing file each fail it), AC50 and AC51. That a seam still does nothing with zakah off: review only.
 - **Revisit when:** zakah is proposed to upstream Sure.
 - **Built:** -
 
@@ -184,7 +184,7 @@ These are the project's decisions.
 - **Why:** three places show zakah's state, and each puts it together its own way today. Evidence, run on 2026-12-12 against the demo user with one saved year and the next hawl pending: the page's card said due, $16,722.68 (`app/views/zakah/show.html.erb:13`), and the assistant's tool said `hawl_pending` and never mentioned that year (`app/models/assistant/function/get_zakah.rb:32`). Each reader takes what it needs from the one report. The completed years are part of this report, not a second one: the running hawl starts at the last completed year's anniversary (`app/models/zakah/hawl.rb:51-58`), and the card needs both the running hawl and the unpaid years, so the two parts can't be worked out apart.
 - **Rejected:** a separate report for the history, for that reason. Nothing reads the history without the running hawl.
 - **Cost:** the report's answer grows, and readers must not reach behind it.
-- **Confirmed by:** review only
+- **Confirmed by:** `journey.md` AC14 (it never writes) and AC32 (the completed years are part of it). That the tool reads only the report: Journey's Batch 2 criteria pass.
 - **Revisit when:** something needs the years without the running hawl.
 - **Built:** -
 
@@ -204,7 +204,7 @@ These are the project's decisions.
 - **Rejected:** an adapter layer, one file that is the only zakah code allowed to query Sure's tables. It would not make the numbers right: a copy inside it is still out of date until someone notices. And it would put unrelated questions (balances, dropped entries, prices, rates, pensions) in one file only because they all touch Sure, when each read now sits beside the only code that uses it.
 - **Rejected:** naming the rules in the design doc and nothing else, because a manual recheck is easy to skip.
 - **Cost:** seven tests to write (the pension one exists), and one of them may fail and show a real difference to fix.
-- **Confirmed by:** review only
+- **Confirmed by:** `journey.md`, Batch 4: AC49 (the seven copies match Sure today), AC47 and AC48 (each guard fails when Sure's rule is changed), and AC52 to AC59, one or two for each rule. Rule 8's guard exists (`test/models/zakah/classification_test.rb:42-54`).
 - **Revisit when:** newer upstream Sure is merged into this copy.
 - **Built:** -
 
@@ -220,11 +220,13 @@ These are the project's decisions.
   3. Mark paid, when the year isn't recorded yet. If the recorded amount differs from the one the user was shown, the page asks again instead of marking it.
   4. Recalculate, below.
 
-  **Until it is recorded,** the report works the year out on the read and marks it provisional, and the page and the assistant say so. The report doesn't go past a year with no row. It shows the oldest one as provisional and works out what follows only once that year is recorded, which is how the walk behaves today before a year is saved (`app/models/zakah/hawl.rb:54-58`, `:94-100`). Mark paid names a year by its anniversary, so it works for a year with no row; today the route takes a row id (`config/routes.rb:517-519`, `app/controllers/zakah/payments_controller.rb:22`).
+  **Until it is recorded,** the report works the year out on the read and marks it provisional, and the page and the assistant say so. The report doesn't go past a year with no row, or past a recorded year whose outcome is unknown (below). It shows the oldest one as provisional and works out what follows only once that year is recorded, which is how the walk behaves today before a year is saved (`app/models/zakah/hawl.rb:54-58`, `:94-100`). Mark paid names a year by its anniversary, so it works for a year with no row; today the route takes a row id (`config/routes.rb:517-519`, `app/controllers/zakah/payments_controller.rb:22`).
 
   **Once recorded, it is fixed.** A change to the user's ticks, kinds or madhab, or to balances in Sure, doesn't change it. Two things do: the paid mark, and Recalculate. Recalculate is the user's own action on an unpaid year, and how a forgotten account gets into a year already recorded. It walks that year again from its start with their answers as they are now, and the unpaid years after it, and shows the result before saving it. The result is a new amount, nothing due, unknown, or that the hawl broke on a day (under three of the madhabs any valued day below nisab breaks it, `app/models/zakah/madhabs/base.rb:109`). In that last case the year and the unpaid years after it are removed and the page shows the reset. If the year comes out as nothing due, the unpaid years after it are removed too, because such a year never starts the next one (below). Recalculate isn't offered for a year that has a paid year after it: the user undoes that payment first. A paid year is locked: its amount never changes (`app/models/zakah_year.rb:14`), and undoing the payment clears `paid_at` and keeps the record.
 
   **A year recorded as unknown isn't fixed yet.** While it is unpaid, a later run of the service gives it its outcome once that can be worked out, as rows do today (`app/models/zakah_year.rb:10-14`), and the page queues the job for such a year as it does for one with no row. Otherwise a year first read before its prices arrived would stay unknown until the user found Recalculate.
+
+  **Nothing is worked out past a year whose outcome is unknown,** by the report or by the service, the same way neither goes past a year with no row. The next hawl is anchored on the latest saved year (`app/models/zakah/hawl.rb:54-58`, `:94-99`), and an unknown year can still come out as nothing due, which never starts the next one (below). Recording the year after it could give the user a year to mark paid, and so lock, from a start the earlier year later withdraws. The page says which year is waiting and for what, and that later years aren't assessed yet. Someone with an account the app can't rule on stays on that year until they leave the account out (`journey.md`). Agreed by the owner on 2026-12-12, after Journey's ideas round found the case.
 
   **Rows saved before this decision** keep their amounts and paid marks. They have no record of what counted, and the page says so. The dev database holds one such row, unpaid with an amount (checked on 2026-12-12).
 
@@ -244,7 +246,7 @@ These are the project's decisions.
 - **Cost 2:** recording by itself needs Sure's worker (its example compose file runs one, `compose.example.yml:131-133`). Without it a completed year stays provisional, and the page stays on it, until the user marks it paid or starts a new hawl.
 - **Cost 3:** a provisional year still follows the user's current answers and accounts, because ticks and kinds carry no dates (`db/schema.rb:3175-3187`). An account removed in Sure between the anniversary and the first visit is missing from the record. Accepted: the first visit closes that gap.
 - **Cost 4:** Recalculate can turn a known amount into an unknown one. An account ticked since, whose history in Sure starts after the anniversary from a balance and not from a recorded zero, has no known value that day (`app/models/zakah/net_wealth.rb:226-237`), and a year with an unknown amount can't be marked paid (`app/models/zakah_year.rb:30-34`). The app can't tell a new account from an old one entered late, and its rule is never to assume zero (ADR-0004). The user sees that result before it replaces the old one.
-- **Confirmed by:** review only (Journey's criteria pass sets the tests).
+- **Confirmed by:** `journey.md`, Batch 1: AC1, AC3, AC4, AC8 and AC10 from the user's side; AC19 to AC21 for a year with nothing due; AC22 to AC31 for the service; AC32 to AC35 for the report and the job; AC39 to AC42 for paying. Recalculate and the start-date form: Journey's Batch 3 criteria pass.
 - **Revisit when:** there is time left in this round for per-year accounts, or a year has to be corrected after it is paid.
 - **Built:** -
 
@@ -288,13 +290,13 @@ What always holds:
 - The database side is separate already: the team round added three tables (`zakah_settings`, `zakah_account_settings`, `zakah_years`) and changed no existing one (`git diff fc0565524..team-baseline -- db/schema.rb`).
 - Every zakah controller is behind the preview-features flag and the user's own toggle (`app/controllers/concerns/zakah_feature_guardable.rb:9-10`, included by 7 controllers).
 - The trade-import changes in the diff against `fc0565524` are upstream's own pull request #6062 (`c236d951e`), brought in by a fork sync (`1ea3e3f90`). What the team added is measured from `c236d951e`.
-- [UNVERIFIED] Sure's web layout is good enough on a phone for the zakah page to be used there. The layout has a phone top bar, drawer and bottom nav (`app/views/layouts/application.html.erb:55`, `:234`), but nobody has opened the zakah page at phone width. Checked when Journey's design starts.
-- Nothing links to the zakah page below the `lg` width today. Its nav entry is `desktop_only` (`app/helpers/application_helper.rb:193`), so the bottom nav leaves it out (`app/views/layouts/application.html.erb:236`); the sidebar that lists it is hidden (`:84`); and the drawer lists only accounts (`:37-50`). Journey's design decides how a phone reaches the page.
-- [UNVERIFIED] The audit's findings about the year rollover. They come from reading the code with the database down. Journey's design checks them. Its finding about the demo generator was handled by #29.
+- Sure's web layout carries the zakah page at a phone's width, except the accounts form. The layout has a phone top bar, drawer and bottom nav (`app/views/layouts/application.html.erb:55`, `:234`). Opened in headless Chrome at 390 x 844 on 2026-12-12, the page doesn't scroll sideways and the summary card fits; the accounts form's table is wider than its box (`journey.md`, Assumptions). Not checked on a real phone.
+- No visible link leads to the zakah page below the `lg` width today, confirmed in the same browser check. Its nav entry is `desktop_only` (`app/helpers/application_helper.rb:193`), so the bottom nav leaves it out (`app/views/layouts/application.html.erb:236`); the sidebar that lists it is hidden (`:84`); and the drawer lists only accounts (`:37-50`). Journey's design decides how a phone reaches the page.
+- The audit's findings about the year rollover came from reading the code with the database down. Journey's design checked two of them on 2026-12-12 (`journey.md`, Assumptions): one read does save several years, and a drop below nisab in a year older than the price window isn't seen. The second walk on every load wasn't measured, because D6 removes it. [UNVERIFIED] That hovering the nav link prefetches the page; D6 accepts it either way. The audit's finding about the demo generator was handled by #29.
 - [UNVERIFIED] How far upstream has moved since 4 December. The local `upstream` remote was last fetched then.
 - Measured in dev on 2026-12-12: one read of `Zakah::Report` takes 30 to 130 ms across eight users with a confirmed hawl, nearly all of it the hawl walk over about a year of days. The demo user, with 10 ticked accounts, took 130 ms, of which the walk was 114 ms, in 24 queries.
 - A recorded year is read from its row, so a read walks the running cycle and at most the years not yet recorded. Those are recorded by the job the first read queues.
-- [UNVERIFIED] Whether recording several past years in one run can miss a drop below nisab between them (the audit's finding, made about today's rollover). Journey's design checks it.
+- Recording several past years in one run can miss a drop below nisab between them. Reproduced on 2026-12-12 on today's rollover: with prices stored only for the last year and the old anniversary, a year with a month below nisab was recorded as due, and with a price for every day the same data gave a reset (`journey.md`, Assumptions). What a recorded year says about days that couldn't be valued is Journey's to decide (`journey.md`, Open questions).
 - In the dev database, 22 of 31 accounts with an opening balance have a first balance row that starts from that balance, and 9 start from zero (the case in D6's cost 4).
 
 ## Open questions
@@ -307,6 +309,8 @@ None is open for the project. The owner agreed on 2026-12-12 to five of the six 
 
    The first goes wrong when a date after the anniversary means the year never happened, for example when an account took Sure's default opening date of two years back (`app/models/account/opening_balance_manager.rb:68-75`). The answer also has to say what a date before a paid year's anniversary does, and what happens when the start changes while a year's prices are still importing, when the service doesn't record (D6).
 
+   Answered in part on 2026-12-12: the form asks (`journey.md`, Already decided). What each of the user's answers does to the years is `journey.md` D7, agreed on 2026-12-13.
+
 ## Features
 
 - **Status:** Approved
@@ -317,11 +321,11 @@ Before the features, one batch with no spec: green CI and the records in the rep
 
    Already decided for Journey:
 
-   - A due year is the card's headline, with a pay button. Paying moves it to the history list and the headline returns to the running hawl; undoing brings it back.
-   - A set time after the anniversary (two to four weeks; Journey picks the number) an unpaid year moves to the history list, and the card keeps one line for each unpaid year: its amount, due since when, and the pay button. There is no way to skip that line; this can be looked at again if it proves a nuisance.
+   - A due year is the card's headline, with a pay button. Paying moves it to the history list and the headline returns to the running hawl; undoing brings it back, but only while the set time below isn't up.
+   - A set time after the first visit that follows the anniversary (two to four weeks; Journey picks the number) an unpaid year moves to the history list, and the card keeps one line for each unpaid year: its amount, due since when, and the pay button. There is no way to skip that line; this can be looked at again if it proves a nuisance. The time was first counted from the anniversary itself. The owner changed it on 2026-12-12: this user opens the page a few times a year, so most would first see a due year after the time had run, and for them it would never be the headline.
    - A year not yet recorded is labelled provisional. A recorded year shows what counted in it, read-only, and an unpaid one can be recalculated (D6).
    - It builds D3's test, D4, D5's seven guard tests, D6, and the removal of the two unused associations.
    - Its design decides how a phone reaches the page (Assumptions), and what a change of the hawl start does to completed years (Open questions).
-2. **Extras** ([milestone 2](https://github.com/osamaps518/sure-trust-me-zakah/milestone/2)), started only if Journey is merged by 15 December: choosing which accounts counted in a past year (D6), paying in advance, the assistant answering madhab questions from sources instead of from memory, and the rest of the phone layout, beyond Journey's summary card. Each is weighed against the brief's "not about new features" before it is designed.
+2. **Extras** ([milestone 2](https://github.com/osamaps518/sure-trust-me-zakah/milestone/2)), started only if Journey is merged by 15 December: choosing which accounts counted in a past year (D6), counting an account the app can't rule on by the user's own answer (Journey only lets the user leave it out), paying in advance, the assistant answering madhab questions from sources instead of from memory, and the rest of the phone layout, beyond Journey's summary card. Each is weighed against the brief's "not about new features" before it is designed.
 
 After the features, one batch with no spec: the showcase. The README, the two diagrams and the demo video. The README most likely replaces Sure's own, so a reader sees this round's work first, and says briefly where the specs, ADRs and design docs are. 16-17 December are kept for it.
