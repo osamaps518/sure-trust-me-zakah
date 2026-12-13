@@ -851,11 +851,197 @@ Left to its criteria pass by Batch 1's spec review: the way out for `missing_amo
 
 ### Batch 3: A recorded year can be corrected
 
-- **Status:** Planned
+- **Status:** Split
+- **Parent issue:** created at approval
+- **Planned at:** `dc5a4ec22` (`main`, with Batches 1 and 4 merged; the spec branch changes no app code)
+- **Order:** 3.1, 3.2, 3.3, 3.4 and 3.5, in turn. 3.2 and 3.3 don't need each other, but every sub-issue adds to `docs/design-zakah/completed-years.md`, and 3.1, 3.3 and 3.4 all change the recorder and its test file.
 
-J3's correction and J4's start-date form: Recalculate and its preview (D6), the start-date form's three answers (D7), and the recorder's entry points for them (preview, apply, start a new hawl, already paid).
+Once merged, an unpaid recorded year has Recalculate: a dialog shows that year and each unpaid year after it, before and after, worked out with the user's answers as they are now, and saves all of them or none. The start-date form asks for the start of the current zakah year. When the date reaches back over a completed year, or years are on record, it asks what the date means and acts on the answer: "I already paid those years", "Correct my original date" with a preview, or "Start a new hawl". A date before a recorded year is no longer saved and then ignored.
 
-Left to its criteria pass by Batch 1's spec review: the form's question, "This date means a zakah year has already ended. Which is it?", doesn't fit the case D7 gained, a year completed under the current start with no row when the new date implies none; "I already paid those years" reads oddly there too.
+It builds J3's correction and J4's start-date form: D6, D7, the recorder's entry points for them (Contracts, `Zakah::YearRecorder`: preview, apply, start a new hawl, already paid), the two `recalculation` routes and the new params of `PATCH /zakah/hawl` (Contracts, Routes), and the words under "Paying and correcting" (Recalculate's rows) and "The start-date form". With it `project.md` D6 is built in full.
+
+Its criteria take AC100 on, and its records ADR-0018 to ADR-0020: Batch 2 has AC60 to AC99 and ADR-0014 to ADR-0017, so the two can be planned at the same time.
+
+**The check before the split,** 2026-12-13, at `dc5a4ec22`: PRs #50 and #51 were read, and what this batch leans on was compared with the code and run where a run could show it. The throwaway test and its output are in the owner's `journey-design/assumptions/` (`batch3_check_test.rb`, `batch3-check-output.txt`: 3 runs, no errors).
+
+- **The contracts hold.**
+  - `Zakah::Hawl.new` takes `start_on:` (`app/models/zakah/hawl.rb:50`, `:64-65`), and a walk from a given start pays no attention to the rows. With the old start's two rows in place (2026-06-16 at 500, 2027-06-06 at 750), a walk from 2025-07-10 completed on 2026-06-30, and the next, from 2026-06-30, was still running on 2027-06-07. So a corrected start can be previewed one year after the other while the old rows exist.
+  - A walk that breaks names the day: for a year walked from its row's start with a drop to 100, `status.reset.on` was 2025-10-01 (`app/models/zakah/hawl.rb:93-98`). The preview's "the hawl broke on %{on}" needs it, and the recorder's `assess` drops it today (`app/models/zakah/year_recorder.rb:145`).
+  - The recorder's lock, zone, waits and stops are as Contracts say (`app/models/zakah/year_recorder.rb:59-64`, `:32`, `:141`, `:14-16`). Years are named by their anniversary in the routes (`config/routes.rb:516-518`), and a controller finds one among the report's years or answers 404 (`app/controllers/zakah/payments_controller.rb:43-46`).
+  - The start-date form and its controller are still the team round's (`app/controllers/zakah/hawl_controller.rb`, `app/views/zakah/hawl/edit.html.erb`).
+- **What PR #50 decided on the way that this batch follows.**
+  - A dialog's error shows the dialog again with 422, and a year the request can't handle goes back to the page with a flash (`app/controllers/zakah/payments_controller.rb:19`, `:28-31`). An error replaces the page behind the dialog, in both dialogs alike (its review note A7, rejected for one dialog alone). The two new dialogs do the same.
+  - Mark paid checks the amount the dialog showed and not its currency (#52, open, the owner's). A preview's digest covers each amount with its currency, so the same finding doesn't come back here.
+  - While any row is `unknown` the recorder records no new year and the report lists no provisional one, not only while the newest row is (`app/models/zakah/year_recorder.rb:121-122`, `app/models/zakah/report.rb:80`; its review note A1). The next point comes from it.
+- **One part of the design doesn't hold: PROPOSED below (D12).**
+
+**PROPOSED, waiting for the owner: a start confirmed after a year that can't be worked out is followed (D12).** Example G's user has one year, 2023-05-22, recorded as `unknown`: the account's history in Sure starts in 2026, so no answer and no fix in Sure will ever work that year out. Nothing in this batch as designed gets them off it:
+
+- "I already paid those years" and "Start a new hawl" save a later start, and the page ignores it. Run: with the stored start moved to 2026-04-19, and to 2026-03-19, the running cycle was still 2022-06-01 to 2023-05-22, incomplete, and the recorder stopped with `:unknown` (`app/models/zakah/report.rb:74`, `:89-94`; `app/models/zakah/year_recorder.rb:121-122`). That is "saved and then ignored" again, the fault D7 is there to remove.
+- "Correct my original date" replaces the unpaid rows on or after the new date, and this row is before it.
+- Recalculate gives "Nothing changes".
+
+A new user reaches it in two steps: an old date with "Correct my original date" or "Start a new hawl" records the unknown year, and no later answer removes it.
+
+- **The proposal.** "Nothing is worked out past a year whose outcome is unknown" (`project.md` D6) covers the cycle that chains from that year, and not a start the user confirmed after it. While the user's stored start is confirmed and later than an `unknown` row's anniversary, that row holds nothing back: the running cycle and the recorder follow the stored start. The row stays in the history as "Not worked out yet", is still re-checked, and is still offered Recalculate.
+- **Why:** `project.md` D6's reason is that an unknown year can still come out as nothing due, which withdraws the start of the year after it. A start the user gave themselves doesn't depend on that year: the walk already takes the later of the stored start and the rows (`app/models/zakah/hawl.rb:68`). Run: with the unknown row taken away, the same data gave a running hawl from 2026-03-19 to 2027-03-08.
+- **Rejected:** "Correct my original date" also removing the unpaid rows before a later new date. The stored start stays the user's first date while the rows chain forward (`app/models/zakah/hawl.rb:58-61`), so every row since that first date would be in the correction's way, and one paid year among them refuses it until that payment is undone.
+- **Rejected:** a known limit in the design doc. It is the dead end Problem's point 7 names, and "How we'll know it worked" says it can't be reproduced after the build.
+- **Cost:** it changes what Batch 1 built in three places (`app/models/zakah/report.rb:80`, `:89-94`; `app/models/zakah/year_recorder.rb:121-122`) and their tests. The unknown year stays in the history for good, with no amount.
+- **What changes above, once agreed:** a new D12 in Decisions (ADR-0019); Contracts, `Zakah::Report` (`years`, the running cycle and `needs_recording?`); the invariant "The recorder never records past ... one whose outcome is `unknown`"; and `project.md` D6's paragraph on an unknown year. They are left as agreed until the owner answers. 3.3 builds it and nothing else moves: if the owner says no, 3.3 goes, and 3.4's three answers refuse while an unpaid `unknown` year is on record, with words the criteria pass then has to find.
+
+**The choices this split made,** where the design is silent. Each stands unless the owner says otherwise.
+
+1. **Confirm sends "Start a new hawl".** The page's Confirm button patches the found date with no `meaning` (`app/views/zakah/_hawl.html.erb:68-69`), and D7's question would apply to it often: after a year with nothing due there are years on record, and a start found more than a Hijri year back implies a completed one (the finder looks back a calendar year, `app/models/zakah/price_history.rb:19`; the system test's own case, `test/system/zakah_test.rb:59`). The button sends `meaning: new_hawl`, the one of the three answers that fits a date the app found: after a reset or a lost anniversary the found date is later than every recorded year (`app/models/zakah/hawl.rb:151-163`), and on a first visit there is no old start to record from. The form itself still asks: a date sent with no `meaning` where the question applies saves nothing and shows the form with the question.
+2. **An empty date still clears the start** (`app/views/zakah/hawl/edit.html.erb:9`, the hint "Leave it empty to remove your date."; Contracts don't mention it). It goes through "Start a new hawl" with no date: the years completed under the old start are recorded first, then the start is cleared, and if they can't be settled nothing is saved. Not picked: dropping the clearing, which today's users of the found date lean on; or asking the question for an empty date, where two of the three answers mean nothing.
+3. **"Start a new hawl" records the old start's years that ended before the new date,** not every year that has ended by today. A new hawl dated inside what would have been a later year says that year never completed. Recording it would be wrong, and the new date would then be refused as "on or before the latest recorded anniversary".
+4. **Recalculate waits for accounts never asked about,** as the job does: D5 exempts only Mark paid. It waits for prices only while their import runs (Failure modes, "the user's own requests"). The dialog's words for both waits are missing (below).
+5. **The report's year says whether Recalculate is offered on it,** beyond the fields Contracts list for `Zakah::Report::Year`, so the history's button and the route's 404 follow one rule.
+6. **Records.** ADR-0018 for D6, ADR-0019 for D12, ADR-0020 for D7. Everything goes into `docs/design-zakah/completed-years.md`; no second design doc.
+
+**Left to its criteria pass,** words Contracts don't give:
+
+- From Batch 1's spec review: the form's question, "This date means a zakah year has already ended. Which is it?", doesn't fit the case D7 gained, a year completed under the current start with no row when the new date implies none; "I already paid those years" reads oddly there too.
+- What the Recalculate dialog says while prices are importing, and while an account was never asked about. Paying has "Prices for this year are still coming in." (`config/locales/views/zakah/en.yml:147`).
+- "Try again after %{time}" has no time while an import is still running: `retry_at` is nil then (`app/models/zakah/year_recorder.rb:11-13`).
+- A year a corrected start adds: "%{date}: %{before} → %{after}" has no "before" for a year that had no row.
+- What the page says after each save. Today there is one notice, "Hawl start date saved." (`config/locales/views/zakah/hawl/en.yml:32`).
+
+**Shared with Batch 2,** beyond the Sequence line's two locale files and `config/routes.rb`: `app/models/zakah/report.rb` and `app/models/zakah/report/year.rb` (Batch 2 adds the state and the headline; this batch the rule of choice 5, and D12), `app/views/zakah/_hawl.html.erb` and `test/system/zakah_test.rb`. Batch 2's card takes Confirm over from the hawl step (Contracts, the card's words): whichever of the two batches merges second gives the card's Confirm `meaning: new_hawl`. This batch changes no number of `project.md` D3's test: its one line in a file of Sure's is the new route, which doesn't mention zakah (3.2, Don't).
+
+#### 3.1 Recalculate in the recorder: the preview, and saving it
+
+- **Needs:** none
+- **Reserves:** ADR-0018.
+- **Read first:**
+  - Design, "Paying, undoing, recalculating"; D6; Contracts, `Zakah::YearRecorder` (the preview and apply rows); Failure modes (two tabs, and a later year marked paid between a preview and its confirm).
+  - `Zakah::YearRecorder` (`app/models/zakah/year_recorder.rb`): `#locked` (`:59-64`); `#recheck` (`:92-107`), which already walks a recorded year again from its own start, or with `saved_before:` for a row that has none; `#assess` and its `paying:` (`:133-146`, `:151-156`); `#attributes_for` (`:170-180`).
+  - `Zakah::Hawl#status` and `Drop` (`app/models/zakah/hawl.rb:78-101`, `:16`): the day a walk broke.
+  - `test/models/zakah/year_recorder_test.rb`: how the examples are seeded (`:401-484`).
+- **Don't:**
+  - Chain the later years in memory: each is walked from its own row's `start_on` (D6).
+  - Delete and create a row that stays. Recalculate updates it in place, so it keeps its `created_at` and its headline time (D2, Cost).
+  - Wait for prices once their import has run: this is the user's own request (Failure modes). It does wait for accounts never asked about (choice 4).
+- **Files:**
+  - `app/models/zakah/year_recorder.rb` (change): "Preview a recalculation" and "Apply that change, with the digest" (Contracts).
+    - **The preview,** for the recorded year that ends on a given date. It answers nothing for a year Recalculate isn't offered on: no row, paid, or a paid year after it (the route's 404).
+    - One change for that year and for each unpaid year after it, oldest first: its anniversary, and before and after its outcome, amount and start, or that it is removed. A removed year says why: the day the hawl broke, or the earlier year that came out with nothing due or unknown (the words under "Paying and correcting").
+    - Each year is walked from its own row's `start_on` with the user's answers as they are now. A row with no `start_on` is walked with `saved_before:`, and is left as it is if that walk doesn't end on its anniversary (Design).
+    - The year asked for is removed when its hawl broke, and stays with its new outcome otherwise. Once a year breaks, or comes out with nothing due or unknown, the years after it are removed.
+    - It stops with `:prices_importing` or `:never_asked`, as Contracts give them, and then previews nothing.
+    - **The digest** covers every change, each amount with its currency.
+    - **Apply** works the preview out again under the lock. With the same digest, every change is saved in one transaction: rows updated in place with their start and record, removed rows deleted. With another digest nothing is saved and the new preview is the answer.
+  - `test/models/zakah/year_recorder_test.rb` (change)
+  - `docs/adr-zakah/ADR-0018-*.md` (create); `docs/design-zakah/completed-years.md` (change)
+- **Criteria:** set in the criteria pass
+- **Decisions built:** D6; `project.md` D6, Recalculate.
+- **Records:** ADR-0018 for D6. The design doc gains the preview and the apply.
+- **Check:** `test/models/zakah/year_recorder_test.rb`.
+
+#### 3.2 The Recalculate dialog
+
+- **Needs:** 3.1
+- **Reserves:** none
+- **Read first:**
+  - `Zakah::PaymentsController` and `app/views/zakah/payments/new.html.erb`: the year found among the report's years by its anniversary, or 404 (`app/controllers/zakah/payments_controller.rb:43-46`); a `DS::Dialog` form in the modal frame that posts to `_top`; the dialog shown again with 422 (`:28-31`); back to the page with a flash (`:19`).
+  - `app/views/zakah/_history.html.erb:28-44`: where Mark as paid and an unknown year's reason are drawn.
+  - `test/controllers/zakah/payments_controller_test.rb`, `test/views/zakah/history_test.rb`.
+- **Don't:**
+  - Write "zakah" in the new route's line: `config/routes.rb` is pinned at 3 lines that mention it (`test/architecture/zakah_seams_test.rb:17`).
+  - Work anything out in the controller or the view: the preview is the recorder's.
+- **Files:**
+  - `config/routes.rb` (change): `recalculation`, `new` and `create`, under a year (Contracts, Routes).
+  - `app/controllers/zakah/recalculations_controller.rb` (create): `new` shows the preview in the modal frame. `create` takes `preview_digest`: saved, then back to the page; or the new preview with "Something changed since you opened this. Check the new results." A year Recalculate isn't offered on answers 404 on both.
+  - `app/views/zakah/recalculations/new.html.erb` (create): the preview's words (Contracts, Paying and correcting).
+  - `app/models/zakah/report.rb`, `app/models/zakah/report/year.rb` (change): each year says whether Recalculate is offered on it (choice 5).
+  - `app/views/zakah/_history.html.erb`, `config/locales/views/zakah/en.yml` (change): the Recalculate button on each year it is offered on, and an unknown year's reason followed by "Fixed this in Sure? Recalculate".
+  - `test/controllers/zakah/recalculations_controller_test.rb` (create); `test/views/zakah/history_test.rb`, `test/models/zakah/report_test.rb` (change)
+  - `docs/design-zakah/completed-years.md` (change)
+- **Criteria:** set in the criteria pass
+- **Decisions built:** D6, from the user's side: J3's "The user can correct a recorded year while it is unpaid".
+- **Records:** the design doc gains the routes, the dialog and the history's button.
+- **Check:** the three test files named above, `test/i18n_test.rb` and `test/architecture/zakah_seams_test.rb`.
+
+#### 3.3 A start confirmed after a year that can't be worked out (PROPOSED, D12)
+
+Built only if the owner agrees D12.
+
+- **Needs:** none. It comes after 3.2 because it changes `report.rb` and the recorder.
+- **Reserves:** ADR-0019.
+- **Read first:**
+  - `Zakah::Report#provisional_year`, `#walk_options`, `#first_year_to_record` and `#needs_recording?` (`app/models/zakah/report.rb:79-94`, `:65-72`, `:43-49`).
+  - `Zakah::YearRecorder#record_next` (`app/models/zakah/year_recorder.rb:120-126`).
+  - `Zakah::Hawl#saved_start_on` (`app/models/zakah/hawl.rb:64-70`).
+  - The tests of today's rule: Example G in `test/models/zakah/report_test.rb`, and `test/models/zakah/year_recorder_test.rb:171-208`.
+- **Don't:**
+  - Remove or change the unknown row. It stays listed, is still re-checked, and is still offered Recalculate.
+  - Loosen the rule for a row on or after the stored start, or while the start isn't confirmed. Example G as Batch 1 records it (AC28, AC32), and the row saved before this round with a paid year after it, stay as they are.
+- **Files:**
+  - `app/models/zakah/report.rb` (change): an `unknown` row whose anniversary is before the user's confirmed stored start doesn't keep the running cycle on its year, doesn't hide the provisional year, and isn't the year `needs_recording?` waits on.
+  - `app/models/zakah/year_recorder.rb` (change): such a row doesn't stop the recording of the years that follow the stored start.
+  - `test/models/zakah/report_test.rb`, `test/models/zakah/year_recorder_test.rb` (change)
+  - `docs/adr-zakah/ADR-0019-*.md` (create); `docs/design-zakah/completed-years.md` (change)
+- **Criteria:** set in the criteria pass
+- **Decisions built:** D12.
+- **Records:** ADR-0019 for D12. The design doc's "Nothing follows an unknown year" and "It stops" say the rule as built.
+- **Check:** the two test files named above, `test/controllers/zakah_controller_test.rb` and `test/controllers/zakah/payments_controller_test.rb`.
+
+#### 3.4 The recorder's three answers to a new start
+
+- **Needs:** 3.1 (the changes, their digest and saving them), 3.3
+- **Reserves:** ADR-0020.
+- **Read first:**
+  - Design, "The start-date form"; D7; Contracts, `Zakah::YearRecorder` (the last four rows, and the stops); Failure modes.
+  - 3.1's preview and apply.
+  - `Zakah::Hawl#saved_anniversary_on` (`app/models/zakah/hawl.rb:72-75`): the anniversary of a start.
+  - `ZakahSetting#confirm_hawl_start` and the date's validation (`app/models/zakah_setting.rb:25-29`, `:33-39`).
+  - `Zakah::YearRecorder#record_new_years` (`app/models/zakah/year_recorder.rb:78-85`).
+- **Don't:**
+  - Save the start outside the lock, or outside the transaction that changes the rows (Failure modes).
+  - Touch a paid row, or under "Correct my original date" a row before the new date.
+  - Take the lock one year at a time here: that is the job's rule. Each answer is one transaction, saved whole or not at all.
+- **Files:**
+  - `app/models/zakah/year_recorder.rb` (change): the entry points the form calls (Contracts).
+    - **Preview a corrected start, and apply it.** The years from the new date, each walked from the anniversary of the one before while that one is due, with the user's answers as they are now. The changes are 3.1's: an unpaid row on or after the new date changes or is removed, and a year with no row is added. A paid year on or after the new date refuses it with `:paid_year_in_the_way`. Apply, with the digest: those rows are replaced, as new rows with a new `created_at` (D2, Cost), and the new start is saved as confirmed, in the one transaction.
+    - **Start a new hawl.** The years under the old start that ended before the new date are recorded first (choice 3), then the new start is saved as confirmed. With no date, every year completed under the old start is recorded and the start is cleared (choice 2). A start on or before the latest recorded anniversary is refused with `:start_before_recorded`, and nothing is saved.
+    - **Already paid.** The start is set to the date's latest anniversary on or before today, the date itself when it has none yet, and confirmed. No row is written. `:start_before_recorded` as above.
+    - Each stops with `:prices_importing` or `:never_asked` when a year it needs can't be settled, and then saves nothing.
+  - `test/models/zakah/year_recorder_test.rb` (change)
+  - `docs/adr-zakah/ADR-0020-*.md` (create); `docs/design-zakah/completed-years.md` (change)
+- **Criteria:** set in the criteria pass
+- **Decisions built:** D7, the three answers; `project.md` D6, the request that changes the hawl start.
+- **Records:** ADR-0020 for D7. The design doc gains the three entry points and the two new stops.
+- **Check:** `test/models/zakah/year_recorder_test.rb`.
+
+#### 3.5 The start-date form asks what a date means
+
+- **Needs:** 3.4
+- **Reserves:** none
+- **Read first:**
+  - `Zakah::HawlController` and `app/views/zakah/hawl/edit.html.erb`, as they are; 3.2's dialog, whose preview rows the correction shows again.
+  - The page's Confirm button (`app/views/zakah/_hawl.html.erb:65-73`).
+  - A radio group in a form of Sure's (`app/views/pending_duplicate_merges/new.html.erb:51`).
+  - `test/controllers/zakah/hawl_controller_test.rb`, `test/views/zakah/hawl_test.rb:31-47`, and the flow at `test/system/zakah_test.rb:38-100`. On 2026-06-17 its found date's year has already ended, and its edit of the date comes while a completed year has no row, so both now go through D7.
+- **Don't:**
+  - Let the date decide the meaning (D7, Rejected).
+  - Write a year's row, or move the start while a year is at stake, in the controller: those are the recorder's.
+  - Add JavaScript for the question: the server shows the form again.
+- **Files:**
+  - `app/controllers/zakah/hawl_controller.rb` (change): `update` takes `meaning` and `preview_digest` (Contracts, Routes).
+    - The question applies when the date implies a completed year, when a year is recorded, or when a year has completed under the current start and has no row (Design). Where it doesn't, the date is saved as today.
+    - Where it applies and no `meaning` came, nothing is saved and the form is shown with the question.
+    - `already_paid` and `new_hawl` save, or show the form with the refusal or the wait.
+    - `correct` shows the preview. Sent again with `preview_digest`, it saves, or shows the new preview with "Something changed since you opened this. Check the new results."
+    - An empty date goes through "Start a new hawl" (choice 2).
+    - A malformed or future date is refused as today.
+  - `app/views/zakah/hawl/edit.html.erb`, `config/locales/views/zakah/hawl/en.yml` (change): the field and its description, the question with its three answers, the correction's preview, the two refusals and the two waits (Contracts, The start-date form).
+  - `app/views/zakah/_hawl.html.erb` (change): Confirm sends `meaning: new_hawl` (choice 1).
+  - `test/controllers/zakah/hawl_controller_test.rb`, `test/views/zakah/hawl_test.rb`, `test/system/zakah_test.rb` (change)
+  - `docs/design-zakah/completed-years.md` (change)
+- **Criteria:** set in the criteria pass
+- **Decisions built:** D7, the form; J4's start-date form.
+- **Records:** the design doc gains the form: when it asks, and what each answer does.
+- **Check:** the three test files named above and `test/i18n_test.rb`. `test/system/zakah_test.rb` needs selenium (the hackathon folder's `AGENTS.md`).
 
 ### Batch 4: The structure `project.md` promises
 
