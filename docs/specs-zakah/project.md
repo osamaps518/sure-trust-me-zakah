@@ -175,7 +175,7 @@ These are the project's decisions.
 - **Rejected:** listing the seams in a document only, because nothing would notice a new one.
 - **Rejected:** pinning the files without the numbers, because 8 of the 15 are Sure's own code files, where a new seam is most likely to go, and a new line in one of them would pass.
 - **Cost:** a pull request that adds or removes a zakah line in a listed file has to change the test's number too. That is the point. The test counts lines; it can't tell that a changed line still does nothing with zakah off, which stays a reviewer's job.
-- **Confirmed by:** review only
+- **Confirmed by:** `journey.md`, Batch 4: AC43 (the list, with the two associations gone), AC44 and AC45 (a new seam, a changed number and a missing file each fail it), AC50 and AC51. That a seam still does nothing with zakah off: review only.
 - **Revisit when:** zakah is proposed to upstream Sure.
 - **Built:** -
 
@@ -204,7 +204,7 @@ These are the project's decisions.
 - **Rejected:** an adapter layer, one file that is the only zakah code allowed to query Sure's tables. It would not make the numbers right: a copy inside it is still out of date until someone notices. And it would put unrelated questions (balances, dropped entries, prices, rates, pensions) in one file only because they all touch Sure, when each read now sits beside the only code that uses it.
 - **Rejected:** naming the rules in the design doc and nothing else, because a manual recheck is easy to skip.
 - **Cost:** seven tests to write (the pension one exists), and one of them may fail and show a real difference to fix.
-- **Confirmed by:** review only
+- **Confirmed by:** `journey.md`, Batch 4: AC49 (the seven copies match Sure today), AC47 and AC48 (each guard fails when Sure's rule is changed), and AC52 to AC59, one or two for each rule. Rule 8's guard exists (`test/models/zakah/classification_test.rb:42-54`).
 - **Revisit when:** newer upstream Sure is merged into this copy.
 - **Built:** -
 

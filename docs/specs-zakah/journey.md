@@ -1,6 +1,6 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 4's criteria drafted on 2026-12-13, waiting for the owner. Line numbers were read at `c62d1dd3f`.
 
 ## Problem
 
@@ -569,6 +569,14 @@ Batch 4's split, checked on 2026-12-13 on the code at `c62d1dd3f`. The scan is a
 - **Every rule in `project.md` D5 has a public method on Sure's side to compare with:** the ones 4.2's and 4.3's Read first name.
 - **Batch 4 shares no file with Batch 1.** Batch 1's sub-issues list none of `app/models/user.rb`, `app/models/account.rb`, `test/models/zakah/rates_test.rb`, `test/models/zakah/net_wealth_test.rb` or `test/models/zakah_account_setting_test.rb`; the other files here are new. ADR-0012 and ADR-0013 follow Batch 1's ADR-0008 to -0011.
 
+Batch 4's criteria, checked on 2026-12-13 on the same code. One throwaway test file runs every example of AC52 to AC59 through Sure's code and through zakah's, in the dev container: 7 runs, no errors. It and its output are in the owner's `journey-design/assumptions/` (`guard_examples_test.rb`, `guard-examples-output.txt`).
+
+- **On every example, zakah's copy and Sure's rule give the same answer,** with the values the criteria state. So no guard is expected to fail on these cases when it is built.
+- **A stored rate of zero can't exist:** the database refuses it (`chk_exchange_rates_rate_positive`, `db/schema.rb:833`). No criterion has that case.
+- **A whole sync gives every row the guards need:** rows in two currencies after a currency change, and a provider's EUR holding kept on a linked account (4.3, Read first).
+- **Destroying the fixture's member, then the shared account, removes their zakah answers today,** with the associations still there. AC46 keeps that true without them.
+- **Found, and outside this batch:** on a linked account, a holding valued one to one on the anchor's day moves every earlier row by the same amount, and zakah names no gap on those days. The linked brokerage's 100 EUR of cash alone, with a deposit of 50 on the 15th and no rate stored: zakah gives 900 for the 18th with no gap, and 880 for the same account built with 1.2 stored. Rule 3's copy checks a row against the holdings of its own date (`app/models/zakah/net_wealth.rb:211-217`), and the reverse calculator carries the anchor day's cash back (`app/models/balance/reverse_calculator.rb:6-10`). No guard of this batch covers it, because zakah copies no rule for it. Waiting for the owner.
+
 ## Open questions
 
 None. The six that step 1 left are answered in Decisions: correcting a recorded year (D6), how long a due year leads (D2), waiting for accounts never asked about (D5), how a phone reaches the page (D10), what the row holds (D3), and days that couldn't be valued (D4).
@@ -818,7 +826,69 @@ It builds J6: `project.md` D3 and D5, and the removal of the two unused associat
 
 #### Criteria
 
-Written in the criteria pass.
+Drafted on 2026-12-13 and waiting for the owner. Three points are marked PROPOSED until he answers: checking by hand that a test fails when it should (AC44, AC45, AC47, AC48), what the seam test's failure tells its reader to do (AC51), and a linked account in rule 5's guard (AC57). The numbers continue from Batch 1's.
+
+**The examples** the criteria use. Dates are in 2026 and today is 20 June. Amounts are in USD unless they say EUR, and rates are EUR to USD. No rate provider is configured (`ExchangeRate.stubs(:provider).returns(nil)`, as `test/models/demo/zakah_generator_test.rb:62`), so Sure answers from stored rates alone. "Synced" means a whole sync, `Sync.create!(syncable: account).perform` (`:72` of the same file). Every value was run through Sure's code and through zakah's on 2026-12-13, and the two agreed in every case (Assumptions).
+
+- **The list.** The 17 files D3's test pins, each with its number of lines that mention zakah:
+
+  | File | Lines |
+  |---|---|
+  | `app/controllers/settings/preferences_controller.rb` | 3 |
+  | `app/helpers/application_helper.rb` | 6 |
+  | `app/models/assistant.rb` | 1 |
+  | `app/models/user.rb` | 5 |
+  | `app/views/layouts/application.html.erb` | 1 |
+  | `app/views/settings/preferences/show.html.erb` | 1 |
+  | `config/locales/breadcrumbs/en.yml` | 1 |
+  | `config/locales/views/layout/en.yml` | 1 |
+  | `config/routes.rb` | 3 |
+  | `db/migrate/20261205140000_make_maliki_the_default_madhab.rb` | 3 |
+  | `db/schema.rb` | 13 |
+  | `docs/onboarding/guide.md` | 1 |
+  | `lib/tasks/demo_data.rake` | 4 |
+  | `test/controllers/settings/preferences_controller_test.rb` | 22 |
+  | `test/migrations/make_maliki_the_default_madhab_migration_test.rb` | 4 |
+  | `test/models/assistant_test.rb` | 4 |
+  | `test/models/user_test.rb` | 16 |
+
+  These are `main`'s numbers at `c62d1dd3f` (Assumptions) less the two association lines: `app/models/user.rb` was 6, and `app/models/account.rb`, at 1, leaves the list. If Batch 1 or 2 merges first, 4.1 pins the numbers it finds then (Sequence).
+- **A linked brokerage.** An investment account in USD that a provider is linked to (an `AccountProvider`, as `test/models/holding/current_for_investment_accounts_test.rb:15-17`), with a current anchor of 1,000 today and two of the provider's holdings today: a fund worth 480 USD, and 100 EUR of cash held as the account's cash security (`Security.cash_for(account, currency: "EUR")`). Synced.
+
+The whole batch, from the owner's side:
+
+| # | Criterion | Checked by | Completed by |
+|---|---|---|---|
+| AC43 | **With nothing changed, the seam test passes on the list.** `test/architecture/zakah_seams_test.rb` passes, and what it pins is the 17 files above with those numbers. `app/models/account.rb` isn't among them. | `zakah_seams_test.rb`, which reads the folders 4.1 names | 4.1 |
+| AC44 | PROPOSED. **A new seam is noticed.** With the line `# zakah` added to `app/models/family.rb`, which mentions it nowhere today, the seam test fails, and its message names `app/models/family.rb` as not listed, with 1 line found. With the line taken out it passes. | By hand: the builder makes the change, runs `zakah_seams_test.rb`, undoes it, and the PR shows the failure's output | 4.1 |
+| AC45 | PROPOSED. **A seam added to a listed file, or one that goes, is noticed.** Each of these alone fails the test, with a message that names the file and both numbers: a line `# zakah` added to `config/routes.rb` (3 pinned, 4 found); `docs/onboarding/guide.md:332` deleted (1 pinned, 0 found); `lib/tasks/demo_data.rake` renamed to `lib/tasks/demo.rake` (the old path gone, and the new one not listed, with 4). | By hand, as AC44 | 4.1 |
+| AC46 | **Deleting an account or a user still deletes their zakah answers.** The member and the admin have each answered about the shared Checking Account. Destroying the member removes the member's answer and leaves the admin's and the account. Destroying the account removes the answers left about it. | `test/models/zakah_account_setting_test.rb`: `User#destroy` and `Account#destroy` | 4.1 |
+| AC47 | PROPOSED. **A guard fails when Sure changes the rule it copies: rates, and records sync couldn't convert.** Each of these changes to Sure's code, made alone, fails the test named, and with it undone the test passes. Rule 6: `app/models/exchange_rate/provided.rb:62` looks back without a limit (`..date` in place of `(date - NEAREST_RATE_LOOKBACK_DAYS)..date`), failing `test/models/zakah/rates_test.rb`. Rule 1: `app/models/balance/sync_cache.rb:144` without `.excluding_pending`, failing `test/models/zakah/net_wealth/missing_rates_test.rb`. Rule 2: `app/models/holding/portfolio_cache.rb:55` gives no price (`return nil` in place of `converted_amount = price.price`), failing the same file. Changing the number 5 itself fails nothing and needn't: zakah reads Sure's constant (`app/models/zakah/rates.rb:5`). | By hand: the builder makes each change, runs the test, undoes it, and the PR shows the three failures. Afterwards `git diff` shows none of the three files | 4.2 |
+| AC48 | PROPOSED. **The same, for the balance rows sync writes.** Rule 3: `app/models/balance/sync_cache.rb:75` counts a holding it can't convert as nothing (`converted = 0`), failing `test/models/zakah/net_wealth_test.rb`. Rule 4: `app/models/balance/chart_series_builder.rb:218` reads the other currency's rows (`<>` in place of `=`), failing `test/models/zakah/net_wealth/history_test.rb`. Rule 5: `app/models/balance/forward_calculator.rb:117` removed, so the calculator starts from the anchor's balance though an entry is dated before it, failing `history_test.rb`. Rule 7: `app/models/balance/base_calculator.rb:76` leaves the holdings in the cash (`total_balance` alone), failing `net_wealth_test.rb`. | By hand, as AC47, with the four failures in the PR | 4.3 |
+| AC49 | **The seven copies match Sure as it is today.** The four guard files pass with nothing under `app/models/zakah/` changed: `rates_test.rb`, `net_wealth/missing_rates_test.rb`, `net_wealth/history_test.rb` and `net_wealth_test.rb`. If one fails because a copy differs from Sure, its sub-issue stops as blocked with the case (4.2, Don't), and what to do about the difference is the owner's to decide. | The four files, each asking Sure's code and zakah's in the same test | 4.3 |
+
+Each sub-issue:
+
+| # | Criterion | Checked by | Sub-issue |
+|---|---|---|---|
+| AC50 | The seam test needs no git and passes over what git doesn't track. It passes in the dev container from a worktree, where git answers "not a git repository", and in CI. With a file `docs/reviews/note.md` that says "zakah" it still passes: the owner's main checkout has one there. | The sub-issue's Check for the container, the PR's CI run for CI, and by hand for `docs/reviews/` | 4.1 |
+| AC51 | PROPOSED. The failure says what to do. Its message has one line for each file at fault, all of them and not only the first, with the path, the number pinned and the number found. It ends by telling the reader to change the list in the test and in `docs/design-zakah/zakah-in-sure.md` if the seam is meant, as `test/architecture/ai_feature_guard_test.rb:44` tells its reader what to add. | By hand: the outputs of AC44 and AC45 | 4.1 |
+| AC52 | Rule 6. Asked for 10 June, `ExchangeRate.find_or_fetch_rate` and a `Zakah::Rates` loaded for that day give the same rate with the same date, or both give none. With 1.3 stored on the 10th and 1.2 on the 9th: 1.3, of the 10th. With 1.1 on the 5th alone: 1.1, of the 5th. With 1.1 on the 4th alone, six days back: none. With 1.1 on the 7th and 1.2 on the 9th: 1.2, of the 9th. With 1.1 on the 11th alone: none. With nothing stored: none. | `test/models/zakah/rates_test.rb`: `Zakah::Rates.load` then `#find_or_fetch_rate`, beside `ExchangeRate.find_or_fetch_rate` | 4.2 |
+| AC53 | Rule 1. One USD depository for each case, with 1.1 stored on 1 June alone. `Zakah::NetWealth::MissingRates.since` gives the account a date exactly when `Balance::SyncCache#unconvertible_entry_count` is above zero. No date: a USD entry on the 3rd; a EUR entry on the 3rd, and one on the 6th, five days after the rate; a EUR entry on the 14th that carries its own rate of 1.1, and one that carries 0.00006; a pending EUR entry on the 14th, and a EUR entry dated the 25th, neither of which Sure reads. A date: a EUR entry on the 7th, six days after the rate (the 7th); a EUR entry on the 3rd whose own rate is 0, written straight into `extra` because the model refuses it (the 3rd). With a pending EUR entry on the 10th, EUR entries on the 14th and the 16th and a USD one on the 12th, Sure drops two and the date is the 14th. | `test/models/zakah/net_wealth/missing_rates_test.rb`: `MissingRates.since`, beside `Balance::SyncCache#entries` and `#unconvertible_entry_count` | 4.2 |
+| AC54 | Rule 2. A USD investment account with an opening anchor of 10,000 on 1 June and a purchase of 3 units at 200 on the 10th, synced. `MissingRates.since` gives a date exactly when `Holding::PortfolioCache#get_price` returns 200, the number unconverted. The purchase is in EUR with its own rate of 1.1 and no rate is stored: 200, the date is the 10th, and `SyncCache` drops no entry. The same with 1.1 stored on the 8th: 220, no date. The purchase is in USD and the security has a price of 200 EUR on the 12th with no rate: 200 for the 12th, and the date is the 12th. The same with 1.1 stored on the 11th: 220, no date. The purchase is in USD and the EUR price is dated 20 May, before the account's history: no price, no date. | `missing_rates_test.rb`: `MissingRates.since`, beside `PortfolioCache#get_price` | 4.2 |
+| AC55 | Rule 4. A depository created in EUR with an opening anchor of 1,000 on the 10th and an expense of 100 on the 15th, synced. Then 1.1 is stored for the 10th and 1.2 for the 15th, its currency is changed to USD, and it is synced again. Sure's own writes leave a EUR row and a USD row on each day from the 10th to the 15th. For every day from the 10th to the 20th, `History#row_on` gives the total the chart's `balance_series` gives in USD: 1,100 up to the 14th and 980 from the 15th, never the EUR rows' 1,000 or 900. | `test/models/zakah/net_wealth/history_test.rb`: `Zakah::NetWealth::History#row_on`, beside `Balance::ChartSeriesBuilder#balance_series` | 4.3 |
+| AC56 | Rule 5. A manual depository, synced. "Sure's first row" is the earliest balance row the sync wrote. An opening anchor of 1,000 on the 10th and an expense of 50 on the 15th: Sure's first row is the 10th and starts at 1,000, and `History#first_row` gives the 10th with a start of 1,000. An opening anchor of 0 on the 10th and a deposit of 300 on the 12th: the 10th, starting at 0, and zakah's start is 0. An opening anchor of 1,000 on the 10th and an expense of 50 dated the 5th: Sure's first row is the 5th and starts at 0, not the anchor's 1,000, and zakah gives the 5th with no start. The same with a reconciliation of 800 dated the 5th in place of the expense: the same. No opening anchor and a deposit of 300 on the 12th: Sure's first row is the 11th and starts at 0, the account has no opening anchor, and zakah gives the 11th with no start. | `history_test.rb`: `History#first_row`, beside the rows a sync wrote and `Account#has_opening_anchor?` | 4.3 |
+| AC57 | PROPOSED. Rule 5, a linked account. The fixture's linked depository with a current anchor of 500 today and an expense of 100 on the 15th, synced: Sure's first row is the 14th and starts at 600, worked back from the anchor, and zakah gives the 14th with a start of 600. | `history_test.rb`, as AC56 | 4.3 |
+| AC58 | Rule 3. The linked brokerage with no rate stored: `Balance::SyncCache#get_holdings_value` for today is 580, the EUR cash counted one to one, `#unconvertible_holding_count` is 1, and today's row has 420 of cash. Zakah's line for the account is unknown, with `missing_fx_rate` on today's date, whether its kind is trading or long-term shares. With 1.2 stored for today: 600, 0 and 400 of cash, and the line is 1,000 as trading, with no gap. | `test/models/zakah/net_wealth_test.rb`: `Zakah::NetWealth#on`, beside `SyncCache#get_holdings_value` and `#unconvertible_holding_count` | 4.3 |
+| AC59 | Rule 7. The linked brokerage with 1.2 stored for today: the row Sure writes has a total of 1,000 and 400 of cash, so the 120 USD of EUR cash is with the holdings. Zakah's line as long-term shares, which count cash only, is 520: the row's 400 and the 100 EUR at 1.2, counted once. As trading it is 1,000. | `net_wealth_test.rb`: `Zakah::NetWealth#on`, beside the row a sync wrote | 4.3 |
+
+**Review only,** each with its reason:
+
+- **That a seam still does nothing with zakah off.** The test counts lines and can't tell what a line does (`project.md` D3, Cost). The reviewer reads the lines the diff changes in a listed file: here, one deleted line in `app/models/user.rb`.
+- **Nothing of zakah's own code changes.** Under `app/`, the batch's diff is two deleted lines, `app/models/user.rb:45` and `app/models/account.rb:36`. It is an absence across the diff, so the reviewer reads `git diff --stat`.
+- **How each guard gets Sure's answer:** from Sure's public methods, in the same test, with no `send` and no balance row written by hand (4.2 and 4.3, Don't). It is how the test is written, which a passing run doesn't show. AC47 and AC48 show the result.
+- **Rule 8, the pension list.** Its guard exists (`test/models/zakah/classification_test.rb:42-54`) and the batch doesn't touch it.
+- **The records:** ADR-0012, ADR-0013 and `docs/design-zakah/zakah-in-sure.md`, with the seams as built and the eight rules, each with where its copy is and the test that guards it.
 
 #### 4.1 The seam list, pinned by a test (-)
 
@@ -840,7 +910,7 @@ Written in the criteria pass.
   - `app/models/user.rb`, `app/models/account.rb` (change): `has_many :zakah_account_settings` goes from both (`:45`, `:36`).
   - `test/models/zakah_account_setting_test.rb` (change): deleting a user or an account still deletes their answers, now by the foreign key alone.
   - `docs/adr-zakah/ADR-0012-*.md`, `docs/design-zakah/zakah-in-sure.md` (create)
-- **Criteria:** set in the criteria pass.
+- **Criteria:** AC50, AC51; the batch's AC43, AC44, AC45 and AC46
 - **Decisions built:** `project.md` D3; the two unused associations removed.
 - **Records:** ADR-0012 for `project.md` D3. Creates `docs/design-zakah/zakah-in-sure.md`: the seams as built, what the test pins and what it can't tell, and how a pull request changes the list.
 - **Check:** `test/architecture/zakah_seams_test.rb`, `test/models/zakah_account_setting_test.rb`, `test/models/user_test.rb`, `test/models/account_test.rb`.
@@ -864,8 +934,8 @@ Written in the criteria pass.
   - `test/models/zakah/rates_test.rb` (change): rule 6. For the same stored rates, `Zakah::Rates#find_or_fetch_rate` and `ExchangeRate.find_or_fetch_rate` with no provider give the same rate, or both give none.
   - `test/models/zakah/net_wealth/missing_rates_test.rb` (create): rules 1 and 2.
     - Rule 1: `Zakah::NetWealth::MissingRates.since` gives an account a date exactly when `Balance::SyncCache` dropped one of its entries, and the date is the earliest dropped entry's.
-    - Rule 2: for a trade and for a security price in another currency, it gives a date exactly when `PortfolioCache#get_price` returned the number unconverted.
-- **Criteria:** set in the criteria pass.
+    - Rule 2: for a trade and for a security price in another currency, it gives a date exactly when `PortfolioCache#get_price` returned the number unconverted. The account is synced first: a price counts only from the account's first balance row on (`app/models/zakah/net_wealth/missing_rates.rb:66`).
+- **Criteria:** AC52, AC53, AC54; the batch's AC47
 - **Decisions built:** `project.md` D5, rules 1, 2 and 6.
 - **Records:** none. 4.3 writes D5's ADR and lists every guard.
 - **Check:** the two test files named above.
@@ -882,18 +952,22 @@ Written in the criteria pass.
   - `Balance::BaseCalculator#derive_cash_balance_on_date_from_total` (`app/models/balance/base_calculator.rb:74-82`), and `Security.cash_for` (`app/models/security.rb:130`).
   - `Balance::ChartSeriesBuilder#balance_series` and its currency filter (`app/models/balance/chart_series_builder.rb:15`, `:218`).
   - A whole sync run in a test: `Sync.create!(syncable: account).perform` (`test/models/demo/zakah_generator_test.rb:72`).
+  - What a sync keeps, checked on 2026-12-13 (Assumptions):
+    - Rows in two currencies. The balance upsert is keyed by currency and the purge goes by date alone (`app/models/balance/materializer.rb:79-82`, `:118`), so an account whose currency was changed between two syncs has a row in each currency for the same days.
+    - A holding in another currency, only as a provider's. A forward sync deletes the holdings no trade explains and calculates its own in the account's currency (`app/models/holding/materializer.rb:382-397`, `app/models/holding/forward_calculator.rb:81`). So rules 3 and 7 use an account a provider is linked to, as `test/models/holding/current_for_investment_accounts_test.rb:15-17` links one.
+  - Zakah's line needs an account its user can open and has ticked: one in the user's own family with an owner, as `eur_account` makes (`test/models/zakah/net_wealth_test.rb:859-861`). `create_account_with_ledger` puts its account in another family (`test/support/ledger_testing_helper.rb:12`).
 - **Don't:**
   - Write the balance rows with `create_balance`: the rows a guard reads are the ones Sure's calculator wrote.
   - The three in 4.2.
 - **Files:**
   - `test/models/zakah/net_wealth/history_test.rb` (create): rules 4 and 5.
     - Rule 4: for an account with rows in two currencies, `Zakah::NetWealth::History#row_on` reads the row `ChartSeriesBuilder` charts.
-    - Rule 5: after Sure's forward calculator has run, `History#first_row` has a start exactly when the calculator started from the opening anchor's balance, and none when it assumed zero.
+    - Rule 5: after a sync of a manual account, which runs Sure's forward calculator, `History#first_row` has a start exactly when the calculator started from the opening anchor's balance, and none when it assumed zero.
   - `test/models/zakah/net_wealth_test.rb` (change): rules 3 and 7.
     - Rule 3: a holding in another currency with no rate is counted one to one by `get_holdings_value`, and zakah's line for that account is unknown, with `missing_fx_rate`. With the rate stored, neither happens.
     - Rule 7: cash held as a cash security is left out of the cash balance in the row Sure calculates, and a cash-only account's value in zakah counts it once.
   - `docs/adr-zakah/ADR-0013-*.md` (create); `docs/design-zakah/zakah-in-sure.md` (change)
-- **Criteria:** set in the criteria pass.
+- **Criteria:** AC55 to AC59; the batch's AC48 and AC49
 - **Decisions built:** `project.md` D5, rules 3, 4, 5 and 7.
 - **Records:** ADR-0013 for `project.md` D5. The design doc gains the eight rules: where each copy is, and the test that guards it, the pension one included.
 - **Check:** the two test files named above.
