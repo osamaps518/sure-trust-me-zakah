@@ -185,7 +185,7 @@ The card is drawn per state, from the report alone. Every state shows four thing
 
 Unpaid years past their headline time follow as one line each, newest first, with the pay button. A reset while some accounts were never asked about says the drop may be money moved into one of them, and leads with reviewing them. Confirm is offered once they are answered. The ask button's question is chosen by state.
 
-- **The madhab dialog.** "Choose my madhab" opens one dialog: four madhabs as presets that fill the three choices, which stay editable. On save, three choices equal to a madhab's store that madhab, and anything else stores `custom` (`Zakah::Madhabs::Custom.choices_of`, `app/models/zakah/madhabs/custom.rb:19-24`). `Zakah::MadhabsController` and its route go: the dialog covers them, and nothing links to them.
+- **The madhab dialog.** "Choose my madhab" opens one dialog: four madhabs as presets that fill the three choices, which stay editable. On save, three choices equal to a madhab's store that madhab, and anything else stores `custom` (`Zakah::Madhabs::Custom.choices_of`, `app/models/zakah/madhabs/custom.rb:19-24`). The dialog's route and controller are renamed from `custom_madhab` to `madhab`, replacing today's update-only `Zakah::MadhabsController`, which nothing links to.
 - **An account the app can't rule on.** Its way out is "Leave it out", which unticks that one account. "Left out: X" lists the unticked accounts whose ruling is "review", or whose kind needs a gold weight. Both are worked out from the answers, so no column is added.
 - **The hawl rule's text** comes from the user's madhab: one text per break rule (`config/locales/views/zakah/hawl/en.yml:16`, `app/models/zakah/hawl.rb:18-21`).
 - **The assistant's tool** returns the state, the days left, the amount needed to reach nisab, and the years (anniversary, outcome, amount, date paid, provisional or not). It reads the report alone, and its own query for unticked accounts goes (`app/models/assistant/function/get_zakah.rb:74-78`).
@@ -273,7 +273,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 
 ### D8. The madhab is chosen in one dialog, the three choices decide what is stored, and nothing records whether it was chosen
 
-- **Why:** J4. Four presets fill the three choices; three choices equal to a madhab's store that madhab (`Zakah::Madhabs::Custom.choices_of`, `app/models/zakah/madhabs/custom.rb:19-24`), and the four give four different combinations (`:8-10`), so the match is never ambiguous. Maliki stays the default, and the card's madhab line, with Change, is the first-visit step: it never blocks. `Zakah::MadhabsController` and its route go (`app/controllers/zakah/madhabs_controller.rb`, `config/routes.rb:515`): nothing links to them, and the dialog does what they did.
+- **Why:** J4. Four presets fill the three choices; three choices equal to a madhab's store that madhab (`Zakah::Madhabs::Custom.choices_of`, `app/models/zakah/madhabs/custom.rb:19-24`), and the four give four different combinations (`:8-10`), so the match is never ambiguous. Maliki stays the default, and the card's madhab line, with Change, is the first-visit step: it never blocks. The dialog edits the `madhab` column whatever it stores, so its route and controller are renamed from `custom_madhab` to `madhab`, and today's update-only `Zakah::MadhabsController` and its route are replaced (`app/controllers/zakah/madhabs_controller.rb`, `config/routes.rb:515-516`): nothing links to them, and the dialog does what they did. The rename touches 13 lines in 7 files, nearly all of which this dialog rewrites anyway. The column `custom_madhab_name` keeps its name: it is the name of the user's own rules.
 - **Rejected:** a separate picker for the named madhabs (the ideas round's report): two places to change one setting.
 - **Rejected:** a stored mark that the user chose (Codex's design): Non-goals rule out a stored "setup finished" mark, and Maliki is a choice the user can see and change.
 - **Cost:** the app can't tell a user who chose Maliki from one who never looked, so the madhab line shows in every state.
@@ -399,9 +399,9 @@ All under `resource :zakah` (`config/routes.rb:510`). Years are named by their a
 | `GET /zakah/years/:anniversary_on/recalculation/new` | `zakah/recalculations#new` | the preview, in the modal frame |
 | `POST /zakah/years/:anniversary_on/recalculation` | `zakah/recalculations#create` | `preview_digest` |
 | `GET`, `PATCH /zakah/hawl` | `zakah/hawl#edit`, `#update` | `zakah_setting[hawl_start_on]`, `meaning` (`already_paid`, `correct` or `new_hawl`), and `preview_digest` when confirming a correction |
-| `GET`, `PATCH /zakah/custom_madhab` | `zakah/custom_madhabs#edit`, `#update` | as today; the dialog of D8 |
+| `GET`, `PATCH /zakah/madhab` | `zakah/madhabs#edit`, `#update` | the dialog of D8: `zakah_setting[custom_madhab_name]` and `zakah_setting[custom_rules]`, as `custom_madhab` takes them today |
 
-`PATCH /zakah/madhab` and `Zakah::MadhabsController` go (D8). Recalculate on a year that isn't offered it (paid, or a paid year after it) answers 404. "Leave it out" submits the accounts form for that one account, which the form already accepts (`app/controllers/concerns/zakah_account_form.rb:5-9`).
+`/zakah/custom_madhab` and `Zakah::CustomMadhabsController` become the row above; today's update-only `PATCH /zakah/madhab` goes (D8). Recalculate on a year that isn't offered it (paid, or a paid year after it) answers 404. "Leave it out" submits the accounts form for that one account, which the form already accepts (`app/controllers/concerns/zakah_account_form.rb:5-9`).
 
 **Already-open pages.** A page loaded before the deploy posts a payment to a row id, which isn't a date, and gets 404. Accepted: the reload shows the new buttons.
 
