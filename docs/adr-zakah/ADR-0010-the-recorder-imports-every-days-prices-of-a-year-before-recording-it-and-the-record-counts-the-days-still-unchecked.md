@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-13 (Journey's D4, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). Built in PR #TBD, for [issue 37](https://github.com/osamaps518/sure-trust-me-zakah/issues/37) (the import of a whole year's prices) and [issue 39](https://github.com/osamaps518/sure-trust-me-zakah/issues/39) (the recorder's wait and the record's unchecked days). Mark paid, which records without the wait once the import has run, comes later in Journey. Both are in [Completed years](../design-zakah/completed-years.md).
+Accepted, 2026-12-13 (Journey's D4, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). Built in PR #50, for [issue 37](https://github.com/osamaps518/sure-trust-me-zakah/issues/37) (the import of a whole year's prices) and [issue 39](https://github.com/osamaps518/sure-trust-me-zakah/issues/39) (the recorder's wait and the record's unchecked days). Mark paid, which records without the wait once the import has run, comes later in Journey. Both are in [Completed years](../design-zakah/completed-years.md).
 
 ## Context
 

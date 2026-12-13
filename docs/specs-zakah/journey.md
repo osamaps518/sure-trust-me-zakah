@@ -221,7 +221,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Cost:** hovering the nav item without clicking starts the 28 days. When the recorder waits for prices or answers, the row and the clock start later than the visit, so the year leads longer, never shorter. Rows saved before this round have an old `created_at` and start as lines. A row replaced by "Correct my original date" is a new year and starts its own time; Recalculate updates rows in place and keeps it.
 - **Confirmed by:** AC1 and AC34, for the queueing. The 28 days: Batch 2's criteria pass.
 - **Revisit when:** the owner finds 28 days wrong in use.
-- **Built:** -
+- **Built:** PR #50 (#40), the queueing. The 28 days are Batch 2's.
 
 ### D3. A year's row gains `start_on`, `outcome` and one JSON `record`, and `paid_on` replaces `paid_at`
 
@@ -233,7 +233,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Cost:** a figure inside the record can't be filtered in SQL. If a later shape changes it, readers handle both.
 - **Confirmed by:** AC9, AC11, AC12, AC13, AC22, AC23
 - **Revisit when:** something has to query a figure across years.
-- **Built:** -
+- **Built:** PR #50 (#36)
 
 ### D4. The recorder imports every day's prices of a year before recording it, and the record counts the days still unchecked
 
@@ -250,7 +250,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
   - An exchange rate the import stores makes Sure rebuild the balances that went without it, in a job of its own (`app/models/exchange_rate/importer.rb:158-162`, `app/models/exchange_rate/balance_refresh.rb:32-36`, `:79-86`). Zakah's missing-rate warning clears as soon as the rate is stored (`app/models/zakah/net_wealth/missing_rates.rb:86-96`), so a year recorded before that rebuild ends holds a balance without the entry Sure had dropped. Accepted: nothing of Sure's says when such a rebuild has ended (it is a queued job before any sync exists), it takes a foreign-currency entry or holding whose rate was missing, and Recalculate corrects an unpaid year.
 - **Confirmed by:** AC5, AC7, AC15, AC16, AC25, AC27, AC41
 - **Revisit when:** the price provider limits how much history one import may fetch.
-- **Built:** -
+- **Built:** PR #50 (#37, #39)
 
 ### D5. The recorder waits while there are accounts the user was never asked about; Mark paid records anyway
 
@@ -260,7 +260,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Cost:** a user who never answers keeps the year provisional, and leading the card, until they do or they pay. An account opened in Sure after the anniversary still has to be answered before that year is recorded, though it held nothing then.
 - **Confirmed by:** AC6, AC26, AC40
 - **Revisit when:** users report being stuck on a provisional year by an account opened later.
-- **Built:** -
+- **Built:** PR #50 (#39, #41)
 
 ### D6. Recalculate previews every affected year, and saves all of them in one transaction or none
 

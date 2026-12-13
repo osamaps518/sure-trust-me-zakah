@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-13 (Journey's D5, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). Built in PR #TBD, for [issue 39](https://github.com/osamaps518/sure-trust-me-zakah/issues/39): the wait. Mark paid's exception comes later in Journey. Both are in [Completed years](../design-zakah/completed-years.md).
+Accepted, 2026-12-13 (Journey's D5, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). Built in PR #50, for [issue 39](https://github.com/osamaps518/sure-trust-me-zakah/issues/39): the wait. Mark paid's exception comes later in Journey. Both are in [Completed years](../design-zakah/completed-years.md).
 
 ## Context
 

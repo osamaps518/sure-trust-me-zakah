@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-12 (`project.md` D6, [`docs/specs-zakah/project.md`](../specs-zakah/project.md); its shape in Journey's contracts, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). Built in PR #TBD, for [issue 39](https://github.com/osamaps518/sure-trust-me-zakah/issues/39): `Zakah::YearRecorder` and its "record what is pending". The job that calls it, Mark paid, Recalculate and the start-date form come later in Journey. What it writes is in [Completed years](../design-zakah/completed-years.md).
+Accepted, 2026-12-12 (`project.md` D6, [`docs/specs-zakah/project.md`](../specs-zakah/project.md); its shape in Journey's contracts, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). Built in PR #50, for [issue 39](https://github.com/osamaps518/sure-trust-me-zakah/issues/39): `Zakah::YearRecorder` and its "record what is pending". The job that calls it, Mark paid, Recalculate and the start-date form come later in Journey. What it writes is in [Completed years](../design-zakah/completed-years.md).
 
 ## Context
 

@@ -68,7 +68,7 @@ Readers treat `{}`, or a missing key, as "no record of what counted".
 | `:never_asked` | `accounts`: the accounts never asked about |
 | `:unknown` | `year`: the row recorded as unknown |
 
-**Recording one year for payment.** `Zakah::YearRecorder.new(user).record_for_payment(anniversary_on)` is Mark paid's entry point, under the same lock and in the same zone (Journey's D5, #TBD). It returns the year's row if it has one. Otherwise it records the completed year with no row that ends on that date, as `record_pending` would, with two exceptions:
+**Recording one year for payment.** `Zakah::YearRecorder.new(user).record_for_payment(anniversary_on)` is Mark paid's entry point, under the same lock and in the same zone (Journey's D5, #50). It returns the year's row if it has one. Otherwise it records the completed year with no row that ends on that date, as `record_pending` would, with two exceptions:
 
 - It doesn't wait for answers. The accounts never asked about go uncounted, and their names go in the record's `never_asked`.
 - It waits for prices only while their import runs (`:prices_importing`). Once the import has run, or its 15-minute pending mark has run out with no worker to take it, or it couldn't be queued, it records the year, counting the days still without a price as unchecked.
@@ -86,7 +86,7 @@ What the recorder writes in the record:
 
 ## The report's years
 
-`Zakah::Report#years` (`app/models/zakah/report.rb`) lists the completed years newest first, each a `Zakah::Report::Year` (`app/models/zakah/report/year.rb`): `anniversary_on`, `start_on`, `outcome` (`:due`, `:nothing_due` or `:unknown`), `due`, `paid_on`, `record`, `provisional?` and `status`. The report writes nothing (`project.md` D4, #TBD).
+`Zakah::Report#years` (`app/models/zakah/report.rb`) lists the completed years newest first, each a `Zakah::Report::Year` (`app/models/zakah/report/year.rb`): `anniversary_on`, `start_on`, `outcome` (`:due`, `:nothing_due` or `:unknown`), `due`, `paid_on`, `record`, `provisional?` and `status`. The report writes nothing (`project.md` D4, #50).
 
 - **The recorded rows,** and above them the oldest completed year with no row, worked out on the read and marked provisional. It is the running cycle's year once that has completed from a confirmed start, since the walk starts after the latest row. A provisional year has no record.
 - **Nothing follows an unknown year.** While any row is `unknown`, no provisional year is listed. Rows saved before the record existed that sit after an unknown one are listed as they are. While the newest row is `unknown`, the running cycle stays on that year: it is walked from the row's `start_on`, or, with none, as the latest year saved before it, as the recorder walks it again. So `hawl` is that year's, not a new one from its anniversary.
@@ -113,7 +113,7 @@ What the recorder writes in the record:
 
 ## Paying a year
 
-`Zakah::PaymentsController` (`app/controllers/zakah/payments_controller.rb`) finds the year among the report's years by the anniversary in the path, a provisional year included (`project.md` D6, Mark paid on a year with no row, #TBD). Any other date, `nothing_due` year, or another user's year answers 404.
+`Zakah::PaymentsController` (`app/controllers/zakah/payments_controller.rb`) finds the year among the report's years by the anniversary in the path, a provisional year included (`project.md` D6, Mark paid on a year with no row, #50). Any other date, `nothing_due` year, or another user's year answers 404.
 
 | Route | |
 |---|---|
@@ -132,7 +132,7 @@ The amount check and the mark hold a row lock on the year, so two requests can't
 
 ## The next hawl
 
-`Zakah::Hawl` (`app/models/zakah/hawl.rb`) starts the next cycle from the latest saved year's anniversary, or from the user's confirmed start if that is later. A `nothing_due` year starts no cycle: its anniversary is lost, and a new hawl starts when wealth next reaches nisab (`project.md` D6, #TBD).
+`Zakah::Hawl` (`app/models/zakah/hawl.rb`) starts the next cycle from the latest saved year's anniversary, or from the user's confirmed start if that is later. A `nothing_due` year starts no cycle: its anniversary is lost, and a new hawl starts when wealth next reaches nisab (`project.md` D6, #50).
 
 - While the latest `nothing_due` year is on or after that start, the walk has no confirmed start and reports no reset. `zakah_settings` keeps the user's date and its confirmation: the walk works this out from the row, so removing the row brings the old start back.
 - The finder looks only at days after that anniversary, as if the anniversary were a break. It proposes the first day at or above nisab after it, never the anniversary or a day before it. With no such day, wealth is below nisab today.
