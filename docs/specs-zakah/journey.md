@@ -1,6 +1,6 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, is written and waiting for the owner. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Line numbers were read at `c62d1dd3f`.
 
 ## Problem
 
@@ -603,7 +603,7 @@ Written in the criteria pass.
   - Redraw the card: it loses the `last_year` summary and shows the running cycle. Batch 2 redraws it.
 - **Files:**
   - `db/migrate/20261213100000_add_record_to_zakah_years.rb` (create): the four columns, the three check constraints, the existing rows and the rollback, as Contracts say.
-  - `db/schema.rb` (change): written by running the migration on the test database only (`RAILS_ENV=test`). The dev database is the owner's to migrate.
+  - `db/schema.rb` (change): written by running the migration (`bin/rails db:migrate`), on the dev and test databases (the hackathon folder's `AGENTS.md`).
   - `test/migrations/add_record_to_zakah_years_migration_test.rb` (create)
   - `app/models/zakah_year.rb` (change): the enum, `paid?`, `status`, `mark_paid(on:)` and `undo_payment`; `record!` goes.
   - `test/models/zakah_year_test.rb` (create)
