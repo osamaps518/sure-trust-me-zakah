@@ -1,6 +1,6 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts written on 2026-12-13, waiting for the owner. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Line numbers were read at `c62d1dd3f`.
 
 ## Problem
 
@@ -362,7 +362,11 @@ Two more check constraints: `due_amount` is present exactly when `outcome` is `d
 - `amount_so_far`: the running cycle's net times the rate, while it is at or above nisab; nil otherwise.
 - `blocker`: in `:incomplete`, the first `Zakah::Gap` that blocks the result; nil otherwise.
 - `madhab_name`, `counted_accounts_count`, `never_asked_accounts` (visible accounts the user can open with no `zakah_account_settings` row, as listed by `app/controllers/zakah/accounts_controller.rb:32`), and `left_out_accounts` (D9).
-- `needs_recording?`: the oldest completed year has no row, or an unpaid row is `unknown`.
+- `needs_recording?`: true when a visit could change what the recorder finds, and only then:
+  - the oldest completed year has no row, no account is in `never_asked_accounts`, and no price import for that year is pending; or
+  - an unpaid row is `unknown`, and the newest `updated_at` among the user's `zakah_settings` and `zakah_account_settings` rows is later than that row's `updated_at`.
+
+  A visit doesn't queue the recorder on a timer. Saving the accounts form changes the first condition, and an answer saved in any zakah form changes the second. A fix made in Sure (an account's type, balance history or currency) is picked up by Recalculate, which the year's line offers.
 - `hawl`, `breakdown`, `net`, `nisab`, `comparison`, `result`, `prices`, `hawl_history`, `calendar`, `rules` and `setting` stay, describing the running cycle.
 
 ### `Zakah::YearRecorder`
@@ -384,7 +388,7 @@ Why it stops or refuses, one symbol each: `:prices_importing` (with `retry_at` f
 
 ### `Zakah::RecordYearsJob`
 
-`perform(user)`, on `:low_priority` as `Zakah::PriceHistoryImportJob` is. `ZakahController#show` queues it when `needs_recording?`, at most once per user at a time: it claims a cache key with `unless_exist`, as the price import does (`app/models/zakah/price_history.rb:109`), and the job deletes the key when it ends. The key expires after 15 minutes if the job dies.
+`perform(user)`, on `:low_priority` as `Zakah::PriceHistoryImportJob` is. When the recorder re-checks an `unknown` row and it stays unknown, it touches the row's `updated_at`, so the same answers never queue it twice. `ZakahController#show` queues it when `needs_recording?`, at most once per user at a time: it claims a cache key with `unless_exist`, as the price import does (`app/models/zakah/price_history.rb:109`), and the job deletes the key when it ends. The key expires after 15 minutes if the job dies.
 
 ### Routes
 
@@ -463,6 +467,7 @@ In every state but `setup`, these lines follow, each only when it has something 
 | Recalculate | Button: Recalculate. Preview title: Recalculate with your answers today. A year: %{date}: %{before} → %{after}. A removed year: %{date}: removed, because the hawl broke on %{on}, or: removed, because nothing was due on %{prior}. Nothing changes: Nothing changes. Button: Save these results |
 | Preview out of date | Something changed since you opened this. Check the new results. |
 | History statuses (`zakah.history.status`) | Due; Paid on %{date}; Nothing due; Not worked out yet. A provisional year adds: Not recorded yet |
+| An unknown year that Recalculate is offered on | %{reason} Fixed this in Sure? **Recalculate** |
 | History record | What counted (a disclosure with the record). No record: No record of what counted for this year. Unchecked days: %{count} of %{total} days couldn't be checked. |
 
 ### The start-date form
