@@ -204,7 +204,7 @@ These are the project's decisions.
 - **Rejected:** an adapter layer, one file that is the only zakah code allowed to query Sure's tables. It would not make the numbers right: a copy inside it is still out of date until someone notices. And it would put unrelated questions (balances, dropped entries, prices, rates, pensions) in one file only because they all touch Sure, when each read now sits beside the only code that uses it.
 - **Rejected:** naming the rules in the design doc and nothing else, because a manual recheck is easy to skip.
 - **Cost:** seven tests to write (the pension one exists), and one of them may fail and show a real difference to fix.
-- **Confirmed by:** `journey.md`, Batch 4: AC49 (the seven copies match Sure today), AC47 and AC48 (each guard fails when Sure's rule is changed), and AC52 to AC59, one or two for each rule. Rule 8's guard exists (`test/models/zakah/classification_test.rb:42-54`).
+- **Confirmed by:** `journey.md`, Batch 4: AC49 (the seven copies match Sure today on the criteria's examples; rule 2's differs in two cases outside them, `journey.md` Assumptions), AC47 and AC48 (each guard fails when Sure's rule is changed), and AC52 to AC59, one or two for each rule. Rule 8's guard exists (`test/models/zakah/classification_test.rb:42-54`).
 - **Revisit when:** newer upstream Sure is merged into this copy.
 - **Built:** -
 
