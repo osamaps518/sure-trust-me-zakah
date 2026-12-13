@@ -349,7 +349,7 @@ Two more check constraints: `due_amount` is present exactly when `outcome` is `d
 }
 ```
 
-`name` is the user's own rules' name when `madhab` is `custom`. `never_asked` is filled only by Mark paid, which doesn't wait for answers (D5). `days.total` is the anniversary minus the start: the days the walk checks (`app/models/zakah/hawl.rb:114`), which don't include the start day. A Hijri year gives 354 or 355.
+`name` is the user's own rules' name when `madhab` is `custom`. `never_asked` is filled only by Mark paid, which doesn't wait for answers (D5). `days.total` is the anniversary minus the start: the days the walk checks (`app/models/zakah/hawl.rb:114`), which don't include the start day. A Hijri year gives 354 or 355, and now and then 353: 1 Rajab 1419 to 1 Rajab 1420 is 1998-10-22 to 1999-10-10 (`config/zakah/umm_al_qura.yml`).
 
 ### `Zakah::Report`
 
@@ -640,7 +640,7 @@ Each sub-issue:
 | AC12 | The database refuses each of these, with the model's validations skipped: an `outcome` of "paid"; `due` with no amount; an amount on an `unknown` year; `paid_on` on a `nothing_due` year. | `test/models/zakah_year_test.rb`: `update_columns` raises `ActiveRecord::StatementInvalid` | 1.1 |
 | AC13 | `ZakahYear`, for a `due` year of 500.00 in a family in America/New_York at 2026-06-18 02:00 UTC, which is 2026-06-17 there. `mark_paid(on: 2026-06-18)` returns false and marks nothing. `mark_paid(on: 2026-06-17)` sets `paid_on`, and a second `mark_paid(on: 2026-06-10)` leaves it at 2026-06-17. On an `unknown` or `nothing_due` year `mark_paid` returns false. `undo_payment` clears `paid_on` and nothing else. `status` is `:paid`, `:due`, `:nothing_due` or `:unknown`. `due` is still 500.00 USD after the family's currency changes to EUR. | `zakah_year_test.rb`: the model's public methods | 1.1 |
 | AC14 | For Example A with no row, and for a user with no zakah rows at all: `GET /zakah` and a `get_zakah` call leave every row of `zakah_years`, `zakah_settings` and `zakah_account_settings` as it was. | `zakah_controller_test.rb` through `GET /zakah`; `test/models/assistant/function/get_zakah_test.rb` through `call` | 1.1 |
-| AC15 | Asked for 2025-06-26 to 2026-06-16, with a ticked EUR account and no prices stored: one `Zakah::PriceHistoryImportJob` is queued for XAU, XAG and EUR to USD, each covering those dates, and the answer is `importing`. Asked again before it runs: nothing more is queued, and it is still `importing`. With a price on every day except 2025-12-01 to 2025-12-31 the import is still queued: the two end dates aren't enough. With a price on every day nothing is queued, and the answer has neither `importing` nor `retry_at`. | `test/models/zakah/price_history_test.rb`: the range import, with `assert_enqueued_with` | 1.2 |
+| AC15 | Asked for 2025-06-26 to 2026-06-16, with a ticked EUR account and no prices stored: one `Zakah::PriceHistoryImportJob` is queued for XAU, XAG and EUR to USD, each covering those dates, and the answer is `importing`. Asked again before it runs: nothing more is queued, and it is still `importing`. With a price on every day except 2025-12-01 to 2025-12-31 the import is still queued: the two end dates aren't enough. With a price on every day nothing is queued, and the answer has neither `importing` nor `retry_at`. With a ticked USD investment account whose last balance row before the range, on 2025-05-10, has a EUR holding, and no EUR to USD rate near that day: the import of EUR to USD for 2025-05-10 is queued too. | `test/models/zakah/price_history_test.rb`: the range import, with `assert_enqueued_with` | 1.2 |
 | AC16 | After that import has run and the provider gave nothing: the answer has `retry_at` 6 hours after the first ask and isn't `importing`. Asking again before then queues nothing; after it, it queues again. | `price_history_test.rb`, the job performed with `ExchangeRate.import_provider_rates` stubbed | 1.2 |
 | AC17 | Reading a range's status queues nothing and claims nothing. For a range never asked for, one whose import is pending, and one waiting to retry, it answers neither, `importing`, and `retry_at`. After the first of those reads, asking still queues the import. | `price_history_test.rb`: `assert_no_enqueued_jobs` around the read | 1.2 |
 | AC18 | A page load imports what it did before: the existing tests of `import_if_missing` and of the job pass with no edit. | `price_history_test.rb` and `test/jobs/zakah/price_history_import_job_test.rb`, unchanged | 1.2 |
@@ -676,7 +676,7 @@ Each sub-issue:
 - **The setting "created first if missing".** No case reaches it in this batch: a completed year needs a confirmed start, and that is on the row.
 - **The card until Batch 2.** It loses the `last_year` summary and shows the running cycle. Batch 2 redraws it, and its criteria cover it.
 - **A user deleted while the job is queued.** `ApplicationJob` discards the job (`app/jobs/application_job.rb:17`), which is Sure's.
-- **1.1's payments controller,** which marks paid with today's date until 1.6: replaced inside the batch.
+- **The payments controller before 1.6.** From 1.1 it marks paid with today's date, and from 1.5 it answers 404 for a year with no row, though that year's button shows. Both are replaced inside the batch, and AC3 covers the button once 1.6 is built.
 - **The records:** ADR-0008 to ADR-0011 and `docs/design-zakah/completed-years.md`.
 
 #### 1.1 The year's new columns, and the page stops writing (-)
@@ -703,12 +703,13 @@ Each sub-issue:
   - `app/views/zakah/show.html.erb`, `app/views/zakah/_summary.html.erb` (change): the `last_year` summary and the `year:` local go.
   - `app/views/zakah/_history.html.erb`, `config/locales/views/zakah/en.yml` (change): the pills of the four statuses (Contracts, history statuses).
   - Tests that relied on the rollover, rewritten with rows created directly: `test/models/zakah/report_test.rb` (`:27`, `:52`, `:73`), `test/controllers/zakah/payments_controller_test.rb` (`:16`), `test/controllers/zakah_controller_test.rb` (`:584`) and `test/views/zakah/summary_test.rb` (`:30`).
+  - Two tests that confirm a start and then expect the page's GET to have saved the year and started the next hawl: `test/controllers/zakah_controller_test.rb` (`:426`, its lines `:452-458`) and `test/system/zakah_test.rb` (`:59-69`). After this sub-issue the hawl step still starts on 26.06.2025 and no year is listed, until 1.5 lists it as not recorded yet.
   - `test/controllers/zakah_controller_test.rb`, `test/models/assistant/function/get_zakah_test.rb` (change): opening the page and calling the tool write no zakah row.
   - `docs/adr-zakah/ADR-0008-*.md`, `docs/design-zakah/completed-years.md` (create)
 - **Criteria:** AC11, AC12, AC13, AC14
 - **Decisions built:** D3; `project.md` D4, the half that says the report never writes (Batch 2 moves the last readers onto it).
 - **Records:** ADR-0008 for D3. Creates `docs/design-zakah/completed-years.md`: the row and the record's shape.
-- **Check:** the tests named above.
+- **Check:** the tests named above, and every other test file with `zakah` in its path, since any of them may lean on the rollover. `test/system/zakah_test.rb` needs selenium (the hackathon folder's `AGENTS.md`).
 
 #### 1.2 Prices for a whole past year (-)
 
@@ -717,7 +718,7 @@ Each sub-issue:
 - **Read first:** `Zakah::PriceHistory` (`app/models/zakah/price_history.rb`): `#import_if_missing` (`:31-39`), `#windows` (`:73-79`) and `#enqueue` (`:104-132`), the claims and the `Status` to reuse; `test/models/zakah/price_history_test.rb` for its cache setup.
 - **Don't:** change what a page load imports today, the last 365 days and two dates of an older year (`:50-63`). The recorder asks for a past year; the page doesn't (D4).
 - **Files:**
-  - `app/models/zakah/price_history.rb` (change): import a given date range if missing, every day of gold, silver and the rates the user's accounts need, returning `Status` (Contracts, `Zakah::YearRecorder`); and read that range's `Status` without queueing, for `needs_recording?` (1.5).
+  - `app/models/zakah/price_history.rb` (change): import a given date range if missing, every day of gold, silver and the rates the user's accounts need, returning `Status` (Contracts, `Zakah::YearRecorder`); and read that range's `Status` without queueing, for `needs_recording?` (1.5). The rates are the ones `Zakah::NetWealth#rate_windows_between` names for the range, and one of them can be dated before it: a balance row carried into the range's first days checks its holdings' rate on the row's own date (`app/models/zakah/net_wealth/history.rb:52-55`, `:127`). Today's import covers such a date (`app/models/zakah/price_history.rb:58-60`), and the range's import and its `Status` do too.
   - `test/models/zakah/price_history_test.rb` (change)
 - **Criteria:** AC15, AC16, AC17, AC18
 - **Decisions built:** D4, the import.
@@ -774,13 +775,15 @@ Each sub-issue:
   - `app/models/zakah/report/year.rb` (create)
   - `app/jobs/zakah/record_years_job.rb` (create): Contracts, `Zakah::RecordYearsJob`.
   - `app/controllers/zakah_controller.rb` (change): queues it when `needs_recording?`, claiming the cache key.
-  - `app/views/zakah/show.html.erb`, `app/views/zakah/_history.html.erb`, `config/locales/views/zakah/en.yml` (change): the history list reads the report's years. Each year's status, "Not recorded yet", what counted in a disclosure, "No record of what counted", and the unchecked days (Contracts, Paying and correcting).
+  - `app/views/zakah/show.html.erb`, `app/views/zakah/_history.html.erb`, `config/locales/views/zakah/en.yml` (change): the history list reads the report's years. Each year's status, "Not recorded yet", what counted in a disclosure, "No record of what counted", and the unchecked days (Contracts, Paying and correcting). Mark as paid and Undo name the year by its anniversary, so a year with no row has its button.
+  - `config/routes.rb` (change): years named by their anniversary, with `payment` `create` and `destroy` (Contracts, Routes). A provisional year has no row id for today's route to take (`:517-519`).
+  - `app/controllers/zakah/payments_controller.rb`, `test/controllers/zakah/payments_controller_test.rb` (change): the row is found by its anniversary. A year with no row answers 404 until 1.6 records it.
   - `test/models/zakah/report_test.rb`, `test/controllers/zakah_controller_test.rb` (change); `test/jobs/zakah/record_years_job_test.rb`, `test/views/zakah/history_test.rb` (create)
   - `docs/design-zakah/completed-years.md` (change)
 - **Criteria:** AC32 to AC36; the batch's AC1, AC4, AC5, AC6 and AC10
 - **Decisions built:** D2, the queueing (Batch 2 builds the 28 days and writes its ADR); `project.md` D4, the completed years as part of the report.
 - **Records:** the design doc.
-- **Check:** the four test files named above.
+- **Check:** the five test files named above.
 
 #### 1.6 Paying a year on a date (-)
 
@@ -789,8 +792,8 @@ Each sub-issue:
 - **Read first:** `app/views/zakah/hawl/edit.html.erb`, a `DS::Dialog` form in the modal frame; `DS::Button`'s `confirm:` (`app/components/DS/button.rb:6-10`).
 - **Don't:** make Mark paid wait for accounts never asked about (D5), or for prices once their import has run (D4).
 - **Files:**
-  - `config/routes.rb` (change): years by anniversary, with `payment` `new`, `create` and `destroy` (Contracts, Routes).
-  - `app/controllers/zakah/payments_controller.rb` (change): the year found among the report's years by its anniversary, or 404; `new` shows the dialog; `create` takes `paid_on` and `expected_due`; `destroy` undoes.
+  - `config/routes.rb` (change): `payment` gains `new` (Contracts, Routes); 1.5 named the years by anniversary.
+  - `app/controllers/zakah/payments_controller.rb` (change): the year found among the report's years by its anniversary, a provisional one included, or 404; `new` shows the dialog; `create` takes `paid_on` and `expected_due`; `destroy` undoes.
   - `app/views/zakah/payments/new.html.erb` (create)
   - `app/models/zakah/year_recorder.rb` (change): "Record one year for payment", with `never_asked` in the record.
   - `app/views/zakah/_history.html.erb`, `config/locales/views/zakah/en.yml` (change): Mark as paid opens the dialog, Undo asks first, and a paid year says "Paid on %{date}".
