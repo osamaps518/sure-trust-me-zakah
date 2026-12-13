@@ -317,7 +317,7 @@ None is open for the project. The owner agreed on 2026-12-12 to five of the six 
 
 Before the features, one batch with no spec: green CI and the records in the repo (#21). Done, in PR #30.
 
-1. **Journey** ([milestone 1](https://github.com/osamaps518/sure-trust-me-zakah/milestone/1)): the page answers the user's first question in every state, a year's states are defined once, and past years can be trusted and managed. Covers G1, G2 and G3. Its summary card is designed for a phone's width first.
+1. **Journey** ([milestone 1](https://github.com/osamaps518/sure-trust-me-zakah/milestone/1)): the page answers the user's first question in every state, a year's states are defined once, and past years can be trusted and managed. Covers G1, G2 and G3. Its summary card is designed for a phone's width first. Its last batch, added on 2026-12-13, polishes the page and brings the README section and the demo video forward from the showcase below, so the work can be submitted once Journey is merged (`journey.md`, Batch 5).
 
    Already decided for Journey:
 
@@ -328,4 +328,4 @@ Before the features, one batch with no spec: green CI and the records in the rep
    - Its design decides how a phone reaches the page (Assumptions), and what a change of the hawl start does to completed years (Open questions).
 2. **Extras** ([milestone 2](https://github.com/osamaps518/sure-trust-me-zakah/milestone/2)), started only if Journey is merged by 15 December: choosing which accounts counted in a past year (D6), counting an account the app can't rule on by the user's own answer (Journey only lets the user leave it out), paying in advance, the assistant answering madhab questions from sources instead of from memory, and the rest of the phone layout, beyond Journey's summary card. Each is weighed against the brief's "not about new features" before it is designed.
 
-After the features, one batch with no spec: the showcase. The README, the two diagrams and the demo video. The README most likely replaces Sure's own, so a reader sees this round's work first, and says briefly where the specs, ADRs and design docs are. 16-17 December are kept for it.
+After the features, one batch with no spec: the showcase. It was the README, the two diagrams and the demo video. On 2026-12-13 the owner moved the README section and the demo video into Journey's last batch (`journey.md`, Batch 5). The showcase keeps the two diagrams, and brings the README and the video up to date if Extras changed what they show. The README most likely replaces Sure's own, so a reader sees this round's work first, and says briefly where the specs, ADRs and design docs are. 16-17 December are kept for it.
