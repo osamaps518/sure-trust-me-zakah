@@ -1,6 +1,6 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 1 approved by the owner on 2026-12-13, with its issues created (#35 and its sub-issues #36 to #41). Step 4, Batch 4's criteria, agreed on 2026-12-13. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 1 approved by the owner on 2026-12-13, with its issues created (#35 and its sub-issues #36 to #41). Step 4, Batch 4's criteria, agreed on 2026-12-13. Batch 4 reviewed on 2026-12-13, batch only. Line numbers were read at `c62d1dd3f`.
 
 The design was reviewed with Batch 1 on 2026-12-13 at `3ba0f89ec`, and the owner agreed the review's changes the same day; the reports, and how each finding was settled, are in the owner's `audits/2026-12-13-journey-batch-1-*.md`.
 
@@ -859,7 +859,7 @@ Left to its criteria pass by Batch 1's spec review: the form's question, "This d
 
 ### Batch 4: The structure `project.md` promises
 
-- **Status:** Criteria
+- **Status:** Reviewed
 - **Approval:** at the PR. The owner, 2026-12-13: the batch adds no behaviour, only tests, records and two removed lines, so its criteria, its review and its approval don't wait for him, and he reads the finished PR. Anything that would change a decision or a contract still waits for him.
 - **Parent issue:** -
 - **Planned at:** `c62d1dd3f` (`main`; the spec branch changes no app code)
@@ -868,6 +868,15 @@ Left to its criteria pass by Batch 1's spec review: the form's question, "This d
 Once merged, a test fails when one of Sure's files in the eight folders 4.1 reads starts to mention zakah, or when a listed file's number of zakah lines changes. The two associations nothing reads are gone. And each of the seven rules zakah copies from Sure has a test that gets Sure's answer from Sure's own code, so it fails when the copy and the rule part ways.
 
 It builds J6: `project.md` D3 and D5, and the removal of the two unused associations (`project.md`, Design).
+
+**Spec review,** 2026-12-13, batch only: the design was reviewed with Batch 1, and no decision or contract has changed since. The Critic and Readiness ran on `gpt-6.3-astra`. Eleven findings, eight of them distinct, and all eight stood; a verifier checked each against the code and changed the spec, and no decision or contract changed. The reports and the outcome of each finding are in the owner's `audits/2026-12-13-journey-batch-4-*.md`. What changed:
+
+- **Rule 2's copy differs from Sure in two cases, and that waits for the owner.** A price from before the account's history that Sure uses and zakah doesn't check, so zakah names no gap; and a trade price zakah checks though a stored price outranks it, so zakah names a gap Sure doesn't have (Assumptions, Batch 4's criteria). Neither is one of AC54's examples, so 4.2 isn't blocked, and 4.3's design doc records both as known limits. Not picked: adding them to AC54, which would fail the guard on today's code and stop 4.2 and 4.3 until he decides. AC49 and `project.md` D5's Confirmed by now say the copies match on the criteria's examples.
+- **The rule 1 guard covers split entries.** AC53 gains a split entry, and AC47 a fourth change to Sure's code that must fail it: without the example, Sure could stop excluding split parents and every guard would pass.
+- **AC47 no longer says that changing the five-day lookback fails nothing.** It fails AC52's examples and the boundary tests that exist. A guard asserts both that Sure and zakah agree and the values its criterion gives.
+- **The examples take the price provider away too,** because a whole sync imports security prices when one is there.
+- **The seam test's reach is said as it is.** It reads the eight folders and not the root, as the owner agreed with the split, so the batch's opening line no longer says "one of Sure's files" without that limit, and 4.1's Don't records the choice. AC50 names the two untracked folders the test passes over: another ignored file where it reads fails it locally. `project.md` D3 still says the test fails "when another file starts to" mention zakah, without the limit: it is a decision's text, so it is left for the owner.
+- **4.1 creates the design docs' index** (`docs/design-zakah/README.md`, ADR-0000). Batch 1's branch creates it too, so the second of the two to merge keeps one index with both lines (Sequence).
 
 #### Criteria
 
