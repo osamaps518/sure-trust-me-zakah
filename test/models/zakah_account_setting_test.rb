@@ -69,6 +69,21 @@ class ZakahAccountSettingTest < ActiveSupport::TestCase
     assert_equal 1, ZakahAccountSetting.accessible_for(@member).count
   end
 
+  test "deleting a user or an account deletes their answers" do
+    admin_row = ZakahAccountSetting.create!(user: @admin, account: @depository)
+    member_row = ZakahAccountSetting.create!(user: @member, account: @depository)
+
+    @member.destroy!
+
+    assert_not ZakahAccountSetting.exists?(member_row.id)
+    assert ZakahAccountSetting.exists?(admin_row.id)
+    assert Account.exists?(@depository.id)
+
+    @depository.destroy!
+
+    assert_not ZakahAccountSetting.exists?(admin_row.id)
+  end
+
   test "rows drop out when the share is removed and come back when it's granted again" do
     row = ZakahAccountSetting.create!(user: @member, account: @depository)
 

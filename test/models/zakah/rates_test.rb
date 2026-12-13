@@ -33,6 +33,31 @@ class Zakah::RatesTest < ActiveSupport::TestCase
     assert_nil older.find_or_fetch_rate(from: "EUR", to: "USD", date: @day)
   end
 
+  test "finds the rate ExchangeRate.find_or_fetch_rate finds without a provider" do
+    ExchangeRate.stubs(:provider).returns(nil)
+    asked = Date.new(2026, 6, 10)
+    june = ->(day) { Date.new(2026, 6, day) }
+    cases = {
+      { 10 => 1.3, 9 => 1.2 } => [ 1.3, june[10] ],
+      { 5 => 1.1 } => [ 1.1, june[5] ],
+      { 4 => 1.1 } => nil,
+      { 7 => 1.1, 9 => 1.2 } => [ 1.2, june[9] ],
+      { 11 => 1.1 } => nil,
+      {} => nil
+    }
+
+    cases.each do |stored, expected|
+      ExchangeRate.where(from_currency: "EUR", to_currency: "USD").delete_all
+      stored.each { |day, rate| ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: june[day], rate: rate) }
+
+      sure = ExchangeRate.find_or_fetch_rate(from: "EUR", to: "USD", date: asked)
+      zakah = Zakah::Rates.load({ [ "EUR", "USD" ] => [ asked..asked ] }).find_or_fetch_rate(from: "EUR", to: "USD", date: asked)
+
+      found = [ sure, zakah ].map { |rate| rate && [ rate.rate, rate.date ] }
+      assert_equal [ expected, expected ], found, "Sure's rate, then zakah's, with #{stored} stored"
+    end
+  end
+
   test "exchange converts or raises" do
     rates = Zakah::Rates.new([ [ "EUR", "USD", @day, 1.2 ] ])
 

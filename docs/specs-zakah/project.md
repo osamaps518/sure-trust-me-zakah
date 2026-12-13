@@ -177,7 +177,7 @@ These are the project's decisions.
 - **Cost:** a pull request that adds or removes a zakah line in a listed file has to change the test's number too. That is the point. The test counts lines; it can't tell that a changed line still does nothing with zakah off, which stays a reviewer's job.
 - **Confirmed by:** `journey.md`, Batch 4: AC43 (the list, with the two associations gone), AC44 and AC45 (a new seam, a changed number and a missing file each fail it), AC50 and AC51. That a seam still does nothing with zakah off: review only.
 - **Revisit when:** zakah is proposed to upstream Sure.
-- **Built:** -
+- **Built:** PR #51 (#45): ADR-0012, `docs/design-zakah/zakah-in-sure.md`
 
 ### D4. `Zakah::Report` is the only thing the page, the history list and the assistant read, and it never writes
 
@@ -206,7 +206,7 @@ These are the project's decisions.
 - **Cost:** seven tests to write (the pension one exists), and one of them may fail and show a real difference to fix.
 - **Confirmed by:** `journey.md`, Batch 4: AC49 (the seven copies match Sure today on the criteria's examples; rule 2's differs in two cases outside them, `journey.md` Assumptions), AC47 and AC48 (each guard fails when Sure's rule is changed), and AC52 to AC59, one or two for each rule. Rule 8's guard exists (`test/models/zakah/classification_test.rb:42-54`).
 - **Revisit when:** newer upstream Sure is merged into this copy.
-- **Built:** -
+- **Built:** PR #51 (#46, #47): ADR-0013, `docs/design-zakah/zakah-in-sure.md`
 
 ### D6. A completed year is a saved row with its own record, written by one service that the page queues as a job
 
