@@ -37,6 +37,20 @@ class Zakah::YearRecorder
     end
   end
 
+  # For Mark paid: the row of the completed year that ends on anniversary_on,
+  # recorded first if it has none. Doesn't wait for accounts never asked
+  # about, and lists them in the record (docs/adr-zakah/ADR-0011); waits for
+  # prices only while their import runs, then counts the days still missing
+  # as unchecked (docs/adr-zakah/ADR-0010). Returns the row; a Stop
+  # (:prices_importing, or :unknown when the newest row is unknown); or nil
+  # when no completed year with no row ends on that date.
+  def record_for_payment(anniversary_on)
+    Time.use_zone(user.family.resolved_time_zone) do
+      @today = Date.current
+      locked { user.zakah_years.find_by(anniversary_on: anniversary_on) || record_next(anniversary_on: anniversary_on, paying: true) }
+    end
+  end
+
   private
     attr_reader :today
 
@@ -100,21 +114,23 @@ class Zakah::YearRecorder
       end
     end
 
-    # The next completed year with no row, saved; a Stop; or nil when there
-    # is none.
-    def record_next
+    # The next completed year with no row (the one ending on anniversary_on,
+    # if given), saved; a Stop; or nil when there is none. paying: as
+    # assess takes it.
+    def record_next(anniversary_on: nil, paying: false)
       newest = user.zakah_years.order(:anniversary_on).last
       return Stop.new(reason: :unknown, year: newest) if newest&.outcome_unknown?
 
-      outcome = assess({})
+      outcome = assess({}, anniversary_on: anniversary_on, paying: paying)
       outcome.is_a?(Hash) ? user.zakah_years.create!(outcome) : outcome
     end
 
     # Walks the year Zakah::Hawl.new gives with walk_options. Returns its
     # row's attributes once it has completed from a confirmed start (on
     # anniversary_on, if given); a Stop while it waits for prices or answers;
-    # nil when no such year has completed, or its hawl broke.
-    def assess(walk_options, anniversary_on: nil)
+    # nil when no such year has completed, or its hawl broke. paying: true
+    # waits for prices only while they import, and not for answers.
+    def assess(walk_options, anniversary_on: nil, paying: false)
       net_wealth = Zakah::NetWealth.new(user)
       walk = Zakah::Hawl.new(user, net_wealth: net_wealth, **walk_options)
       start_on = walk.saved_start_on
@@ -122,7 +138,7 @@ class Zakah::YearRecorder
       return unless start_on && ends_on && ends_on <= today
       return if anniversary_on && ends_on != anniversary_on
 
-      stop = wait_for_prices(net_wealth, start_on..ends_on) || wait_for_answers
+      stop = wait_for_prices(net_wealth, start_on..ends_on, paying: paying) || (wait_for_answers unless paying)
       return stop if stop
 
       status = walk.status(today)
@@ -130,19 +146,23 @@ class Zakah::YearRecorder
     end
 
     # Imports the year's prices if any day has none. Waits while the import
-    # runs, and once it has run until its retry is due
+    # runs, and once it has run until its retry is due, unless paying
     # (docs/adr-zakah/ADR-0010).
-    def wait_for_prices(net_wealth, year)
+    def wait_for_prices(net_wealth, year, paying:)
       prices = Zakah::PriceHistory.new(net_wealth, today: today).import_range_if_missing(year)
-      Stop.new(reason: :prices_importing, retry_at: prices.retry_at) if prices.importing || prices.retry_at
+      Stop.new(reason: :prices_importing, retry_at: prices.retry_at) if prices.importing || (prices.retry_at && !paying)
     end
 
     # Waits while a visible account has no answer in the accounts form
     # (docs/adr-zakah/ADR-0011).
     def wait_for_answers
-      accounts = user.accessible_accounts.visible.alphabetically
-                     .where.not(id: ZakahAccountSetting.where(user: user).select(:account_id)).to_a
+      accounts = never_asked_accounts
       Stop.new(reason: :never_asked, accounts: accounts) if accounts.any?
+    end
+
+    def never_asked_accounts
+      user.accessible_accounts.visible.alphabetically
+          .where.not(id: ZakahAccountSetting.where(user: user).select(:account_id)).to_a
     end
 
     def attributes_for(status, net_wealth)
@@ -177,7 +197,7 @@ class Zakah::YearRecorder
             asset_kind: kinds[line.account.id], treatment: line.treatment&.to_s, value: decimal(line.value) }
         end,
         left_out: left_out(settings, rules),
-        never_asked: [],
+        never_asked: never_asked_accounts.map(&:name),
         days: { total: (status.anniversary_on - status.confirmed_start_on).to_i,
                 unchecked: unchecked_days(status, net_wealth) },
         gaps: result.gaps.map { |gap| gap_record(gap) }

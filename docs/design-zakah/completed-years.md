@@ -44,7 +44,7 @@ Amounts are decimal strings in the row's currency. Kinds and treatments are keys
 
 - `name` is the user's own rules' name when `madhab` is `custom`.
 - An amount that couldn't be worked out is `null`, never left out.
-- `never_asked` lists the accounts the user was never asked about. Only a year recorded by Mark paid can have any.
+- `never_asked` lists the accounts the user was never asked about when the year was recorded. Only a year recorded by Mark paid can have any.
 - `days.total` is the days from the day after the start to the anniversary. `days.unchecked` counts those that couldn't be valued.
 - `gaps` says why an `unknown` year couldn't be worked out, in the valuation's order: `{ "reason": "before_history", "account": "Checking Account", "metal": null, "on": "2026-03-19" }`, where `reason` is a key under `zakah.gaps`. It is `[]` for a year worked out in full.
 
@@ -68,12 +68,19 @@ Readers treat `{}`, or a missing key, as "no record of what counted".
 | `:never_asked` | `accounts`: the accounts never asked about |
 | `:unknown` | `year`: the row recorded as unknown |
 
+**Recording one year for payment.** `Zakah::YearRecorder.new(user).record_for_payment(anniversary_on)` is Mark paid's entry point, under the same lock and in the same zone (Journey's D5, #TBD). It returns the year's row if it has one. Otherwise it records the completed year with no row that ends on that date, as `record_pending` would, with two exceptions:
+
+- It doesn't wait for answers. The accounts never asked about go uncounted, and their names go in the record's `never_asked`.
+- It waits for prices only while their import runs (`:prices_importing`). Once the import has run, or its 15-minute pending mark has run out with no worker to take it, it records the year, counting the days still without a price as unchecked.
+
+It returns the new row (which can be `unknown`), the `Stop`, or nil when no completed year with no row ends on that date. While the newest row is `unknown` it records nothing and returns the `:unknown` stop.
+
 What the recorder writes in the record:
 
 - `rules`: the madhab's key, or `custom` with the user's own rules' name; the option of each of the three rules; the rate.
 - `nisab`, `figures` and `accounts` from the anniversary's valuation. `accounts` lists every ticked account, debts included. Amounts, and the metals' prices per gram, are rounded to the currency's minor unit.
 - `left_out`: the unticked accounts whose ruling is "review" or needs a gold weight (Journey's D9).
-- `never_asked` is empty: the recorder waits for answers.
+- `never_asked`: the names of the visible accounts with no answer. Empty unless Mark paid recorded the year, since the job waits for answers.
 - `days.unchecked`: the days after the start, through the anniversary, that couldn't be compared with the nisab, for a missing balance or a missing price.
 - `gaps`: the result's gaps, for an `unknown` year.
 
@@ -97,9 +104,28 @@ What the recorder writes in the record:
 
 `app/views/zakah/_history.html.erb` draws the report's years. Each year shows its anniversary, its amount when due, and its status: Due, Paid on a date, Nothing due, or Not worked out yet. A provisional year adds "Not recorded yet".
 
-- **Mark as paid** on an unpaid due year, provisional included, and **Undo** on a paid one. Both name the year by its anniversary: `/zakah/years/2026-06-16/payment` (`config/routes.rb`, `param: :anniversary_on`). The payments controller finds the user's row by that date; a year with no row answers 404 for now.
+- **Mark as paid** on an unpaid due year, provisional included, and **Undo** on a paid one. Both name the year by its anniversary: `/zakah/years/2026-06-16/payment` (`config/routes.rb`, `param: :anniversary_on`). Mark as paid opens the dialog in the modal frame; Undo asks first ("Undo this payment?", "The year due %{date} will show as unpaid again.", "Undo payment") through `DS::Button`'s `confirm:`.
+- **Paid on** its date, a row saved before the record existed included.
 - **What counted,** a disclosure with the record: the madhab (or the user's own rules' name), the nisab, the net, and each account's name and value, as copied when the year was recorded. A row with an empty record says "No record of what counted for this year."
 - **Unchecked days:** "265 of 355 days couldn't be checked.", only when there are some.
+
+## Paying a year
+
+`Zakah::PaymentsController` (`app/controllers/zakah/payments_controller.rb`) finds the year among the report's years by the anniversary in the path, a provisional year included (`project.md` D6, Mark paid on a year with no row, #TBD). Any other date, `nothing_due` year, or another user's year answers 404.
+
+| Route | |
+|---|---|
+| `GET /zakah/years/:anniversary_on/payment/new` | The dialog, for a due year: "Mark %{date} as paid", "%{amount} for the zakah year that ended on %{date}", a Date paid field set to the family's today, and Mark as paid. It sends the amount it showed as `expected_due`. |
+| `POST /zakah/years/:anniversary_on/payment` | `paid_on` and `expected_due`. Records the year first if it has no row (`record_for_payment`), then marks it paid on that date. |
+| `DELETE /zakah/years/:anniversary_on/payment` | Clears `paid_on` and nothing else. Changes nothing on an unpaid year. |
+
+What `create` answers:
+
+- **Paid,** back to the page, when the row is due and its amount is still `expected_due`. A date before the anniversary is taken. A year already paid keeps its first date.
+- **The dialog again,** with nothing marked: "The date paid can't be after today." (the family's today), or "This year's amount is now %{amount}. Check it, then mark it as paid." with the new amount, when the row's amount isn't the one the dialog showed. A year recorded by this request stays recorded.
+- **Back to the page with "This year can't be worked out yet, so it can't be marked as paid."** for an `unknown` row, followed by its record's first gap (none for a row saved before the record existed); or, when the year's prices are still importing, by "Prices for this year are still coming in.", with no row written.
+
+The amount check and the mark hold a row lock on the year, so two requests can't both mark it.
 
 ## The next hawl
 

@@ -27,10 +27,13 @@
                                     tone: tones.fetch(year.status), marker: false) %>
             <% if year.paid? %>
               <%= render DS::Button.new(text: t("zakah.history.undo"), href: zakah_year_payment_path(anniversary), method: :delete,
-                                        variant: :secondary, size: :sm, icon: "undo-2") %>
+                                        variant: :secondary, size: :sm, icon: "undo-2",
+                                        confirm: CustomConfirm.new(title: t("zakah.history.undo_confirm.title"),
+                                                                   body: t("zakah.history.undo_confirm.body", date: format_date(year.anniversary_on)),
+                                                                   btn_text: t("zakah.history.undo_confirm.button"))) %>
             <% elsif year.outcome == :due %>
-              <%= render DS::Button.new(text: t("zakah.history.mark_paid"), href: zakah_year_payment_path(anniversary), method: :post,
-                                        size: :sm, icon: "check") %>
+              <%= render DS::Link.new(text: t("zakah.history.mark_paid"), href: new_zakah_year_payment_path(anniversary), frame: :modal,
+                                      size: :sm, icon: "check") %>
             <% end %>
           </div>
         </div>

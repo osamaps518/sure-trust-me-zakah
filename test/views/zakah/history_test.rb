@@ -20,16 +20,16 @@ class Zakah::HistoryViewTest < ActionView::TestCase
     assert_select "[data-zakah-year=due]" do
       assert_select "p", text: "$500.00"
       assert_select "span", text: "Due"
-      assert_select "form[action=?] button", zakah_year_payment_path("2026-06-16"), text: "Mark as paid"
+      assert_select "a[href=?][data-turbo-frame=modal]", new_zakah_year_payment_path("2026-06-16"), text: "Mark as paid"
     end
     assert_select "[data-zakah-year=nothing_due]" do
       assert_select "span", text: "Nothing due"
       assert_select "p.tabular-nums", count: 0
-      assert_select "button", count: 0
+      assert_select "a, button", count: 0
     end
     assert_select "[data-zakah-year=unknown]" do
       assert_select "span", text: "Not worked out yet"
-      assert_select "button", count: 0
+      assert_select "a, button", count: 0
     end
     assert_select "span", text: "Not recorded yet", count: 0
   end
@@ -42,7 +42,7 @@ class Zakah::HistoryViewTest < ActionView::TestCase
 
     assert_select "[data-zakah-year=due]" do
       assert_select "span", text: "Not recorded yet"
-      assert_select "button", text: "Mark as paid"
+      assert_select "a", text: "Mark as paid"
       assert_select "[data-zakah-record], [data-zakah-no-record], [data-zakah-unchecked-days]", count: 0
     end
   end
@@ -82,9 +82,34 @@ class Zakah::HistoryViewTest < ActionView::TestCase
     assert_select "[data-zakah-unchecked-days]", count: 1
   end
 
+  test "a paid year says when it was paid, and Undo asks first" do
+    render_history(recorded("due", due_amount: 500, paid_on: Date.new(2026, 6, 17)))
+
+    assert_select "[data-zakah-year=paid]" do
+      assert_select "span", text: "Paid on 17.06.2026"
+      assert_select "a", text: "Mark as paid", count: 0
+      assert_select "form[action=?] button[data-turbo-confirm]", zakah_year_payment_path("2026-06-16"), text: "Undo" do |buttons|
+        confirm = JSON.parse(buttons.first["data-turbo-confirm"])
+        assert_equal [ "Undo this payment?", "The year due 16.06.2026 will show as unpaid again.", "Undo payment" ],
+                     confirm.values_at("title", "body", "confirmText")
+      end
+    end
+  end
+
+  test "a year saved before this round shows its amount, the date paid and no record" do
+    render_history(recorded("due", due_amount: 500, paid_on: Date.new(2026, 6, 16)))
+
+    assert_select "[data-zakah-year=paid]" do
+      assert_select "p", text: "$500.00"
+      assert_select "span", text: "Paid on 16.06.2026"
+      assert_select "[data-zakah-no-record]", text: "No record of what counted for this year."
+    end
+  end
+
   private
-    def recorded(outcome, on: HAWL_ANNIVERSARY_ON, due_amount: nil, record: {})
-      row = @user.zakah_years.create!(anniversary_on: on, outcome: outcome, due_amount: due_amount, currency: "USD", record: record)
+    def recorded(outcome, on: HAWL_ANNIVERSARY_ON, due_amount: nil, record: {}, paid_on: nil)
+      row = @user.zakah_years.create!(anniversary_on: on, outcome: outcome, due_amount: due_amount, currency: "USD", record: record,
+                                      paid_on: paid_on)
       Zakah::Report::Year.recorded(row)
     end
 

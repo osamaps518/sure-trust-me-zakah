@@ -114,12 +114,7 @@ class Zakah::YearRecorderTest < ActiveSupport::TestCase
   end
 
   test "example F: once the import has run, the job waits for its retry and queues nothing" do
-    travel_to_family_day(@user, HAWL_TODAY)
-    seed_checking_balances(@user, HAWL_START_ON - 1 => 400, HAWL_START_ON => 10_000, HAWL_ANNIVERSARY_ON => 20_000,
-                                  HAWL_TODAY => 30_000)
-    seed_metal_quotes(HAWL_TODAY - 1.year, HAWL_TODAY, metals: { "XAU" => 100 })
-    seed_metal_quotes(Date.new(2025, 7, 22), HAWL_TODAY, metals: { "XAG" => 1 })
-    confirm_start
+    seed_example_f
     ExchangeRate.stubs(:import_provider_rates).returns(0)
     assert_year_imported(%w[XAG]) { record_pending }
     perform_enqueued_jobs(only: Zakah::PriceHistoryImportJob)
@@ -301,6 +296,48 @@ class Zakah::YearRecorderTest < ActiveSupport::TestCase
     assert_rechecked_unknown year
   end
 
+  test "paying records the year without waiting for answers, naming the accounts never asked about" do
+    seed_example_a
+    seed_new_savings
+
+    year = record_for_payment
+
+    assert_equal @user.zakah_years.sole, year
+    assert year.outcome_due?
+    assert_equal Money.new(500, "USD"), year.due
+    assert_not year.paid?
+    assert_equal [ "New savings" ], year.record["never_asked"]
+    assert_equal [ "Checking Account" ], year.record["accounts"].map { |line| line["name"] }
+  end
+
+  test "paying waits for prices while their import runs, and records once it has run" do
+    seed_example_f
+
+    result = assert_year_imported(%w[XAG]) { record_for_payment }
+
+    assert_equal :prices_importing, result.reason
+    assert_equal 0, ZakahYear.count
+
+    ExchangeRate.stubs(:import_provider_rates).returns(0)
+    perform_enqueued_jobs(only: Zakah::PriceHistoryImportJob)
+
+    year = record_for_payment
+
+    assert year.outcome_due?
+    assert_equal Money.new(500, "USD"), year.due
+    assert_equal({ "total" => 355, "unchecked" => 25 }, year.record["days"])
+  end
+
+  test "paying a year that has a row answers the row, and a date that isn't a completed year nothing" do
+    seed_example_a
+    row = record_pending.years.sole
+
+    assert_no_changes -> { row.reload.attributes } do
+      assert_equal row, record_for_payment
+    end
+    assert_nil record_for_payment(Date.new(2026, 6, 15))
+  end
+
   test "the family's time zone decides the day, outside a request" do
     @user.family.update!(timezone: "Pacific/Auckland")
     seed_anniversary_example(@user)
@@ -317,6 +354,8 @@ class Zakah::YearRecorderTest < ActiveSupport::TestCase
 
   private
     def record_pending = Zakah::YearRecorder.new(@user).record_pending
+
+    def record_for_payment(anniversary_on = HAWL_ANNIVERSARY_ON) = Zakah::YearRecorder.new(@user).record_for_payment(anniversary_on)
 
     # Every visible account but Checking Account answered in the accounts form.
     def answer_other_accounts(included:)
@@ -356,6 +395,16 @@ class Zakah::YearRecorderTest < ActiveSupport::TestCase
                                 accountable: Depository.new, status: "active")
       create_balance(account: savings, date: Date.new(2026, 1, 10), balance: 5000)
       savings
+    end
+
+    # Example F: Example A with no silver price before 2025-07-22.
+    def seed_example_f
+      travel_to_family_day(@user, HAWL_TODAY)
+      seed_checking_balances(@user, HAWL_START_ON - 1 => 400, HAWL_START_ON => 10_000, HAWL_ANNIVERSARY_ON => 20_000,
+                                    HAWL_TODAY => 30_000)
+      seed_metal_quotes(HAWL_TODAY - 1.year, HAWL_TODAY, metals: { "XAU" => 100 })
+      seed_metal_quotes(Date.new(2025, 7, 22), HAWL_TODAY, metals: { "XAG" => 1 })
+      confirm_start
     end
 
     # Example G: a start in 2022, a history from 2026-03-19, and every day of

@@ -1,0 +1,19 @@
+<% date = format_date(@year.anniversary_on) %>
+<%= render DS::Dialog.new(disable_frame: !turbo_frame_request?) do |dialog| %>
+  <% dialog.with_header(title: t(".title", date: date), subtitle: t(".body", amount: format_money(@year.due), date: date)) %>
+  <% dialog.with_body do %>
+    <%= styled_form_with url: zakah_year_payment_path(@year.anniversary_on.iso8601), data: { turbo_frame: :_top }, class: "space-y-4" do |f| %>
+      <% if @alert %>
+        <%= render DS::Alert.new(message: @alert, variant: :error) %>
+      <% end %>
+
+      <%= f.hidden_field :expected_due, value: @year.due.amount %>
+      <%= f.date_field :paid_on, label: t(".paid_on"), value: params.fetch(:paid_on, Date.current), max: Date.current, required: true %>
+
+      <div class="flex justify-end gap-2">
+        <%= render DS::Button.new(text: t("shared.cancel"), type: :button, variant: :secondary, data: { action: "DS--dialog#close" }) %>
+        <%= render DS::Button.new(text: t(".submit"), type: :submit) %>
+      </div>
+    <% end %>
+  <% end %>
+<% end %>

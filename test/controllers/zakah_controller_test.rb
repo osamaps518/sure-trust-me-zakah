@@ -472,7 +472,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
       assert_select "p", text: "$500.00"
       assert_select "span", text: I18n.t("zakah.history.status.due")
       assert_select "span", text: I18n.t("zakah.history.not_recorded")
-      assert_select "form[action=?] button", zakah_year_payment_path("2026-06-16"), text: I18n.t("zakah.history.mark_paid")
+      assert_select "a[href=?]", new_zakah_year_payment_path("2026-06-16"), text: I18n.t("zakah.history.mark_paid")
       assert_select "[data-zakah-record]", count: 0
     end
 
@@ -506,7 +506,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
 
     assert_equal [ %w[2027-06-06 due], %w[2026-06-16 due] ], listed_years
     assert_equal [ "$750.00", "$500.00" ], css_select("[data-zakah-year] p.tabular-nums").map { |amount| amount.text.strip }
-    assert_select "[data-zakah-year] form button", text: I18n.t("zakah.history.mark_paid"), count: 2
+    assert_select "[data-zakah-year] a", text: I18n.t("zakah.history.mark_paid"), count: 2
     assert_select "[data-zakah-year]", text: /#{I18n.t("zakah.history.not_recorded")}/, count: 0
   end
 
@@ -747,7 +747,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
       assert_select "[data-zakah-year=due]", count: 1
       assert_select "[data-zakah-year=due] p", text: "Due 06-16-2026 (1 Muharram 1448 AH)"
       assert_select "[data-zakah-year=due] p", text: "$500.00"
-      assert_select "[data-zakah-year=due] button", text: I18n.t("zakah.history.mark_paid")
+      assert_select "[data-zakah-year=due] a", text: I18n.t("zakah.history.mark_paid")
     end
   end
 
