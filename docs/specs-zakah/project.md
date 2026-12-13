@@ -184,7 +184,7 @@ These are the project's decisions.
 - **Why:** three places show zakah's state, and each puts it together its own way today. Evidence, run on 2026-12-12 against the demo user with one saved year and the next hawl pending: the page's card said due, $16,722.68 (`app/views/zakah/show.html.erb:13`), and the assistant's tool said `hawl_pending` and never mentioned that year (`app/models/assistant/function/get_zakah.rb:32`). Each reader takes what it needs from the one report. The completed years are part of this report, not a second one: the running hawl starts at the last completed year's anniversary (`app/models/zakah/hawl.rb:51-58`), and the card needs both the running hawl and the unpaid years, so the two parts can't be worked out apart.
 - **Rejected:** a separate report for the history, for that reason. Nothing reads the history without the running hawl.
 - **Cost:** the report's answer grows, and readers must not reach behind it.
-- **Confirmed by:** review only
+- **Confirmed by:** `journey.md` AC14 (it never writes) and AC32 (the completed years are part of it). That the tool reads only the report: Journey's Batch 2 criteria pass.
 - **Revisit when:** something needs the years without the running hawl.
 - **Built:** -
 
@@ -246,7 +246,7 @@ These are the project's decisions.
 - **Cost 2:** recording by itself needs Sure's worker (its example compose file runs one, `compose.example.yml:131-133`). Without it a completed year stays provisional, and the page stays on it, until the user marks it paid or starts a new hawl.
 - **Cost 3:** a provisional year still follows the user's current answers and accounts, because ticks and kinds carry no dates (`db/schema.rb:3175-3187`). An account removed in Sure between the anniversary and the first visit is missing from the record. Accepted: the first visit closes that gap.
 - **Cost 4:** Recalculate can turn a known amount into an unknown one. An account ticked since, whose history in Sure starts after the anniversary from a balance and not from a recorded zero, has no known value that day (`app/models/zakah/net_wealth.rb:226-237`), and a year with an unknown amount can't be marked paid (`app/models/zakah_year.rb:30-34`). The app can't tell a new account from an old one entered late, and its rule is never to assume zero (ADR-0004). The user sees that result before it replaces the old one.
-- **Confirmed by:** review only (Journey's criteria pass sets the tests).
+- **Confirmed by:** `journey.md`, Batch 1: AC1, AC3, AC4, AC8 and AC10 from the user's side; AC19 to AC21 for a year with nothing due; AC22 to AC31 for the service; AC32 to AC35 for the report and the job; AC39 to AC42 for paying. Recalculate and the start-date form: Journey's Batch 3 criteria pass.
 - **Revisit when:** there is time left in this round for per-year accounts, or a year has to be corrected after it is paid.
 - **Built:** -
 
