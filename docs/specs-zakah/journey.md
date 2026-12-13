@@ -1,6 +1,6 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Step 4, Batch 1's criteria, drafted on 2026-12-13 and not agreed yet. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13. Step 4, Batch 1's criteria, drafted on 2026-12-13 and not agreed yet. Line numbers were read at `c62d1dd3f`.
 
 ## Problem
 
@@ -562,6 +562,13 @@ The design's own, checked on 2026-12-13 on the code at `fac145a65`, the same app
 - **Silver needs a paid Twelve Data plan.** On the free plan XAG/USD answers 404, "This symbol is available starting with the Grow or Venture plan". Sure then tries `/time_series/cross`, which costs 5 more credits and fails with "base parameter is missing or invalid", and that error replaces the plan message (`app/models/provider/twelve_data.rb:100-124`). Every madhab's nisab compares both metals (`basis: :lower`, `app/models/zakah/madhabs/base.rb:13`), and a missing price leaves the nisab with a gap (`app/models/zakah/nisab.rb:49-67`). So on a free key no estimate completes, today as well as for Journey's older years.
 - [ACK] That a Grow or Venture plan returns a full year of silver, older years included. Not checked: it needs the paid plan. Risk accepted by the owner on 2026-12-13, and the docs say a plan with silver is needed (PR #34). Checked by the recorder's test in the criteria: a year whose import leaves days with no price is not recorded by the job, and Mark paid records it with those days counted as unchecked.
 
+Batch 4's split, checked on 2026-12-13 on the code at `c62d1dd3f`. The scan is a throwaway script run in the dev container; it and its output are in the owner's `journey-design/assumptions/` (`seam_scan.rb`, `seam-scan-output.txt`).
+
+- **The seam list can be found without git.** Read from the folders 4.1 names, about 8,600 files in under a second, the scan finds the same 18 files with the same numbers as `git grep -ic zakah`: the 15 seams, `app/models/account.rb`, and the two Maliki migration files. git doesn't run in the dev container from a worktree: `git ls-files` answers "fatal: not a git repository".
+- **Nothing reads the two associations.** `zakah_account_settings` appears in `app/`, `lib/`, `config/` and `test/` only on the two `has_many` lines (`app/models/user.rb:45`, `app/models/account.rb:36`), and `ZakahAccountSetting` names no inverse (`app/models/zakah_account_setting.rb:11-12`).
+- **Every rule in `project.md` D5 has a public method on Sure's side to compare with:** the ones 4.2's and 4.3's Read first name.
+- **Batch 4 shares no file with Batch 1.** Batch 1's sub-issues list none of `app/models/user.rb`, `app/models/account.rb`, `test/models/zakah/rates_test.rb`, `test/models/zakah/net_wealth_test.rb` or `test/models/zakah_account_setting_test.rb`; the other files here are new. ADR-0012 and ADR-0013 follow Batch 1's ADR-0008 to -0011.
+
 ## Open questions
 
 None. The six that step 1 left are answered in Decisions: correcting a recorded year (D6), how long a due year leads (D2), waiting for accounts never asked about (D5), how a phone reaches the page (D10), what the row holds (D3), and days that couldn't be valued (D4).
@@ -570,7 +577,7 @@ None. The six that step 1 left are answered in Decisions: correcting a recorded 
 
 Four batches, one PR each.
 
-**Sequence:** Batches 2 and 3 wait for Batch 1: the card's states read the recorded years, and Recalculate is part of the recorder. Once Batch 1 is merged they can run in parallel; they share the two zakah locale files and `config/routes.rb`, so the second to merge rebases. Batch 4 waits for none and can run alongside any of them. `project.md` D3's test pins how many lines of each listed file mention zakah, and Batches 1 and 2 change some of those numbers (`db/schema.rb` gains the three `chk_zakah_years_*` constraints, the layout gains the drawer entry), so whichever of them merges after Batch 4 updates its number.
+**Sequence:** Batches 2 and 3 wait for Batch 1: the card's states read the recorded years, and Recalculate is part of the recorder. Once Batch 1 is merged they can run in parallel; they share the two zakah locale files and `config/routes.rb`, so the second to merge rebases. Batch 4 waits for none and can run alongside any of them. `project.md` D3's test pins how many lines of each listed file mention zakah, and Batches 1 and 2 change some of those numbers (`db/schema.rb` gains the three `chk_zakah_years_*` constraints, the layout gains the drawer entry), so whichever of them merges after Batch 4 updates its number, and if Batch 4 merges after one of them, 4.1 pins the numbers it finds then. Batch 4 removes `User#zakah_account_settings` and `Account#zakah_account_settings`, which nothing reads today (`project.md`, Design), so no other batch starts to read them.
 
 **Every sub-issue's Check** runs in the dev container from the sub-issue's worktree (`AGENTS.md`): `bin/rails test` on the files it names, with `PARALLEL_WORKERS=4`; `bin/rubocop` on its Ruby files; `bundle exec erb_lint` on its ERB files.
 
@@ -809,6 +816,93 @@ J3's correction and J4's start-date form: Recalculate and its preview (D6), the 
 
 ### Batch 4: The structure `project.md` promises
 
-- **Status:** Planned
+- **Status:** Split
+- **Parent issue:** -
+- **Planned at:** `c62d1dd3f` (`main`; the spec branch changes no app code)
+- **Order:** 4.1 and 4.2 in parallel, then 4.3.
 
-J6: `project.md` D3's test, D5's seven guard tests, and the two unused associations removed.
+Once merged, a test fails when one of Sure's files starts to mention zakah, or when a listed file's number of zakah lines changes. The two associations nothing reads are gone. And each of the seven rules zakah copies from Sure has a test that gets Sure's answer from Sure's own code, so it fails when the copy and the rule part ways.
+
+It builds J6: `project.md` D3 and D5, and the removal of the two unused associations (`project.md`, Design).
+
+#### Criteria
+
+Written in the criteria pass.
+
+#### 4.1 The seam list, pinned by a test (-)
+
+- **Needs:** none
+- **Reserves:** ADR-0012.
+- **Read first:**
+  - `test/architecture/ai_feature_guard_test.rb`: how Sure pins a list in a test. A constant, a scan with `Dir[Rails.root.join(...)]`, and a failure message that says what to do (`:38-46`).
+  - `project.md`, Design, "Where zakah sits in Sure": the list, and what each seam is.
+- **Don't:**
+  - Find the files with `git ls-files`: git doesn't run in the dev container from a worktree (Assumptions), so the test could only pass in CI.
+  - Scan the repo's root: `.worktrees/`, `log/`, `tmp/` and `node_modules/` sit there untracked.
+  - Replace `dependent: :destroy` with anything: the foreign keys already delete those rows (`db/schema.rb:3425-3426`).
+- **Files:**
+  - `test/architecture/zakah_seams_test.rb` (create): the pinned list, each file with its number of lines that mention zakah, and the scan.
+    - It reads every file under `app`, `bin`, `config`, `db`, `lib`, `spec`, `test` and `docs`, except `docs/reviews/` and `app/assets/builds/`, which git doesn't track.
+    - A line mentions zakah when it contains `zakah` in any case. A file whose path does is zakah's own and isn't read.
+    - It fails, naming the file and both numbers, when an unlisted file mentions zakah, when a listed file's number differs, and when a listed file is gone or no longer mentions it.
+    - After the removals below the list is 17 files: the 15 seams and the two Maliki migration files (`project.md`, Design).
+  - `app/models/user.rb`, `app/models/account.rb` (change): `has_many :zakah_account_settings` goes from both (`:45`, `:36`).
+  - `test/models/zakah_account_setting_test.rb` (change): deleting a user or an account still deletes their answers, now by the foreign key alone.
+  - `docs/adr-zakah/ADR-0012-*.md`, `docs/design-zakah/zakah-in-sure.md` (create)
+- **Criteria:** set in the criteria pass.
+- **Decisions built:** `project.md` D3; the two unused associations removed.
+- **Records:** ADR-0012 for `project.md` D3. Creates `docs/design-zakah/zakah-in-sure.md`: the seams as built, what the test pins and what it can't tell, and how a pull request changes the list.
+- **Check:** `test/architecture/zakah_seams_test.rb`, `test/models/zakah_account_setting_test.rb`, `test/models/user_test.rb`, `test/models/account_test.rb`.
+
+#### 4.2 Guard tests for rates, and for what sync couldn't convert (-)
+
+- **Needs:** none
+- **Reserves:** none
+- **Read first:**
+  - `project.md` D5, rules 1, 2 and 6, with the lines each one cites.
+  - The guard that exists, for pensions (`test/models/zakah/classification_test.rb:42-54`): it compares zakah's answer with Sure's own list.
+  - `Balance::SyncCache#entries` and `#unconvertible_entry_count` (`app/models/balance/sync_cache.rb:28-30`, `:13-16`): what Sure kept, and how many entries it dropped.
+  - `Holding::PortfolioCache#get_price` (`app/models/holding/portfolio_cache.rb:35-64`).
+  - `ExchangeRate.find_or_fetch_rate` (`app/models/exchange_rate/provided.rb:52-65`), and how a test takes the provider away (`test/models/demo/zakah_generator_test.rb:62`).
+  - `LedgerTestingHelper#create_account_with_ledger` (`test/support/ledger_testing_helper.rb:2`) and `EntriesTestHelper`: how Sure's own tests build an account with entries, rates, prices and holdings.
+- **Don't:**
+  - Write Sure's answer by hand. Each guard gets it from Sure's code in the same test. The tests that exist write the rows themselves (`test/models/zakah/net_wealth_test.rb:153-171`), and they stay as they are.
+  - Reach Sure's private methods with `send`: the methods named above are public.
+  - Change zakah's code, or loosen a guard, to make it pass. A guard that fails because the copy differs from Sure is the finding `project.md` D5 expects: stop and report the sub-issue as blocked, with the case.
+- **Files:**
+  - `test/models/zakah/rates_test.rb` (change): rule 6. For the same stored rates, `Zakah::Rates#find_or_fetch_rate` and `ExchangeRate.find_or_fetch_rate` with no provider give the same rate, or both give none.
+  - `test/models/zakah/net_wealth/missing_rates_test.rb` (create): rules 1 and 2.
+    - Rule 1: `Zakah::NetWealth::MissingRates.since` gives an account a date exactly when `Balance::SyncCache` dropped one of its entries, and the date is the earliest dropped entry's.
+    - Rule 2: for a trade and for a security price in another currency, it gives a date exactly when `PortfolioCache#get_price` returned the number unconverted.
+- **Criteria:** set in the criteria pass.
+- **Decisions built:** `project.md` D5, rules 1, 2 and 6.
+- **Records:** none. 4.3 writes D5's ADR and lists every guard.
+- **Check:** the two test files named above.
+
+#### 4.3 Guard tests for the balance rows Sure's sync writes (-)
+
+- **Needs:** 4.1 (the design doc), 4.2 (its guards, which the doc lists)
+- **Reserves:** ADR-0013.
+- **Read first:**
+  - `project.md` D5, rules 3, 4, 5 and 7, with the lines each one cites.
+  - 4.2's guards.
+  - `Balance::ForwardCalculator#calculate`, run on a ledger as its own test does (`test/models/balance/forward_calculator_test.rb:12-22`), and `#opening_starting_balances` (`app/models/balance/forward_calculator.rb:110-124`).
+  - `Balance::SyncCache#get_holdings_value` and `#unconvertible_holding_count` (`app/models/balance/sync_cache.rb:36-38`, `:21-24`).
+  - `Balance::BaseCalculator#derive_cash_balance_on_date_from_total` (`app/models/balance/base_calculator.rb:74-82`), and `Security.cash_for` (`app/models/security.rb:130`).
+  - `Balance::ChartSeriesBuilder#balance_series` and its currency filter (`app/models/balance/chart_series_builder.rb:15`, `:218`).
+  - A whole sync run in a test: `Sync.create!(syncable: account).perform` (`test/models/demo/zakah_generator_test.rb:72`).
+- **Don't:**
+  - Write the balance rows with `create_balance`: the rows a guard reads are the ones Sure's calculator wrote.
+  - The three in 4.2.
+- **Files:**
+  - `test/models/zakah/net_wealth/history_test.rb` (create): rules 4 and 5.
+    - Rule 4: for an account with rows in two currencies, `Zakah::NetWealth::History#row_on` reads the row `ChartSeriesBuilder` charts.
+    - Rule 5: after Sure's forward calculator has run, `History#first_row` has a start exactly when the calculator started from the opening anchor's balance, and none when it assumed zero.
+  - `test/models/zakah/net_wealth_test.rb` (change): rules 3 and 7.
+    - Rule 3: a holding in another currency with no rate is counted one to one by `get_holdings_value`, and zakah's line for that account is unknown, with `missing_fx_rate`. With the rate stored, neither happens.
+    - Rule 7: cash held as a cash security is left out of the cash balance in the row Sure calculates, and a cash-only account's value in zakah counts it once.
+  - `docs/adr-zakah/ADR-0013-*.md` (create); `docs/design-zakah/zakah-in-sure.md` (change)
+- **Criteria:** set in the criteria pass.
+- **Decisions built:** `project.md` D5, rules 3, 4, 5 and 7.
+- **Records:** ADR-0013 for `project.md` D5. The design doc gains the eight rules: where each copy is, and the test that guards it, the pension one included.
+- **Check:** the two test files named above.
