@@ -1,6 +1,6 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 1 approved by the owner on 2026-12-13, with its issues created (#35 and its sub-issues #36 to #41). Step 4, Batch 4's criteria, agreed on 2026-12-13. Batch 4 reviewed on 2026-12-13, batch only, and approved the same day under its own Approval line, with its issues created (#44 and its sub-issues #45 to #47). Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 1 approved by the owner on 2026-12-13, with its issues created (#35 and its sub-issues #36 to #41). Step 4, Batch 4's criteria, agreed on 2026-12-13. Batch 4 reviewed on 2026-12-13, batch only, and approved the same day under its own Approval line, with its issues created (#44 and its sub-issues #45 to #47). Batch 5 added by the owner on 2026-12-13, as a stub. Line numbers were read at `c62d1dd3f`.
 
 The design was reviewed with Batch 1 on 2026-12-13 at `3ba0f89ec`, and the owner agreed the review's changes the same day; the reports, and how each finding was settled, are in the owner's `audits/2026-12-13-journey-batch-1-*.md`.
 
@@ -617,9 +617,9 @@ None. The six that step 1 left are answered in Decisions: correcting a recorded 
 
 ## Batches
 
-Four batches, one PR each.
+Five batches, one PR each.
 
-**Sequence:** Batches 2 and 3 wait for Batch 1: the card's states read the recorded years, and Recalculate is part of the recorder. Once Batch 1 is merged they can run in parallel; they share the two zakah locale files and `config/routes.rb`, so the second to merge rebases. Batch 4 waits for none and can run alongside any of them. `project.md` D3's test pins how many lines of each listed file mention zakah, and Batches 1 and 2 change some of those numbers (`db/schema.rb` gains the three `chk_zakah_years_*` constraints, the layout gains the drawer entry), so whichever of them merges after Batch 4 updates its number, and if Batch 4 merges after one of them, 4.1 pins the numbers it finds then. Batches 1 and 4 both create `docs/design-zakah/README.md`, the design docs' index (ADR-0000), each with a line for its own design doc: the second to merge rebases and keeps one index with both lines. Batch 4 removes `User#zakah_account_settings` and `Account#zakah_account_settings`, which nothing reads today (`project.md`, Design), so no other batch starts to read them.
+**Sequence:** Batches 2 and 3 wait for Batch 1: the card's states read the recorded years, and Recalculate is part of the recorder. Once Batch 1 is merged they can run in parallel; they share the two zakah locale files and `config/routes.rb`, so the second to merge rebases. Batch 4 waits for none and can run alongside any of them. `project.md` D3's test pins how many lines of each listed file mention zakah, and Batches 1 and 2 change some of those numbers (`db/schema.rb` gains the three `chk_zakah_years_*` constraints, the layout gains the drawer entry), so whichever of them merges after Batch 4 updates its number, and if Batch 4 merges after one of them, 4.1 pins the numbers it finds then. Batches 1 and 4 both create `docs/design-zakah/README.md`, the design docs' index (ADR-0000), each with a line for its own design doc: the second to merge rebases and keeps one index with both lines. Batch 4 removes `User#zakah_account_settings` and `Account#zakah_account_settings`, which nothing reads today (`project.md`, Design), so no other batch starts to read them. Batch 5 waits for Batches 1, 2 and 3: it polishes and records the page they build.
 
 **Every sub-issue's Check** runs in the dev container from the sub-issue's worktree (`AGENTS.md`): `bin/rails test` on the files it names, with `PARALLEL_WORKERS=4`; `bin/rubocop` on its Ruby files; `bundle exec erb_lint` on its ERB files.
 
@@ -1026,3 +1026,25 @@ Each sub-issue:
 - **Decisions built:** `project.md` D5, rules 3, 4, 5 and 7.
 - **Records:** ADR-0013 for `project.md` D5. The design doc gains the eight rules: where each copy is, and the test that guards it, the pension one included. It also gains the known limits no guard covers (Assumptions, Batch 4's criteria): a linked account's rows before a day its holding was valued one to one; and the two cases where rule 2's copy differs from Sure, with the issue that fixes them (#49).
 - **Check:** the two test files named above.
+
+### Batch 5: The round's work shown in a demo, and the page's last polish
+
+- **Status:** Planned
+
+Added by the owner on 2026-12-13 as Journey's last batch. Once it is merged the work can be submitted, whether or not Extras are built. It adds no behaviour.
+
+- **A recorded demo** that takes a viewer through what changed in this round and how each change makes the app better, with comments or pop-ups that explain what is on screen.
+- **The README section** on what changed since the team round and why, which the organisers ask for (`project.md`, Problem).
+- **The page's last polish.**
+
+It builds none of J1 to J6. The polish is on what J1 and J5 built, and the demo and the README are brought forward from `project.md`'s showcase (`project.md`, G6 and Features).
+
+Left to its design pass, which starts when Batches 1 to 3 are merged. Proposed on 2026-12-13 and not agreed:
+
+- The polish comes from a list the owner picks, made by one walk through J1's seven states at desktop and phone width. Journey's Non-goals still hold (no rework of the five steps, no phone layout beyond the card), and a change to the card's words is a change to Contracts.
+- A script makes the recording, so it can be made again if Extras change the page. The script adds the pop-ups, and nothing for the demo goes under `app/`.
+- The demo follows the Problem section's ten points, each shown before (the `team-baseline` tag) and after.
+- `docs/zakah-rules.md`'s Known limits lose what the code has passed: "desktop only" (`docs/zakah-rules.md:154`) and no "tracking payments already made" (`:148`).
+- Whether it is approved at the PR, as Batch 4 is. Batch 4's reason was that it adds only tests, records and two removed lines, and polish changes what the user sees.
+
+Not checked: how the video is captured. The dev selenium container can show its browser on VNC (`test/application_system_test_case.rb`, `E2E_BROWSER=chrome`), and nothing records it today.
