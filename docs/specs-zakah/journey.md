@@ -568,7 +568,9 @@ None. The six that step 1 left are answered in Decisions: correcting a recorded 
 
 ## Batches
 
-Four batches, one PR each, in this order. Each needs the one before it, except Batch 4, which could come at any time and goes last on purpose: `project.md` D3's test pins how many lines of each listed file mention zakah, and Batches 1 and 2 change some of those numbers (`db/schema.rb` gains the three `chk_zakah_years_*` constraints, the layout gains the drawer entry). Written last, its numbers are written once.
+Four batches, one PR each.
+
+**Sequence:** Batches 2 and 3 wait for Batch 1: the card's states read the recorded years, and Recalculate is part of the recorder. Once Batch 1 is merged they can run in parallel; they share the two zakah locale files and `config/routes.rb`, so the second to merge rebases. Batch 4 waits for none and can run alongside any of them. `project.md` D3's test pins how many lines of each listed file mention zakah, and Batches 1 and 2 change some of those numbers (`db/schema.rb` gains the three `chk_zakah_years_*` constraints, the layout gains the drawer entry), so whichever of them merges after Batch 4 updates its number.
 
 **Every sub-issue's Check** runs in the dev container from the sub-issue's worktree (`AGENTS.md`): `bin/rails test` on the files it names, with `PARALLEL_WORKERS=4`; `bin/rubocop` on its Ruby files; `bundle exec erb_lint` on its ERB files.
 
