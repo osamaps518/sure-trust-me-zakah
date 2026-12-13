@@ -843,11 +843,210 @@ Each sub-issue:
 
 ### Batch 2: The card leads with each state's answer
 
-- **Status:** Planned
+- **Status:** Split
+- **Parent issue:** created at approval
+- **Planned at:** `dc5a4ec22` (`main`, with Batches 1 and 4 merged; the spec branch changes no app code)
+- **Order:** 2.1 and 2.2 in parallel. Then 2.3, which needs only 2.1 and shares no file with 2.2. Then 2.4, 2.5, 2.6 and 2.7, in turn: each changes the card's partial, the zakah locale file or the design doc of the one before.
 
-J1, the rest of J2 (the tool's state and days left, the ask button by state), J4 except the start-date form, and J5. D1, D2's 28 days, D8, D9, D10 and D11. The rest of `project.md` D4: the tool reads only the report, and the families estimate comes through it instead of the helper's own call (`app/helpers/zakah_helper.rb:188-189`). The 390 px system test of Assumptions' `[ACK]`.
+Once merged, the card answers the question the user came with, in each of the seven states: what to do first, how far from nisab, the date found with Confirm, the days left, the amount due with its pay button, why the hawl started again, or the first thing that blocks the estimate with its way out. Under it the card says which madhab the numbers follow, how many accounts they count, which accounts were added since, and which were left out, and it lists every other unpaid year with its pay button. One dialog chooses a named madhab or the user's own rules. The assistant names the same state as the card. A phone reaches the page from the account drawer, and Preferences links to it once zakah is on.
 
-Left to its criteria pass by Batch 1's spec review: the way out for `missing_amount`, `missing_anniversary` and `outside_calendar_range`, which have no action in `zakah_gap_action` and none in Contracts; and the closing quote mark missing after "which you can't enter yet." in the card's words.
+It builds J1, the rest of J2 (the tool's state and days left, the ask button by state), J4 except the start-date form, and J5. D1, D2's 28 days, D8, D9, D10 and D11. The rest of `project.md` D4: the tool reads only the report, and the families estimate comes through it instead of the helper's own call (`app/helpers/zakah_helper.rb:197-200`). The 390 px system test of Assumptions' `[ACK]`.
+
+Until Batch 3 is merged, "Use another date" opens today's start-date form, and an `unknown` year's line has no Recalculate.
+
+**The check before the split** (2026-12-13): PRs #50 and #51 were read, and the decisions, contracts and assumptions this batch relies on were checked against the code at `dc5a4ec22`. They hold, with one hole (next paragraph). What moved since the design was written:
+
+- `Zakah::Report::Year` has `currency`, `status`, `paid?` and `money` beyond its contract, and no `created_at`, `headline?` or `headline_year` yet: 1.5 left them to this batch (PR #50; `app/models/zakah/report/year.rb:9`).
+- The "never asked" query is written twice, in the report as a private yes or no and in the recorder as a list (`app/models/zakah/report.rb:59-61`, `app/models/zakah/year_recorder.rb:165-168`). D9's rule is in the recorder alone (`:218-223`).
+- Line numbers: the families estimate is at `app/helpers/zakah_helper.rb:197-200`, `zakah_gap_action` at `:59-68`, the two old madhab routes at `config/routes.rb:515-516`, and the tool's own query at `app/models/assistant/function/get_zakah.rb:71-82`.
+- The seam test pins `app/views/layouts/application.html.erb` at 1 line, `app/helpers/application_helper.rb` at 6 and `config/routes.rb` at 3 (`test/architecture/zakah_seams_test.rb:10-17`). 2.2's route change keeps the 3, because neither line it touches mentions zakah. 2.7 changes the layout's number.
+
+**PROPOSED, for the owner: one case has none of D1's seven states.** Since PR #50's review, an `unknown` row holds back every later year, not only when it is the newest (`app/models/zakah/report.rb:79-80`; PR #50, "Review notes applied", A1). A user with a row saved `unknown` before this round and a later row after it (Failure modes names the case) has a running cycle that starts at the later row's anniversary. Once that cycle completes its result is due, but no provisional year is listed (`test/models/zakah/report_test.rb:116`). So `year_due` doesn't apply, and neither does any other state. Proposed: the state is `incomplete`, and `blocker` is a new gap, `earlier_year_unknown`, dated with the unknown year's anniversary: "The year due %{date} isn't worked out yet, so later years wait for it." It has no action in this batch; where Batch 3 offers Recalculate on that year, that is its way out. Not picked: an eighth state, which is a card layout for rows only the team round's databases hold; or listing the completed cycle as a provisional year, which would let Mark paid record past an unknown year (Failure modes, what always holds). 2.1 builds it once agreed, and the criteria pass writes it into D1 and Contracts.
+
+**Choices the split made,** beyond what steps 1 and 2 settled:
+
+- **The families estimate is `Zakah::Report#family_food`:** the estimate for the headline year's amount on its anniversary, in `year_due`, and nil in every other state. `zakah_family_food` goes from the helper. Today it is worked out from the running cycle's result (`app/helpers/zakah_helper.rb:198-200`), which in `year_due` can be another year than the one the card leads with.
+- **The hawl step loses its Confirm button** (`app/views/zakah/_hawl.html.erb:67-70`): the card has it (J1). Left in the step, it would confirm a start after a reset while accounts were never asked about, which the card withholds (Contracts, a reset with accounts never asked about). The step keeps its link to the start-date form.
+- **"Never asked" and D9's "left out" are each written once,** where the report and the recorder both call them. 2.1 moves the recorder's two methods; where they live is the builder's.
+- **`Zakah::Calculator.due_amount` becomes public,** for `amount_so_far`: it is the one place the rate and its rounding are applied (`app/models/zakah/calculator.rb:80-83`, `:138`). `result` still projects nothing before the anniversary (`:55-68`).
+- **Records.** ADR-0014 for D1, ADR-0015 for D2, ADR-0016 for D8, ADR-0017 for D9. D10 and D11 get no ADR: the drawer entry is a row of `docs/design-zakah/zakah-in-sure.md`'s seam list, and both are described in the new `docs/design-zakah/the-card.md`. `docs/zakah-rules.md` and `docs/onboarding/zakah.md` lose "desktop only" and describe the one dialog (`docs/zakah-rules.md:96`, `:108`, `:154`; `docs/onboarding/zakah.md:12`, `:20`).
+- **The tests of the drawer entry and the Preferences link go in files with `zakah` in their path,** so the numbers the seam test pins for Sure's own test files don't move (`test/controllers/settings/preferences_controller_test.rb` is pinned at 22).
+- **Approved before the build:** the batch changes what a user sees.
+
+**Left to its criteria pass.** Each is a value or a wording the sections above don't give, found while splitting. The criteria pass puts each to the owner with an example; the recommendation is this session's.
+
+- From Batch 1's spec review: the way out for `missing_amount`, `missing_anniversary` and `outside_calendar_range`, which have no action in `zakah_gap_action` and none in Contracts; and the closing quote mark missing after "which you can't enter yet." in the card's words.
+- **Prices still importing.** Today the card has a pill of its own, "Preparing your price history…", when the import is running and nothing else is to review (`app/views/zakah/_summary.html.erb:16-18`, `config/locales/views/zakah/nisab/en.yml:14-18`). Contracts' table has no such row, so on the visit after the accounts are chosen the card would lead with "Gold price unavailable for this date." Recommended: it stays a form of `incomplete`, with today's pill and message and no action. The report's state and the tool don't change.
+- **What the rest of today's card does in each state:** the net wealth and nisab line with its ask button, the wealth bar, the ring, the "How this amount was calculated" popover and the "first year only" line (`app/views/zakah/_summary.html.erb:27-31`, `:53-78`, `:86-88`, `:115-121`). Contracts say the card "keeps today's `DS::Card`, pill, headline and lines". In `year_due` for a recorded year they describe the running cycle, not the year in the headline: Example A's card would say $500.00 over a net of $30,000.00. Recommended: in `year_due` the figures and the popover come from the headline year (its record once it has one), and the ring shows only in `hawl_running`.
+- **A completed hawl below nisab on its anniversary, not recorded yet.** The result is `below_nisab` (`app/models/zakah/calculator.rb:72`), valued on the anniversary, so "%{amount} below nisab" and "Your hawl starts the day…" would speak of that day, not today. It lasts until the job records the year, or longer while an account was never asked about (D5).
+- **`hawl_running` when today's net is unknown or below nisab.** `amount_so_far` is nil (Contracts), so "So far: %{amount}" has nothing to print. Recommended: the sentence ends after the date, and the steps below still show what is to review.
+- **What "Counting %{count} accounts" counts:** every ticked account, debts and exempt ones included, as a record's `accounts` does (PR #50), or only those that add to the total.
+- **Where the 28 days are measured:** `created_at` is a time and `today` a date in the family's zone. D2's Confirmed by leaves the number's test to this pass.
+- **The madhab dialog's own words.** Its title is "Your own rules" and it asks for a name (`config/locales/views/zakah/en.yml:21-47`, `app/views/zakah/custom_madhabs/edit.html.erb:12`). Contracts keep its link, its presets, its save button and its notices, and say nothing of the title, the name field when a named madhab is stored, or which of the two notices shows ("Madhab saved." or "Your rules are saved.").
+
+#### 2.1 The report names the state and its facts (created at approval)
+
+- **Needs:** none
+- **Reserves:** ADR-0014, ADR-0015.
+- **Read first:**
+  - `Zakah::Report` (`app/models/zakah/report.rb`): `#years`, `#provisional_year` (`:79-85`) and `#needs_recording?` (`:43-49`); `Zakah::Report::Year` (`app/models/zakah/report/year.rb`).
+  - `Zakah::Calculator.result` (`app/models/zakah/calculator.rb:57-77`): which hawl and comparison give each result. `Zakah::Hawl::Status` and `Drop` (`app/models/zakah/hawl.rb:6-16`).
+  - `Zakah::NetWealth::NO_ACCOUNTS_CHOSEN` (`app/models/zakah/net_wealth.rb:9`, `:127`).
+  - `test/models/zakah/report_test.rb` and `test/support/zakah_walk_test_helper.rb`: the seeds of Batch 1's examples.
+- **Don't:**
+  - Write a zakah table, or take the lock (Failure modes).
+  - Add a state, a column or a stored mark: the seven states and the facts are worked out on the read (D1, D8, D9).
+  - Change a view. The card reads its old locals until 2.4.
+- **Files:**
+  - `app/models/zakah/report.rb` (change): `state`, in D1's order; `headline_year`; `days_left`, `amount_to_nisab`, `amount_so_far` and `blocker`; `madhab_name`, `counted_accounts_count`, `never_asked_accounts` and `left_out_accounts` (Contracts, `Zakah::Report`); `family_food` (the split's choices). `needs_recording?` reads the public `never_asked_accounts`. The case with no state, as PROPOSED above, once the owner has answered.
+  - `app/models/zakah/report/year.rb` (change): `created_at`, nil for a provisional year, and `headline?`: provisional, or recorded less than 28 days ago (D2).
+  - `app/models/zakah/calculator.rb` (change): `due_amount` is public.
+  - `app/models/zakah/year_recorder.rb` (change): it calls the shared "never asked" query and the shared D9 rule in place of its own (`:165-168`, `:218-223`).
+  - `test/models/zakah/report_test.rb` (change); `test/models/zakah/calculator_test.rb` (change) if `due_amount` gets a test of its own.
+  - `docs/adr-zakah/ADR-0014-*.md`, `ADR-0015-*.md`, `docs/design-zakah/the-card.md` (create); `docs/design-zakah/README.md` (change): the index line.
+- **Criteria:** set in the criteria pass
+- **Decisions built:** D1; D2, the 28 days; D9, "Left out" worked out from ticks and rulings; `project.md` D4, the families estimate through the report.
+- **Records:** ADR-0014 for D1, ADR-0015 for D2 (the queueing Batch 1 built, and the 28 days). Creates `docs/design-zakah/the-card.md`: the states, their order, and each fact the report gives.
+- **Check:** `test/models/zakah/report_test.rb`, `test/models/zakah/year_recorder_test.rb`, `test/models/zakah/calculator_test.rb`.
+
+#### 2.2 One dialog chooses the madhab (created at approval)
+
+- **Needs:** none
+- **Reserves:** ADR-0016.
+- **Read first:**
+  - `Zakah::CustomMadhabsController` and `app/views/zakah/custom_madhabs/edit.html.erb`: the dialog as it is, with "Start from" filling the three choices (`app/javascript/controllers/zakah_custom_rules_controller.js`).
+  - `Zakah::Madhabs::Custom.choices_of` (`app/models/zakah/madhabs/custom.rb:19-24`) and `ZakahSetting#custom_choices` (`app/models/zakah_setting.rb:18-21`).
+- **Don't:**
+  - Add a column, or a mark that the user chose (D8).
+  - Rename the columns `custom_madhab_name` and `custom_rules`, or the params the form posts (Contracts, Routes).
+  - Add a second picker for the named madhabs (D8, Rejected).
+- **Files:**
+  - `config/routes.rb` (change): `resource :madhab, only: %i[edit update]`; the `custom_madhab` line goes (`:515-516`).
+  - `app/controllers/zakah/madhabs_controller.rb` (change): the dialog's `edit` and `update`. On save, three choices equal to a madhab's store that madhab, and anything else stores `custom` (D8).
+  - `app/controllers/zakah/custom_madhabs_controller.rb` (delete)
+  - `app/views/zakah/custom_madhabs/edit.html.erb` (delete), `app/views/zakah/madhabs/edit.html.erb` (create): the same dialog, posting to `zakah_madhab_path`.
+  - `config/locales/views/zakah/en.yml` (change): the keys under `zakah.custom_madhabs` move under `zakah.madhabs` (`:21-47`, `:130-140`).
+  - `app/helpers/zakah_helper.rb` (change): the option label's keys (`:166-170`).
+  - `app/views/zakah/show.html.erb` (change): "Choose my madhab" links to `edit_zakah_madhab_path` (`:9`).
+  - `app/javascript/controllers/zakah_custom_rules_controller.js` (change) only if a field's name changes.
+  - `test/controllers/zakah/madhabs_controller_test.rb` (change): rewritten for the dialog; `test/controllers/zakah/custom_madhabs_controller_test.rb` (delete); `test/controllers/zakah_controller_test.rb` (change): the link's path (`:119`).
+  - `docs/adr-zakah/ADR-0016-*.md` (create); `docs/zakah-rules.md` (`:96`, `:108`) and `docs/onboarding/zakah.md` (`:20` on) (change).
+- **Criteria:** set in the criteria pass
+- **Decisions built:** D8, the dialog and what it stores (2.5 builds the card's madhab line).
+- **Records:** ADR-0016 for D8; the two docs above.
+- **Check:** `test/controllers/zakah/madhabs_controller_test.rb`, `test/controllers/zakah_controller_test.rb`, `test/models/zakah_setting_test.rb`, `test/architecture/zakah_seams_test.rb`.
+
+#### 2.3 The assistant's tool reads the report alone (created at approval)
+
+- **Needs:** 2.1
+- **Reserves:** none
+- **Read first:** `Assistant::Function::GetZakah` (`app/models/assistant/function/get_zakah.rb`) and its test; Contracts, The assistant's tool.
+- **Don't:**
+  - Work anything out in the tool: every new field is one of the report's (`project.md` D4).
+  - Keep `status`, `due` or `net_minus_nisab` beside their replacements (Contracts).
+  - Change `app/models/assistant.rb`: the tool's place in the list is a pinned seam.
+- **Files:**
+  - `app/models/assistant/function/get_zakah.rb` (change): the output and the description's three sentences, as Contracts give them. Its query for unticked accounts goes (`:71-82`), and the madhab's name comes from the report (`:53-57`).
+  - `app/models/zakah/report.rb` (change): `difference_from_nisab` goes; only the tool read it (`:20-22`, `get_zakah.rb:43`).
+  - `test/models/assistant/function/get_zakah_test.rb` (change)
+  - `docs/design-zakah/the-card.md` (change): the tool's fields.
+- **Criteria:** set in the criteria pass
+- **Decisions built:** `project.md` D4, the tool reads only the report; J2, the same state and days left as the card.
+- **Records:** the design doc.
+- **Check:** `test/models/assistant/function/get_zakah_test.rb`, `test/models/assistant_test.rb`, `test/models/zakah/report_test.rb`.
+
+#### 2.4 The card's seven states (created at approval)
+
+- **Needs:** 2.1, 2.2 (the dialog `setup`'s first step opens). Built after 2.3, which changes the same design doc.
+- **Reserves:** none
+- **Read first:**
+  - `app/views/zakah/_summary.html.erb`: the `DS::Card`, pill, headline and lines to keep (Contracts).
+  - Contracts, The card's words: the table of states, and the ask button's table.
+  - `app/views/zakah/_history.html.erb:34-36`: Mark as paid as a link that opens the dialog. `app/views/zakah/_hawl.html.erb:67-72`: Confirm as a `PATCH` button, and the link to the start-date form.
+- **Don't:**
+  - Work out in the view what the report gives: the card is drawn from the report alone (Design, The card and what it links to).
+  - Draw a new shape (Contracts: no mockup).
+  - Rework the five steps (Non-goals). The hawl step loses its Confirm button and nothing else.
+  - Build the lines every state shows, or the other unpaid years' lines: 2.5.
+- **Files:**
+  - `app/views/zakah/_summary.html.erb` (change): one pill, headline, text and action per state, from the report (Contracts, the table). `setup`'s three steps, `start_found`'s Confirm and "Use another date", `year_due`'s Mark as paid for the headline year, `reset`'s two endings, and `incomplete`'s blocker with "%{count} more to review".
+  - `app/views/zakah/show.html.erb` (change): the card is given the report.
+  - `app/views/zakah/_family_food.html.erb`, `app/helpers/zakah_helper.rb` (change): the estimate is `report.family_food`; `zakah_family_food` goes, and so does what only the old card used.
+  - `app/views/zakah/_hawl.html.erb` (change): the Confirm button goes (`:67-70`).
+  - `config/locales/views/zakah/en.yml` (change): the words of each state under `zakah.summary`, and the question of each state under `zakah.ask`; `ask.result` and the old card's keys go.
+  - `test/views/zakah/summary_test.rb` (change): rewritten around a report in each state.
+  - `test/controllers/zakah_controller_test.rb` (`:56`, `:443-444`, `:624`, `:919`), `test/views/zakah/hawl_test.rb` (`:42`), `test/system/zakah_test.rb` (`:36`, `:54-56`, `:113`) (change): the lines that assert the old card's review links and the step's Confirm button.
+  - `docs/design-zakah/the-card.md` (change)
+- **Criteria:** set in the criteria pass
+- **Decisions built:** J1's table; D1 and D2's 28 days, as the card shows them; J2, the ask button by state.
+- **Records:** the design doc.
+- **Check:** `test/views/zakah/summary_test.rb`, `test/views/zakah/hawl_test.rb`, `test/controllers/zakah_controller_test.rb`, `test/helpers/zakah_helper_test.rb`, `test/system/zakah_test.rb` (selenium).
+
+#### 2.5 What every state shows: the answers behind the figure, and the other unpaid years (created at approval)
+
+- **Needs:** 2.4
+- **Reserves:** none
+- **Read first:** Contracts, The card's words, from "In every state but `setup`" to the reset with accounts never asked about; `app/views/zakah/_history.html.erb:34-36`.
+- **Don't:**
+  - Hide a due year's line, or enforce an order of payment (Non-goals; Already decided).
+  - Offer Confirm after a reset while an account was never asked about (Contracts).
+- **Files:**
+  - `app/views/zakah/_summary.html.erb` (change), or a partial it renders: the four lines (the madhab with Change, the accounts counted, the accounts new since with Review accounts, Left out), in every state but `setup`. Each unpaid due year that isn't the headline, newest first, with Mark as paid, in every state. The reset's text and its withheld Confirm when accounts were never asked about.
+  - `config/locales/views/zakah/en.yml` (change)
+  - `test/views/zakah/summary_test.rb`, `test/controllers/zakah_controller_test.rb` (change)
+  - `docs/design-zakah/the-card.md` (change)
+- **Criteria:** set in the criteria pass
+- **Decisions built:** J1, what every state names; J4, accounts never asked about named on the card, and "Left out: X"; D8, the madhab line.
+- **Records:** the design doc.
+- **Check:** `test/views/zakah/summary_test.rb`, `test/controllers/zakah_controller_test.rb`.
+
+#### 2.6 A blocker's way out, and the hawl rule in the madhab's words (created at approval)
+
+- **Needs:** 2.4 (the card's `incomplete` action). Built after 2.5, which changes the same partial.
+- **Reserves:** ADR-0017.
+- **Read first:**
+  - `zakah_gap_action` (`app/helpers/zakah_helper.rb:59-68`) and `app/views/zakah/_gaps.html.erb`, which draws an action as a link. `app/views/zakah/_hawl.html.erb:68-69`: a `DS::Button` that sends a `PATCH` with params.
+  - `account_answers` (`app/controllers/concerns/zakah_account_form.rb:5-9`) and `Zakah::AccountsController#update` (`app/controllers/zakah/accounts_controller.rb:12-24`): the form saves the accounts it is sent, one included.
+  - `test/helpers/zakah_helper_test.rb:17-26`: two tests that assert today's missing actions.
+- **Don't:**
+  - Add a column or a flag for "left out" (D9).
+  - Give a missing price an action (Contracts).
+  - Touch another account's answers when one is left out.
+- **Files:**
+  - `app/helpers/zakah_helper.rb` (change): "Leave it out" for `needs_review` and `needs_gold_weight`, in place of "View account"; the debts form for `missing_debt_offset`; the start-date form for `hawl_history_limit` and `hawl_day_unknown` (Contracts, The blocker's way out).
+  - `app/views/zakah/_gaps.html.erb`, `app/views/zakah/_summary.html.erb` (change): an action that posts is drawn as a button, in the step and as `incomplete`'s action on the card.
+  - `config/locales/views/zakah/en.yml` (change): the two messages' new words (`:92-93`), and the action's label.
+  - `app/views/zakah/_hawl.html.erb` (`:3`), `config/locales/views/zakah/hawl/en.yml` (`:16`) (change): the hawl's explanation, one text per break rule (Contracts, Elsewhere).
+  - `test/helpers/zakah_helper_test.rb`, `test/views/zakah/gaps_test.rb`, `test/views/zakah/hawl_test.rb` (`:21`), `test/views/zakah/summary_test.rb`, `test/controllers/zakah/accounts_controller_test.rb` (change)
+  - `docs/adr-zakah/ADR-0017-*.md` (create); `docs/design-zakah/the-card.md` (change)
+- **Criteria:** set in the criteria pass
+- **Decisions built:** D9, "Leave it out" unticks the account; J4, an account the app can't rule on can be left out, and the hawl rule as the user's madhab applies it; J1, the incomplete state's way out.
+- **Records:** ADR-0017 for D9; the design doc.
+- **Check:** the five test files named above.
+
+#### 2.7 Reaching the page: the phone's drawer and the Preferences link (created at approval)
+
+- **Needs:** 2.6 (the 390 px test reads the finished card)
+- **Reserves:** none
+- **Read first:**
+  - The drawer in `app/views/layouts/application.html.erb:37-52`, and `zakah_nav_item` with its gate (`app/helpers/application_helper.rb:179-196`). The bottom bar leaves out a `desktop_only` item (`application.html.erb:236`).
+  - `test/architecture/zakah_seams_test.rb` and `docs/design-zakah/zakah-in-sure.md`, "Changing the list".
+  - `test/system/zakah_test.rb:19-36`: turning zakah on in Preferences, in a browser. The owner's `journey-design/phone/`: the system test that measured the card at 390 px.
+- **Don't:**
+  - Add a bottom-bar entry, or give `_nav_item.html.erb` an option (D10 and D2, Rejected).
+  - Redirect after the toggle, or change `Settings::PreferencesController` (D11).
+  - Put a test in one of Sure's own test files (the split's choices).
+- **Files:**
+  - `app/views/layouts/application.html.erb` (change): the zakah item, with its gate, at the top of the drawer (D10).
+  - `app/helpers/application_helper.rb` (change) only if its comment stops being true (`:179-182` says desktop only).
+  - `test/architecture/zakah_seams_test.rb`, `docs/design-zakah/zakah-in-sure.md` (change): the layout's number, and the helper's if it changed, in `SEAMS` and in the list, with a row for the drawer entry.
+  - `app/views/settings/preferences/_zakah.html.erb`, `config/locales/views/zakah/en.yml` (change): "Open the Zakah page", to `zakah_path`, once the toggle is on (Contracts, Elsewhere).
+  - `test/system/zakah_test.rb` (change): at 390 x 844 the card doesn't scroll sideways and the drawer's entry opens the page (Assumptions, `[ACK]`); Preferences shows the link once zakah is on.
+  - `docs/onboarding/zakah.md` (`:12`), `docs/zakah-rules.md` (`:154`), `docs/design-zakah/the-card.md` (change)
+- **Criteria:** set in the criteria pass
+- **Decisions built:** D10; D11; J5.
+- **Records:** the seam list and the design doc; no ADR (the split's choices).
+- **Check:** `test/architecture/zakah_seams_test.rb`, `test/system/zakah_test.rb` (selenium), and `test/controllers/settings/preferences_controller_test.rb`, which passes with no edit.
 
 ### Batch 3: A recorded year can be corrected
 
