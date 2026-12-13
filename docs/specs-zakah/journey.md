@@ -2,7 +2,7 @@
 
 Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 4's criteria drafted on 2026-12-13, waiting for the owner. Line numbers were read at `c62d1dd3f`.
 
-**Spec review of Batch 1, 2026-12-13, in progress.** Fifteen changes are marked `[PROPOSED 1]` to `[PROPOSED 15]` where they apply, and wait for the owner. The two reports, and the check of each finding, are in the owner's `audits/2026-12-13-journey-batch-1-*.md`.
+The design was reviewed with Batch 1 on 2026-12-13 at `3ba0f89ec`, and the owner agreed the review's changes the same day; the reports, and how each finding was settled, are in the owner's `audits/2026-12-13-journey-batch-1-*.md`.
 
 ## Problem
 
@@ -618,7 +618,7 @@ Four batches, one PR each.
 
 ### Batch 1: A completed year is recorded once, with what counted, and paid on a date
 
-- **Status:** Criteria
+- **Status:** Reviewed
 - **Parent issue:** -
 - **Planned at:** `c62d1dd3f` (`main`; the spec branch changes no app code)
 - **Order:** 1.1 and 1.2 in parallel. Then 1.3, which needs only 1.1. Then 1.4, 1.5 and 1.6, in turn.
@@ -633,7 +633,7 @@ Until Batch 3 is merged, the start-date form is today's: saving another start, o
 
 #### Criteria
 
-Agreed by the owner on 2026-12-13, with the four points they settled: what `days.total` counts (Contracts, the record), the running cycle while the newest row is `unknown` (Contracts, `Zakah::Report`), a payment posted for a `nothing_due` year (Failure modes), and 1.4 filling `left_out`.
+Agreed by the owner on 2026-12-13, with the four points they settled: what `days.total` counts (Contracts, the record), the running cycle while the newest row is `unknown` (Contracts, `Zakah::Report`), a payment posted for a `nothing_due` year (Failure modes), and 1.4 filling `left_out`. The spec review changed Example F and AC8, and added cases to AC15, AC22, AC28, AC30 and AC33, agreed by the owner on 2026-12-13.
 
 **The examples** the criteria use. Dates are in the family's time zone and amounts in USD. Unless an example says otherwise, gold is 100 a gram and silver 1 a gram on every day, so the nisab is 595; the madhab is Maliki; and every visible account has an answer in the accounts form.
 
