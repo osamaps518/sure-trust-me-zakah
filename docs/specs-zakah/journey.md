@@ -1,6 +1,6 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions written and waiting for his yes. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Line numbers were read at `c62d1dd3f`.
 
 ## Problem
 

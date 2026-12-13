@@ -309,7 +309,7 @@ None is open for the project. The owner agreed on 2026-12-12 to five of the six 
 
    The first goes wrong when a date after the anniversary means the year never happened, for example when an account took Sure's default opening date of two years back (`app/models/account/opening_balance_manager.rb:68-75`). The answer also has to say what a date before a paid year's anniversary does, and what happens when the start changes while a year's prices are still importing, when the service doesn't record (D6).
 
-   Answered in part on 2026-12-12: the form asks (`journey.md`, Already decided). What each of the user's answers does to the years is `journey.md` D7, waiting for the owner's yes.
+   Answered in part on 2026-12-12: the form asks (`journey.md`, Already decided). What each of the user's answers does to the years is `journey.md` D7, agreed on 2026-12-13.
 
 ## Features
 
