@@ -38,6 +38,11 @@
           </div>
         </div>
 
+        <% reason = zakah_record_reason(year.record) if year.outcome == :unknown %>
+        <% if reason %>
+          <p class="text-xs text-secondary" data-zakah-year-reason><%= reason %></p>
+        <% end %>
+
         <% if year.unchecked_days.to_i.positive? %>
           <p class="text-xs text-secondary" data-zakah-unchecked-days>
             <%= t("zakah.history.unchecked_days", count: year.unchecked_days, total: year.total_days) %>
@@ -53,11 +58,11 @@
                                            value: custom ? rules["name"] || t("zakah.madhabs.default_custom_name") : zakah_madhab_name(rules["madhab"])) %>
               <% { nisab: year.record.dig("nisab", "threshold"), net: year.record.dig("figures", "net") }.each do |key, amount| %>
                 <%= render DS::DetailRow.new(label: t("zakah.history.record.#{key}"), value_class: "tabular-nums privacy-sensitive",
-                                             value: amount ? format_money(year.money(amount)) : t("zakah.unknown_amount")) %>
+                                             value: zakah_amount(year.money(amount))) %>
               <% end %>
               <% (year.record["accounts"] || []).each do |line| %>
                 <%= render DS::DetailRow.new(label: line["name"], value_class: "tabular-nums privacy-sensitive",
-                                             value: line["value"] ? format_money(year.money(line["value"])) : t("zakah.unknown_amount"),
+                                             value: zakah_amount(year.money(line["value"])),
                                              data: { zakah_record_account: true }) %>
               <% end %>
             </dl>

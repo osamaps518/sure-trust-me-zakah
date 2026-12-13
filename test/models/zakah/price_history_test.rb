@@ -239,7 +239,7 @@ class Zakah::PriceHistoryTest < ActiveSupport::TestCase
       .returns(false).then.raises(ActiveJob::EnqueueError).then.returns(Zakah::PriceHistoryImportJob.new)
 
     2.times do
-      assert_equal prices, history.import_if_missing
+      assert_equal prices(missing: true), history.import_if_missing
     end
     assert history.import_if_missing.importing
   end
@@ -305,10 +305,13 @@ class Zakah::PriceHistoryTest < ActiveSupport::TestCase
 
     travel 1.hour
     assert_no_enqueued_jobs do
-      assert_equal prices(retry_at: asked_at + Zakah::PriceHistory::RETRY_AFTER), history.import_range_if_missing(year)
+      assert_equal prices(retry_at: asked_at + 6.hours), history.import_range_if_missing(year)
     end
 
-    travel_to asked_at + Zakah::PriceHistory::RETRY_AFTER + 1.second
+    travel_to asked_at + 6.hours - 1.second
+    assert_no_enqueued_jobs { history.import_range_if_missing(year) }
+
+    travel_to asked_at + 6.hours + 1.second
     assert_range_imports([ year_import("XAU"), year_import("XAG") ]) { assert history.import_range_if_missing(year).importing }
   end
 
@@ -316,7 +319,7 @@ class Zakah::PriceHistoryTest < ActiveSupport::TestCase
     freeze_time
     ExchangeRate.stubs(:import_provider_rates).returns(0)
 
-    assert_no_enqueued_jobs { assert_equal prices, history.range_status(year) }
+    assert_no_enqueued_jobs { assert_equal prices(missing: true), history.range_status(year) }
     assert_range_imports([ year_import("XAU"), year_import("XAG") ]) { history.import_range_if_missing(year) }
     assert_no_enqueued_jobs { assert_equal prices(importing: true), history.range_status(year) }
 
@@ -365,7 +368,8 @@ class Zakah::PriceHistoryTest < ActiveSupport::TestCase
       Zakah::PriceHistory.new(Zakah::NetWealth.new(user), today: @today, **dates)
     end
 
-    def prices(**attributes) = Zakah::PriceHistory::Status.new(**attributes)
+    # The Status, missing a price whenever it is importing or waiting to retry.
+    def prices(**attributes) = Zakah::PriceHistory::Status.new(missing: attributes.any?, **attributes)
 
     def rate(code, date) = ExchangeRate.create!(from_currency: code, to_currency: @currency, date: date, rate: 2)
 

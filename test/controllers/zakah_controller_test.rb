@@ -598,6 +598,8 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
 
     assert_enqueued_jobs(1, only: Zakah::RecordYearsJob) do
       get zakah_path, headers: { "X-Sec-Purpose" => "prefetch" }
+    end
+    assert_no_enqueued_jobs(only: Zakah::RecordYearsJob) do
       get zakah_path
     end
   end

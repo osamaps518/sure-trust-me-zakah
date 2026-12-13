@@ -29,7 +29,8 @@ class Zakah::Report
 
   # The completed years as Zakah::Report::Year, newest first: the recorded
   # rows, and above them the oldest completed year with no row, worked out on
-  # the read, unless the newest row is unknown (project.md D6).
+  # the read, unless a row is unknown (project.md D6). The rows are read once,
+  # and the running cycle walks from the same read.
   def years = @years ||= [ provisional_year, *rows.map { |row| Year.recorded(row) } ].compact
 
   def calendar = @calendar ||= Zakah::Calendar.for(rules.hawl.value.fetch(:calendar))
@@ -65,16 +66,18 @@ class Zakah::Report
       row = rows.select(&:outcome_unknown?).last
       return provisional_year&.then { |year| year.start_on..year.anniversary_on } unless row
 
-      start_on = row.start_on || Zakah::Hawl.new(user, net_wealth: @net_wealth, saved_before: row.anniversary_on).saved_start_on
+      start_on = row.start_on || Zakah::Hawl.new(user, net_wealth: @net_wealth, saved_before: row.anniversary_on,
+                                                       saved_years: rows).saved_start_on
       start_on..row.anniversary_on if start_on && start_on < row.anniversary_on
     end
 
     def newest_unknown_row = rows.first&.outcome_unknown? ? rows.first : nil
 
     # The running cycle's year once it has completed from a confirmed start:
-    # the oldest with no row, as the walk starts after the latest row.
+    # the oldest with no row, as the walk starts after the latest row. None
+    # while any row is unknown, as nothing is recorded after it.
     def provisional_year
-      return if newest_unknown_row || !hawl.complete
+      return if rows.any?(&:outcome_unknown?) || !hawl.complete
 
       Year.new(anniversary_on: hawl.anniversary_on, start_on: hawl.confirmed_start_on,
                outcome: Zakah::YearRecorder::OUTCOMES.fetch(result.status).to_sym, due: result.due, paid_on: nil,
@@ -91,7 +94,7 @@ class Zakah::Report
     end
 
     def evaluate
-      walk = Zakah::Hawl.new(user, net_wealth: @net_wealth, **walk_options)
+      walk = Zakah::Hawl.new(user, net_wealth: @net_wealth, saved_years: rows, **walk_options)
       if @import_prices
         @prices = Zakah::PriceHistory.new(@net_wealth, today: today,
                                           valued_on: [ walk.saved_anniversary_on || today, today ].min,

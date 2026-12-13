@@ -13,6 +13,7 @@ class Zakah::PaymentsController < ApplicationController
   # Records the year first if it has no row (Zakah::YearRecorder), then marks
   # it paid on paid_on, only while its amount is still expected_due.
   def create
+    paid_on, expected_due = payment
     year = Zakah::YearRecorder.new(Current.user).record_for_payment(@year.anniversary_on)
     raise ActiveRecord::RecordNotFound if year.nil? || (year.is_a?(ZakahYear) && year.outcome_nothing_due?)
     return redirect_to(zakah_path, alert: cant_be_worked_out(year)) unless year.is_a?(ZakahYear) && year.outcome_due?
@@ -44,30 +45,23 @@ class Zakah::PaymentsController < ApplicationController
       raise ActiveRecord::RecordNotFound if @year.nil? || @year.outcome == :nothing_due
     end
 
-    def paid_on
-      Date.iso8601(params.require(:paid_on))
-    rescue Date::Error
+    # paid_on as a Date and expected_due as a BigDecimal, read before anything
+    # is recorded. A missing, non-scalar or malformed field answers 400.
+    def payment
+      paid_on, expected_due = params.expect(:paid_on, :expected_due)
+      [ Date.iso8601(paid_on), BigDecimal(expected_due) ]
+    rescue ArgumentError, TypeError
       raise ActionController::BadRequest
     end
-
-    def expected_due = params.require(:expected_due).to_d
 
     # Why the year (a ZakahYear recorded as unknown, or the recorder's Stop)
     # can't be paid: the record's first gap, or the prices still importing.
     def cant_be_worked_out(year)
       reason = if year.is_a?(ZakahYear)
-        gap_message(year.record.dig("gaps", 0))
+        helpers.zakah_record_reason(year.record)
       elsif year.reason == :prices_importing
         t(".prices_importing")
       end
       [ t(".unknown"), reason ].compact.join(" ")
-    end
-
-    def gap_message(gap)
-      return unless gap
-
-      on = gap["on"] && helpers.format_date(Date.iso8601(gap["on"]))
-      metal = gap["metal"] && t("zakah.metals.#{gap["metal"]}")
-      t("zakah.gaps.#{gap["reason"]}", account: gap["account"], metal: metal, date: on)
     end
 end

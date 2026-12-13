@@ -71,7 +71,7 @@ class Zakah::YearRecorderTest < ActiveSupport::TestCase
 
     assert_equal [ [ HAWL_ANNIVERSARY_ON, HAWL_START_ON, 500 ], [ Date.new(2027, 6, 6), HAWL_ANNIVERSARY_ON, 750 ] ],
                  result.years.map { |year| [ year.anniversary_on, year.start_on, year.due_amount ] }
-    assert_equal result.years.map(&:id), @user.zakah_years.order(:created_at).ids
+    assert_equal result.years.map(&:id), @user.zakah_years.order(:anniversary_on).ids
     assert_equal "30000.00", @user.zakah_years.find_by!(anniversary_on: Date.new(2027, 6, 6)).record.dig("figures", "net")
     assert_nil result.stop
   end
@@ -189,6 +189,51 @@ class Zakah::YearRecorderTest < ActiveSupport::TestCase
 
     assert_equal [ year ], @user.zakah_years.to_a
     assert_equal :unknown, result.stop.reason
+  end
+
+  test "an unknown year saved before the record holds back every later year, and the paid year after it stays" do
+    seed_example_a(today: Date.new(2027, 6, 7))
+    unknown = ZakahYear.create!(user: @user, anniversary_on: HAWL_START_ON, outcome: "unknown")
+    paid = ZakahYear.create!(user: @user, anniversary_on: HAWL_ANNIVERSARY_ON, outcome: "due", due_amount: 500, currency: "USD",
+                             paid_on: HAWL_TODAY)
+
+    result = record_pending
+
+    assert_equal :unknown, result.stop.reason
+    assert_equal unknown, result.stop.year
+    assert_equal [ unknown, paid ], @user.zakah_years.order(:anniversary_on).to_a
+    assert_equal paid, record_for_payment(HAWL_ANNIVERSARY_ON)
+    assert_equal :unknown, record_for_payment(Date.new(2027, 6, 6)).reason
+    assert_equal 2, ZakahYear.count
+  end
+
+  test "a year whose import couldn't be queued is not recorded, and the next run asks for it again" do
+    seed_example_f
+    Zakah::PriceHistoryImportJob.stubs(:perform_later).raises(StandardError, "queue unavailable")
+
+    result = record_pending
+
+    assert_equal :prices_importing, result.stop.reason
+    assert_equal 0, ZakahYear.count
+
+    Zakah::PriceHistoryImportJob.unstub(:perform_later)
+
+    assert Zakah::Report.new(@user).needs_recording?
+    assert_equal :prices_importing, assert_year_imported(%w[XAG]) { record_pending }.stop.reason
+  end
+
+  test "the record's amounts are decimal strings with a point, whatever the locale" do
+    travel_to_family_day(@user, HAWL_TODAY)
+    seed_checking_balances(@user, HAWL_START_ON - 1 => 400, HAWL_START_ON => 10_000,
+                                  HAWL_ANNIVERSARY_ON => BigDecimal("20000.50"), HAWL_TODAY => 30_000)
+    seed_metal_quotes(HAWL_TODAY - 1.year, HAWL_TODAY)
+    confirm_start
+
+    I18n.with_locale(:de) { record_pending }
+
+    net = @user.zakah_years.sole.record.dig("figures", "net")
+    assert_equal "20000.50", net
+    assert_equal Money.new(BigDecimal("20000.50"), "USD"), Zakah::Report.new(@user).years.sole.money(net)
   end
 
   test "re-checking an unknown year that now gives an amount makes it due, keeping when it was recorded" do

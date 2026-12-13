@@ -45,11 +45,14 @@ class Zakah::Hawl
   # start_on: walk from this start, in place of the stored one and the saved
   # years', so a recorded year is walked again from its own start
   # (Zakah::YearRecorder).
-  def initialize(user, net_wealth: nil, saved_before: nil, start_on: nil)
+  # saved_years: the user's ZakahYear rows, already read, in place of reading
+  # them again, so a reader lists and walks the same years (Zakah::Report).
+  def initialize(user, net_wealth: nil, saved_before: nil, start_on: nil, saved_years: nil)
     @user = user
     @net_wealth = net_wealth
     @saved_before = saved_before
     @start_on = start_on
+    @saved_years = saved_years
   end
 
   # The start given to the walk; else the confirmed start, or the anniversary
@@ -62,7 +65,7 @@ class Zakah::Hawl
     return @start_on if @start_on
     return if setting.hawl_confirmed_at.blank?
 
-    start_on = [ setting.hawl_start_on, last_year_on ].compact.max
+    start_on = [ setting.hawl_start_on, *latest_anniversaries.values ].compact.max
     start_on unless lost_anniversary_on && lost_anniversary_on >= start_on
   end
 
@@ -100,17 +103,15 @@ class Zakah::Hawl
   private
     def setting = @setting ||= user.zakah_setting_or_default
 
-    def last_year_on = latest_anniversaries.except("nothing_due").values.max
-
     # The latest saved year with nothing due, whose anniversary was lost.
     def lost_anniversary_on = latest_anniversaries["nothing_due"]
 
+    # The latest anniversary saved with each outcome, before saved_before if
+    # given.
     def latest_anniversaries
-      @latest_anniversaries ||= begin
-        years = user.zakah_years
-        years = years.where(anniversary_on: ...@saved_before) if @saved_before
-        years.group(:outcome).maximum(:anniversary_on)
-      end
+      @latest_anniversaries ||= (@saved_years || user.zakah_years.select(:outcome, :anniversary_on))
+        .select { |year| @saved_before.nil? || year.anniversary_on < @saved_before }
+        .group_by(&:outcome).transform_values { |years| years.map(&:anniversary_on).max }
     end
 
     def net_wealth = @net_wealth ||= Zakah::NetWealth.new(user)

@@ -26,7 +26,7 @@ class Zakah::YearRecorder
   # Re-checks each year recorded as unknown, then records each completed year
   # with no row, oldest first, until none is left or one stops it: its prices
   # are missing (docs/adr-zakah/ADR-0010), an account was never asked about
-  # (docs/adr-zakah/ADR-0011), or the newest row is unknown. Never removes a
+  # (docs/adr-zakah/ADR-0011), or a row is still unknown. Never removes a
   # row.
   def record_pending
     Time.use_zone(user.family.resolved_time_zone) do
@@ -40,10 +40,10 @@ class Zakah::YearRecorder
   # For Mark paid: the row of the completed year that ends on anniversary_on,
   # recorded first if it has none. Doesn't wait for accounts never asked
   # about, and lists them in the record (docs/adr-zakah/ADR-0011); waits for
-  # prices only while their import runs, then counts the days still missing
-  # as unchecked (docs/adr-zakah/ADR-0010). Returns the row; a Stop
-  # (:prices_importing, or :unknown when the newest row is unknown); or nil
-  # when no completed year with no row ends on that date.
+  # prices only while their import runs or couldn't be queued, then counts
+  # the days still missing as unchecked (docs/adr-zakah/ADR-0010). Returns the row; a Stop
+  # (:prices_importing, or :unknown while a row is unknown); or nil when no
+  # completed year with no row ends on that date.
   def record_for_payment(anniversary_on)
     Time.use_zone(user.family.resolved_time_zone) do
       @today = Date.current
@@ -115,11 +115,11 @@ class Zakah::YearRecorder
     end
 
     # The next completed year with no row (the one ending on anniversary_on,
-    # if given), saved; a Stop; or nil when there is none. paying: as
-    # assess takes it.
+    # if given), saved; a Stop, :unknown with the oldest unknown row while
+    # there is one; or nil when there is none. paying: as assess takes it.
     def record_next(anniversary_on: nil, paying: false)
-      newest = user.zakah_years.order(:anniversary_on).last
-      return Stop.new(reason: :unknown, year: newest) if newest&.outcome_unknown?
+      unknown = user.zakah_years.outcome_unknown.order(:anniversary_on).first
+      return Stop.new(reason: :unknown, year: unknown) if unknown
 
       outcome = assess({}, anniversary_on: anniversary_on, paying: paying)
       outcome.is_a?(Hash) ? user.zakah_years.create!(outcome) : outcome
@@ -145,12 +145,13 @@ class Zakah::YearRecorder
       attributes_for(status, net_wealth) if status.complete && status.confirmed_start_on == start_on
     end
 
-    # Imports the year's prices if any day has none. Waits while the import
-    # runs, and once it has run until its retry is due, unless paying
-    # (docs/adr-zakah/ADR-0010).
+    # Imports the year's prices if any day has none, and waits while any day
+    # still has none. Paying waits only while the import runs, or when none
+    # could be asked for (docs/adr-zakah/ADR-0010).
     def wait_for_prices(net_wealth, year, paying:)
       prices = Zakah::PriceHistory.new(net_wealth, today: today).import_range_if_missing(year)
-      Stop.new(reason: :prices_importing, retry_at: prices.retry_at) if prices.importing || (prices.retry_at && !paying)
+      waits = paying ? prices.importing || (prices.missing && !prices.retry_at) : prices.missing
+      Stop.new(reason: :prices_importing, retry_at: prices.retry_at) if waits
     end
 
     # Waits while a visible account has no answer in the accounts form
@@ -238,8 +239,10 @@ class Zakah::YearRecorder
         metal: (gap.subject.to_s if gap.reason == :missing_metal_quote), on: gap.on&.iso8601 }
     end
 
-    # Money as a decimal string at its currency's precision, or nil.
+    # Money as a decimal string at its currency's precision, with a point and
+    # no grouping in any locale, or nil.
     def decimal(money)
-      money && ActiveSupport::NumberHelper.number_to_rounded(money.amount, precision: money.currency.default_precision)
+      money && ActiveSupport::NumberHelper.number_to_rounded(money.amount, precision: money.currency.default_precision,
+                                                                           separator: ".", delimiter: "")
     end
 end

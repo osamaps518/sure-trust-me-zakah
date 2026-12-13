@@ -126,6 +126,8 @@ class Zakah::PaymentsControllerTest < ActionDispatch::IntegrationTest
       assert_select "span", text: "Not worked out yet"
       assert_select "p.tabular-nums", count: 0
       assert_select "a", text: "Mark as paid", count: 0
+      assert_select "[data-zakah-year-reason]", text: "Checking Account: its balance history starts on 19.03.2026, " \
+                                                      "and not from a recorded zero, so the days before are unknown."
     end
 
     post zakah_year_payment_path("2023-05-22"), params: { paid_on: "2026-06-17", expected_due: "0" }
@@ -137,6 +139,17 @@ class Zakah::PaymentsControllerTest < ActionDispatch::IntegrationTest
 
     post zakah_year_payment_path("2024-05-10"), params: { paid_on: "2026-06-17", expected_due: "0" }
     assert_response :not_found
+  end
+
+  test "a malformed date or amount is refused before the year is recorded" do
+    seed_example_a
+
+    [ { paid_on: "2026-06-32", expected_due: "500.00" }, { paid_on: { day: "17" }, expected_due: "500.00" },
+      { paid_on: "2026-06-17", expected_due: [ "500.00" ] }, { paid_on: "2026-06-17", expected_due: "500.00oops" } ].each do |params|
+      post zakah_year_payment_path("2026-06-16"), params: params
+      assert_response :bad_request
+    end
+    assert_equal 0, ZakahYear.count
   end
 
   test "a date that isn't one of the user's completed years is not found" do

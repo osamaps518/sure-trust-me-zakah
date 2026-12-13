@@ -113,6 +113,36 @@ class Zakah::ReportTest < ActiveSupport::TestCase
     assert_equal Date.new(2023, 5, 22), report.hawl.anniversary_on
   end
 
+  test "an unknown year saved before the record lists the paid year after it, and nothing provisional" do
+    seed_example_a(today: Date.new(2027, 6, 7))
+    @user.zakah_years.create!(anniversary_on: HAWL_START_ON, outcome: "unknown")
+    save_due_year(@user, HAWL_ANNIVERSARY_ON, 500).update!(paid_on: HAWL_TODAY)
+
+    report = Zakah::Report.new(@user)
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, false, :paid ], [ HAWL_START_ON, false, :unknown ] ],
+                 report.years.map { |year| [ year.anniversary_on, year.provisional?, year.status ] }
+    assert_not report.needs_recording?
+  end
+
+  test "the years and the running cycle come from one read of the saved years" do
+    seed_example_a
+    inserted = false
+    insert_after_first_read = ->(*, payload) do
+      next if inserted || !payload[:sql].include?('FROM "zakah_years"')
+
+      inserted = true
+      save_due_year(@user, HAWL_ANNIVERSARY_ON, 500)
+    end
+
+    report = ActiveSupport::Notifications.subscribed(insert_after_first_read, "sql.active_record") { Zakah::Report.new(@user) }
+
+    assert inserted
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, true ] ], report.years.map { |year| [ year.anniversary_on, year.provisional? ] }
+    assert report.hawl.complete
+    assert_equal HAWL_ANNIVERSARY_ON, report.hawl.anniversary_on
+  end
+
   test "a completed year with no row needs recording, until it is recorded" do
     seed_example_a
 
@@ -159,6 +189,11 @@ class Zakah::ReportTest < ActiveSupport::TestCase
 
     assert Zakah::Report.new(@user).needs_recording?
 
+    Zakah::YearRecorder.new(@user).record_pending
+
+    assert_not Zakah::Report.new(@user).needs_recording?
+
+    travel 1.minute
     savings = seed_new_savings
 
     assert_not Zakah::Report.new(@user).needs_recording?

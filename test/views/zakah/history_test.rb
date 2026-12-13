@@ -30,6 +30,7 @@ class Zakah::HistoryViewTest < ActionView::TestCase
     assert_select "[data-zakah-year=unknown]" do
       assert_select "span", text: "Not worked out yet"
       assert_select "a, button", count: 0
+      assert_select "[data-zakah-year-reason]", count: 0
     end
     assert_select "span", text: "Not recorded yet", count: 0
   end

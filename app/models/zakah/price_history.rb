@@ -8,8 +8,10 @@ class Zakah::PriceHistory
 
   # importing: a queued import will fill a missing window. retry_at: when a
   # page load may queue again the windows a failed import left missing.
-  Status = Data.define(:importing, :retry_at) do
-    def initialize(importing: false, retry_at: nil)
+  # missing: a window has no stored price, whatever the imports' marks say,
+  # so it holds when an import couldn't be queued too.
+  Status = Data.define(:importing, :retry_at, :missing) do
+    def initialize(importing: false, retry_at: nil, missing: false)
       super
     end
   end
@@ -132,10 +134,10 @@ class Zakah::PriceHistory
       return Status.new if missing.empty?
 
       keys = ->(kind) { missing.map { |window| key(kind, window, clear_cache) } }
-      return Status.new(importing: true) if Rails.cache.read_multi(*keys.(:pending)).any?
+      return Status.new(importing: true, missing: true) if Rails.cache.read_multi(*keys.(:pending)).any?
 
       attempts = Rails.cache.read_multi(*keys.(:attempt)).values
-      Status.new(retry_at: attempts.map { |attempt| attempt.fetch(:retry_at) }.min)
+      Status.new(retry_at: attempts.map { |attempt| attempt.fetch(:retry_at) }.min, missing: true)
     end
 
     def enqueue(missing, clear_cache: false)

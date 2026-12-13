@@ -27,7 +27,7 @@ Rows saved before the record existed were migrated: an amount made the year `due
 
 ## The record
 
-Amounts are decimal strings in the row's currency. Kinds and treatments are keys, so they translate when shown. These are copies, not links: an account deleted later keeps its line.
+Amounts are decimal strings in the row's currency, with a point and no grouping whatever the locale. Kinds and treatments are keys, so they translate when shown. These are copies, not links: an account deleted later keeps its line.
 
 ```json
 {
@@ -58,22 +58,22 @@ Readers treat `{}`, or a missing key, as "no record of what counted".
 - **The day.** Today is the family's (`Family#resolved_time_zone`), in a job too.
 - **Unknown years first.** Each year recorded as `unknown` is walked again from its own `start_on` (`Zakah::Hawl.new(user, start_on:)`), or, with no `start_on`, as the latest year saved before it. It becomes `due` with its amount, or `nothing_due` if no row follows it, with its start and record; it keeps its `created_at`. Otherwise, a hawl broken inside the year included, only its `updated_at` moves. No row is ever removed.
 - **Then each completed year with no row,** oldest first, from the walk's confirmed start. Before the walk it waits:
-  - **for prices** ([ADR-0010](../adr-zakah/ADR-0010-the-recorder-imports-every-days-prices-of-a-year-before-recording-it-and-the-record-counts-the-days-still-unchecked.md)): if a day from the start to the anniversary has no gold, silver or needed rate, the whole range is imported afresh (`Zakah::PriceHistory#import_range_if_missing`). It waits while that runs, and once it has run with days still missing, until its 6-hour retry is due;
+  - **for prices** ([ADR-0010](../adr-zakah/ADR-0010-the-recorder-imports-every-days-prices-of-a-year-before-recording-it-and-the-record-counts-the-days-still-unchecked.md)): if a day from the start to the anniversary has no gold, silver or needed rate, the whole range is imported afresh (`Zakah::PriceHistory#import_range_if_missing`). It waits while any day is still missing: while that import runs, once it has run until its 6-hour retry is due, and when it couldn't be queued (the `Status`'s `missing`, which doesn't depend on the import's cache marks);
   - **for answers** ([ADR-0011](../adr-zakah/ADR-0011-the-recorder-waits-while-there-are-accounts-the-user-was-never-asked-about-and-mark-paid-records-anyway.md)): while a visible account the user can open has no `zakah_account_settings` row.
-- **It stops** at the first wait, or once the newest row is `unknown`: nothing is recorded after an unknown year. A wait during a re-check leaves the row as it was.
+- **It stops** at the first wait, or while any row is `unknown`, naming the oldest: nothing is recorded after an unknown year. Rows saved before the record existed can already sit after one; they stay listed and payable. A wait during a re-check leaves the row as it was.
 
 | Stop | With |
 |---|---|
-| `:prices_importing` | `retry_at`: when the import may be asked for again; nil while it runs |
+| `:prices_importing` | `retry_at`: when the import may be asked for again; nil while it runs, or when it couldn't be queued |
 | `:never_asked` | `accounts`: the accounts never asked about |
 | `:unknown` | `year`: the row recorded as unknown |
 
 **Recording one year for payment.** `Zakah::YearRecorder.new(user).record_for_payment(anniversary_on)` is Mark paid's entry point, under the same lock and in the same zone (Journey's D5, #TBD). It returns the year's row if it has one. Otherwise it records the completed year with no row that ends on that date, as `record_pending` would, with two exceptions:
 
 - It doesn't wait for answers. The accounts never asked about go uncounted, and their names go in the record's `never_asked`.
-- It waits for prices only while their import runs (`:prices_importing`). Once the import has run, or its 15-minute pending mark has run out with no worker to take it, it records the year, counting the days still without a price as unchecked.
+- It waits for prices only while their import runs, or when it couldn't be queued (`:prices_importing`). Once the import has run, or its 15-minute pending mark has run out with no worker to take it, it records the year, counting the days still without a price as unchecked.
 
-It returns the new row (which can be `unknown`), the `Stop`, or nil when no completed year with no row ends on that date. While the newest row is `unknown` it records nothing and returns the `:unknown` stop.
+It returns the new row (which can be `unknown`), the `Stop`, or nil when no completed year with no row ends on that date. While any row is `unknown` it records nothing and returns the `:unknown` stop.
 
 What the recorder writes in the record:
 
@@ -89,7 +89,8 @@ What the recorder writes in the record:
 `Zakah::Report#years` (`app/models/zakah/report.rb`) lists the completed years newest first, each a `Zakah::Report::Year` (`app/models/zakah/report/year.rb`): `anniversary_on`, `start_on`, `outcome` (`:due`, `:nothing_due` or `:unknown`), `due`, `paid_on`, `record`, `provisional?` and `status`. The report writes nothing (`project.md` D4, #TBD).
 
 - **The recorded rows,** and above them the oldest completed year with no row, worked out on the read and marked provisional. It is the running cycle's year once that has completed from a confirmed start, since the walk starts after the latest row. A provisional year has no record.
-- **Nothing follows an unknown year.** While the newest row is `unknown`, no provisional year is listed and the running cycle stays on that year: it is walked from the row's `start_on`, or, with none, as the latest year saved before it, as the recorder walks it again. So `hawl` is that year's, not a new one from its anniversary.
+- **Nothing follows an unknown year.** While any row is `unknown`, no provisional year is listed. Rows saved before the record existed that sit after an unknown one are listed as they are. While the newest row is `unknown`, the running cycle stays on that year: it is walked from the row's `start_on`, or, with none, as the latest year saved before it, as the recorder walks it again. So `hawl` is that year's, not a new one from its anniversary.
+- **One read of the rows.** The rows are read once, and the running cycle walks from that read (`Zakah::Hawl.new(user, saved_years:)`), so a year the job records during the read shows as provisional or as recorded, never as neither. The read takes no lock.
 
 `needs_recording?` says whether a visit could change what the recorder finds. It is true when a completed year has no row, or an unknown row's `updated_at` is older than the newest `updated_at` among the user's `zakah_settings` and `zakah_account_settings` rows; and false while a visible account has no answer, or while the prices of the year the recorder walks first (the oldest unknown row, else the provisional year) are importing or waiting to retry (`Zakah::PriceHistory#range_status`). It queues and claims nothing.
 
@@ -108,6 +109,7 @@ What the recorder writes in the record:
 - **Paid on** its date, a row saved before the record existed included.
 - **What counted,** a disclosure with the record: the madhab (or the user's own rules' name), the nisab, the net, and each account's name and value, as copied when the year was recorded. A row with an empty record says "No record of what counted for this year."
 - **Unchecked days:** "265 of 355 days couldn't be checked.", only when there are some.
+- **Why a year is unknown:** an `unknown` row shows its record's first gap's message, the same words Mark paid's error ends with (`ZakahHelper#zakah_record_reason`). A row with an empty record shows none.
 
 ## Paying a year
 
@@ -121,6 +123,7 @@ What the recorder writes in the record:
 
 What `create` answers:
 
+- **400,** with nothing recorded, when `paid_on` isn't an ISO date or `expected_due` isn't a decimal, or either is missing or not a single value. Both are read before the year is recorded.
 - **Paid,** back to the page, when the row is due and its amount is still `expected_due`. A date before the anniversary is taken. A year already paid keeps its first date.
 - **The dialog again,** with nothing marked: "The date paid can't be after today." (the family's today), or "This year's amount is now %{amount}. Check it, then mark it as paid." with the new amount, when the row's amount isn't the one the dialog showed. A year recorded by this request stays recorded.
 - **Back to the page with "This year can't be worked out yet, so it can't be marked as paid."** for an `unknown` row, followed by its record's first gap (none for a row saved before the record existed); or, when the year's prices are still importing, by "Prices for this year are still coming in.", with no row written.
