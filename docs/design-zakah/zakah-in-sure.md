@@ -18,7 +18,7 @@ Zakah also reads Sure's tables itself, and copies eight of Sure's rules to read 
 | The demo task, `demo_data:zakah` | `lib/tasks/demo_data.rake` | 4 |
 | The sidebar's label | `config/locales/views/layout/en.yml` | 1 |
 | The breadcrumb's label | `config/locales/breadcrumbs/en.yml` | 1 |
-| Zakah's three tables | `db/schema.rb` | 13 |
+| Zakah's three tables | `db/schema.rb` | 16 |
 | The link in the onboarding guide | `docs/onboarding/guide.md` | 1 |
 | The toggle's tests | `test/controllers/settings/preferences_controller_test.rb` | 22 |
 | The user's methods' tests | `test/models/user_test.rb` | 16 |

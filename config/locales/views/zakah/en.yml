@@ -101,12 +101,25 @@ en:
       description: Each completed hawl year, so you can record when you pay it.
       due_on: Due %{date}
       mark_paid: Mark as paid
+      not_recorded: Not recorded yet
+      record:
+        madhab: Madhab
+        net: Net zakatable wealth
+        nisab: Nisab
+        none: No record of what counted for this year.
+        title: What counted
       status:
         due: Due
-        estimate_incomplete: Estimate incomplete
-        paid: Paid
+        nothing_due: Nothing due
+        paid: Paid on %{date}
+        unknown: Not worked out yet
       title: Zakah history
+      unchecked_days: "%{count} of %{total} days couldn't be checked."
       undo: Undo
+      undo_confirm:
+        body: The year due %{date} will show as unpaid again.
+        button: Undo payment
+        title: Undo this payment?
     lines:
       account: Account
       history_from: History from %{date}
@@ -128,10 +141,18 @@ en:
     not_enabled: Turn on Zakah in Settings → Preferences to see this page.
     payments:
       create:
+        amount_changed: This year's amount is now %{amount}. Check it, then mark it as paid.
+        future_date: The date paid can't be after today.
         marked: Marked as paid.
-        unknown_amount: This year can only be marked as paid once its amount is known.
+        prices_importing: Prices for this year are still coming in.
+        unknown: This year can't be worked out yet, so it can't be marked as paid.
       destroy:
         undone: Payment undone. The year is due again.
+      new:
+        body: "%{amount} for the zakah year that ended on %{date}"
+        paid_on: Date paid
+        submit: Mark as paid
+        title: Mark %{date} as paid
     preference:
       description: Show a Zakah page in the sidebar, under Portfolio.
       title: Zakah

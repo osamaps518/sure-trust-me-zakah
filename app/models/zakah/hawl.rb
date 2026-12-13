@@ -42,19 +42,31 @@ class Zakah::Hawl
 
   # saved_before: walk as if only the years saved before this date existed,
   # so the latest saved year can be valued again on its anniversary.
-  def initialize(user, net_wealth: nil, saved_before: nil)
+  # start_on: walk from this start, in place of the stored one and the saved
+  # years', so a recorded year is walked again from its own start
+  # (Zakah::YearRecorder).
+  # saved_years: the user's ZakahYear rows, already read, in place of reading
+  # them again, so a reader lists and walks the same years (Zakah::Report).
+  def initialize(user, net_wealth: nil, saved_before: nil, start_on: nil, saved_years: nil)
     @user = user
     @net_wealth = net_wealth
     @saved_before = saved_before
+    @start_on = start_on
+    @saved_years = saved_years
   end
 
-  # The confirmed start, or the anniversary of the last saved year once a hawl
-  # has rolled over. Saved years anchor the next cycle without changing the
-  # user's own date, so payments never move it.
+  # The start given to the walk; else the confirmed start, or the anniversary
+  # of the last saved year once a hawl has rolled over. Saved years anchor the
+  # next cycle without changing the user's own date, so payments never move
+  # it. A year saved with nothing due starts no cycle: while it is on or after
+  # that start, there is none, though the user's date stays confirmed
+  # (docs/design-zakah/completed-years.md).
   def saved_start_on
+    return @start_on if @start_on
     return if setting.hawl_confirmed_at.blank?
 
-    [ setting.hawl_start_on, last_year_on ].compact.max
+    start_on = [ setting.hawl_start_on, *latest_anniversaries.values ].compact.max
+    start_on unless lost_anniversary_on && lost_anniversary_on >= start_on
   end
 
   def saved_anniversary_on
@@ -91,12 +103,15 @@ class Zakah::Hawl
   private
     def setting = @setting ||= user.zakah_setting_or_default
 
-    def last_year_on
-      return @last_year_on if defined?(@last_year_on)
+    # The latest saved year with nothing due, whose anniversary was lost.
+    def lost_anniversary_on = latest_anniversaries["nothing_due"]
 
-      years = user.zakah_years
-      years = years.where(anniversary_on: ...@saved_before) if @saved_before
-      @last_year_on = years.maximum(:anniversary_on)
+    # The latest anniversary saved with each outcome, before saved_before if
+    # given.
+    def latest_anniversaries
+      @latest_anniversaries ||= (@saved_years || user.zakah_years.select(:outcome, :anniversary_on))
+        .select { |year| @saved_before.nil? || year.anniversary_on < @saved_before }
+        .group_by(&:outcome).transform_values { |years| years.map(&:anniversary_on).max }
     end
 
     def net_wealth = @net_wealth ||= Zakah::NetWealth.new(user)
@@ -130,11 +145,14 @@ class Zakah::Hawl
     # that doesn't break it (:at_ends) is passed over, so the start is the
     # earliest day at or above nisab since that break. A walk that passes over
     # only lows to an unknown day or the history limit found no start and
-    # today is below nisab, as a low today shows under :any_day.
+    # today is below nisab, as a low today shows under :any_day. The anniversary
+    # of a year saved with nothing due ends the walk as a break does, so the
+    # start is never that day or one before it.
     def discover_start(first, today, breakdowns, thresholds)
       below_today = { found_start_on: nil, below_nisab_today: true, gaps: [] }
+      lost_on = lost_anniversary_on if lost_anniversary_on && lost_anniversary_on >= first - 1
       first_above = nil
-      today.downto(first) do |day|
+      today.downto(lost_on ? lost_on + 1 : first) do |day|
         net, comparison = comparison_on(day, breakdowns, thresholds)
         case comparison.status
         when :at_or_above_nisab
@@ -151,6 +169,7 @@ class Zakah::Hawl
         end
       end
       return below_today if first_above.nil?
+      return { found_start_on: first_above, below_nisab_today: false, gaps: [] } if lost_on
 
       { since_at_least_on: first_above, gaps: [ Zakah::Gap.new(reason: :hawl_history_limit, on: first) ] }
     end

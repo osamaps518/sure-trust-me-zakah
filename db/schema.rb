@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_05_160000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_13_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -3203,10 +3203,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_05_160000) do
     t.date "anniversary_on", null: false
     t.decimal "due_amount", precision: 19, scale: 4
     t.string "currency"
-    t.datetime "paid_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.date "start_on"
+    t.string "outcome", null: false
+    t.date "paid_on"
+    t.jsonb "record", default: {}, null: false
     t.index ["user_id", "anniversary_on"], name: "index_zakah_years_on_user_id_and_anniversary_on", unique: true
+    t.check_constraint "(due_amount IS NOT NULL) = (outcome::text = 'due'::text)", name: "chk_zakah_years_due_amount"
+    t.check_constraint "outcome::text = ANY (ARRAY['due'::character varying, 'nothing_due'::character varying, 'unknown'::character varying]::text[])", name: "chk_zakah_years_outcome"
+    t.check_constraint "paid_on IS NULL OR outcome::text = 'due'::text", name: "chk_zakah_years_paid_on"
   end
 
   add_foreign_key "account_providers", "accounts", on_delete: :cascade

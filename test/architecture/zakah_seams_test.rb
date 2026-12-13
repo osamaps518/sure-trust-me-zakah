@@ -16,7 +16,7 @@ class ZakahSeamsTest < ActiveSupport::TestCase
     "config/locales/views/layout/en.yml" => 1,
     "config/routes.rb" => 3,
     "db/migrate/20261205140000_make_maliki_the_default_madhab.rb" => 3,
-    "db/schema.rb" => 13,
+    "db/schema.rb" => 16,
     "docs/onboarding/guide.md" => 1,
     "lib/tasks/demo_data.rake" => 4,
     "test/controllers/settings/preferences_controller_test.rb" => 22,

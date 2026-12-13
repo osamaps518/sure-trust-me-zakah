@@ -1,37 +1,33 @@
-# A completed hawl year of one user. A nil due_amount means the estimate was
-# incomplete on the anniversary, never that nothing was due.
+# A completed hawl year of one user: its outcome, the amount due, the start it
+# was counted from, the record of what counted, and the date it was paid
+# (docs/adr-zakah/ADR-0008, docs/design-zakah/completed-years.md).
+# Paying and undoing are the model's only writes. A row saved before the
+# record existed has no start and an empty record.
 class ZakahYear < ApplicationRecord
   belongs_to :user
+
+  enum :outcome, { due: "due", nothing_due: "nothing_due", unknown: "unknown" }, prefix: true, validate: true
 
   validates :anniversary_on, presence: true
   validates :currency, presence: true, if: :due_amount
 
-  # Saves the year once per anniversary (race-safe with the unique index).
-  # An unpaid year saved without an amount takes one once it is known; a paid
-  # year never changes.
-  def self.record!(anniversary_on:, due:)
-    year = create_or_find_by!(anniversary_on: anniversary_on)
-    year.update!(due_amount: due.amount, currency: due.currency.iso_code) if due && year.due.nil? && !year.paid?
-    year
-  end
-
+  # The amount due as Money in the currency it was recorded in, or nil.
   def due = (Money.new(due_amount, currency) if due_amount)
 
-  def paid? = paid_at.present?
+  def paid? = paid_on.present?
 
-  def status
-    if paid? then :paid
-    elsif due then :due
-    else :estimate_incomplete
-    end
+  # :paid, :due, :nothing_due or :unknown, for the history's pill.
+  def status = paid? ? :paid : outcome.to_sym
+
+  # Marks a due year paid on the given date. Returns false, and marks nothing,
+  # for a year that isn't due or a date after today in the family's time zone.
+  # A paid year keeps its first date.
+  def mark_paid(on:)
+    return false unless outcome_due?
+    return false if on > user.family.resolved_time_zone.today
+
+    paid? || update(paid_on: on)
   end
 
-  # Only a year with a known amount can be marked as paid.
-  def mark_paid
-    return false if due.nil?
-
-    paid? || update(paid_at: Time.current)
-  end
-
-  def undo_payment = update(paid_at: nil)
+  def undo_payment = update(paid_on: nil)
 end

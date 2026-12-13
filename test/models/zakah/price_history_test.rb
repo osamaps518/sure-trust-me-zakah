@@ -262,7 +262,108 @@ class Zakah::PriceHistoryTest < ActiveSupport::TestCase
     assert_nil Rails.cache.read(recent_cache_key(:attempt, "XAG"))
   end
 
+  test "a past year's range queues every pair it needs once, fetched afresh" do
+    ticked_eur_account
+
+    assert_range_imports([ year_import("XAU"), year_import("XAG"), year_import("EUR") ]) do
+      assert_equal prices(importing: true), history.import_range_if_missing(year)
+    end
+    assert_no_enqueued_jobs { assert_equal prices(importing: true), history.import_range_if_missing(year) }
+  end
+
+  test "a past year's range needs a price on every day, not only its two end dates" do
+    ticked_eur_account
+    december = Date.new(2025, 12, 1)..Date.new(2025, 12, 31)
+    %w[XAU XAG EUR].each { |code| price_every_day(code, except: december) }
+
+    assert_range_imports([ year_import("XAU"), year_import("XAG"), year_import("EUR") ]) do
+      assert history.import_range_if_missing(year).importing
+    end
+
+    ExchangeRate.delete_all
+    %w[XAU XAG EUR].each { |code| price_every_day(code) }
+
+    assert_no_enqueued_jobs { assert_equal prices, history.import_range_if_missing(year) }
+  end
+
+  test "a past year's range imports a holding's rate on the balance row carried into it" do
+    account = accounts(:investment)
+    row_date = Date.new(2025, 5, 10)
+    ZakahAccountSetting.create!(user: @user, account: account, included: true, asset_kind: "trading")
+    create_balance(account: account, date: row_date, balance: 500)
+    Holding.create!(account: account, security: securities(:aapl), date: row_date, qty: 1, price: 100, amount: 100, currency: "EUR")
+
+    expected = [ year_import("XAU"), year_import("XAG"), [ "EUR", @currency, row_date - @lookback, row_date ] ]
+    assert_range_imports(expected) { assert history.import_range_if_missing(year).importing }
+  end
+
+  test "after a past year's import that couldn't fill it, the range waits 6 hours before asking again" do
+    freeze_time
+    asked_at = Time.current
+    ExchangeRate.stubs(:import_provider_rates).returns(0)
+    perform_enqueued_jobs(only: Zakah::PriceHistoryImportJob) { history.import_range_if_missing(year) }
+
+    travel 1.hour
+    assert_no_enqueued_jobs do
+      assert_equal prices(retry_at: asked_at + 6.hours), history.import_range_if_missing(year)
+    end
+
+    travel_to asked_at + 6.hours - 1.second
+    assert_no_enqueued_jobs { history.import_range_if_missing(year) }
+
+    travel_to asked_at + 6.hours + 1.second
+    assert_range_imports([ year_import("XAU"), year_import("XAG") ]) { assert history.import_range_if_missing(year).importing }
+  end
+
+  test "reading a past year's status queues and claims nothing" do
+    freeze_time
+    ExchangeRate.stubs(:import_provider_rates).returns(0)
+
+    assert_no_enqueued_jobs { assert_equal prices, history.range_status(year) }
+    assert_range_imports([ year_import("XAU"), year_import("XAG") ]) { history.import_range_if_missing(year) }
+    assert_no_enqueued_jobs { assert_equal prices(importing: true), history.range_status(year) }
+
+    perform_enqueued_jobs(only: Zakah::PriceHistoryImportJob)
+    assert_no_enqueued_jobs do
+      assert_equal prices(retry_at: Time.current + Zakah::PriceHistory::RETRY_AFTER), history.range_status(year)
+    end
+  end
+
+  test "a page load's claim on the same window doesn't hold back a past year's import" do
+    recent = @recent_start..@today
+    history.import_if_missing
+
+    assert_range_imports([ recent_import("XAU"), recent_import("XAG") ]) do
+      assert history.import_range_if_missing(recent).importing
+    end
+  end
+
   private
+    def year = Date.new(2025, 6, 26)..Date.new(2026, 6, 16)
+
+    def year_import(from, to = @currency) = [ from, to, year.begin - @lookback, year.end ]
+
+    def ticked_eur_account
+      account = accounts(:depository)
+      account.update_columns(currency: "EUR")
+      ZakahAccountSetting.create!(user: @user, account: account, included: true)
+      create_balance(account: account, date: year.begin, balance: 500)
+    end
+
+    def price_every_day(code, except: [])
+      days = year.reject { |day| except.include?(day) }
+      ExchangeRate.insert_all(days.map { |day| { from_currency: code, to_currency: @currency, date: day, rate: 2 } })
+    end
+
+    def assert_range_imports(expected, &block)
+      args_match = ->(args) do
+        family, imports = args
+        family == @family && imports.all? { |request| request[:clear_cache] == true } &&
+          imports.map { |request| request.values_at(:from, :to, :start_date, :end_date) }.sort == expected.sort
+      end
+      assert_enqueued_with(job: Zakah::PriceHistoryImportJob, args: args_match, &block)
+    end
+
     def history(user: @user, **dates)
       Zakah::PriceHistory.new(Zakah::NetWealth.new(user), today: @today, **dates)
     end
