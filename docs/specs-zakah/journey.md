@@ -1,6 +1,6 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts written on 2026-12-13, waiting for the owner. Line numbers were read at `c62d1dd3f`.
 
 ## Problem
 
@@ -308,6 +308,186 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Confirmed by:** set in the criteria pass.
 - **Revisit when:** the owner tries it and wants the redirect.
 - **Built:** -
+
+## Contracts
+
+Journey's shapes for `project.md`'s contracts: the names other code calls and the words the user reads. Bodies, helper names and private methods are the builder's. There is no mockup: the card keeps today's `DS::Card`, pill, headline and lines (`app/views/zakah/_summary.html.erb`), so no new shape is drawn. Strings are English only, as all of zakah's are (`config/locales/views/zakah/`).
+
+### The year's row
+
+One migration, `ActiveRecord::Migration[8.1]`, after `20261205160000_create_zakah_years.rb`.
+
+| Column | Type | |
+|---|---|---|
+| `start_on` | date, null | Null only for rows saved before this round |
+| `outcome` | string, not null | Check constraint: `due`, `nothing_due` or `unknown` |
+| `paid_on` | date, null | Replaces `paid_at`, which is removed |
+| `record` | jsonb, not null, default `{}` | |
+
+Two more check constraints: `due_amount` is present exactly when `outcome` is `due`, and `paid_on` is set only when `outcome` is `due`. The unique index on `user_id, anniversary_on` stays (`db/schema.rb:3209`).
+
+**Existing rows.** A row with an amount becomes `due`, one without becomes `unknown`: today only due and incomplete years are saved (`app/models/zakah/report.rb:94`). Each `paid_at` becomes a date in the family's `resolved_time_zone` (`app/models/family.rb:855`), converted in Ruby because the zone names are Rails's. `start_on` stays null and `record` empty. A paid row always has an amount (`app/models/zakah_year.rb:31`), so every row passes the constraints. Rolling back sets `paid_at` to the start of `paid_on` in that zone.
+
+**`ZakahYear`.**
+
+- `enum :outcome, { due:, nothing_due:, unknown: }, prefix: true, validate: true`. The prefix keeps `outcome_due?` apart from `due`, which still returns the amount as `Money` or nil.
+- `paid?` reads `paid_on`. `status` returns `:paid`, `:due`, `:nothing_due` or `:unknown`, for the history's pill.
+- `mark_paid(on:)` returns false unless the outcome is `due` and the date isn't after today in the family's zone. `undo_payment` clears `paid_on`. These two are the only writes outside the recorder.
+- `record!` goes: the recorder writes rows.
+
+**The record,** as stored. Amounts are decimal strings in the row's `currency`; kinds and treatments are keys, so they translate when shown. Readers treat a missing key, or `{}`, as "no record".
+
+```json
+{
+  "rules": { "madhab": "hanafi", "name": null, "worn_jewelry": "counted", "debt_method": "full", "hawl_break": "at_ends", "rate": "0.025" },
+  "nisab": { "threshold": "5950.00", "metal": "silver", "gold_per_gram": "85.10", "silver_per_gram": "1.05" },
+  "figures": { "zakatable_total": "12000.00", "debt_deducted": "500.00", "surplus_used": "0.00", "net": "11500.00" },
+  "accounts": [ { "name": "Checking", "accountable_type": "Depository", "asset_kind": null, "treatment": "full_balance", "value": "8000.00" } ],
+  "left_out": [ "Gold coins" ],
+  "never_asked": [],
+  "days": { "total": 354, "unchecked": 0 }
+}
+```
+
+`name` is the user's own rules' name when `madhab` is `custom`. `never_asked` is filled only by Mark paid, which doesn't wait for answers (D5).
+
+### `Zakah::Report`
+
+- `new(user, today: Date.current, import_prices: false)`. `roll_over:`, `MAX_ROLL_OVERS`, `LastYear` and `last_year` go. It writes no zakah table.
+- `state`: one of `:year_due`, `:setup`, `:reset`, `:start_found`, `:incomplete`, `:below_nisab`, `:hawl_running`, in D1's order.
+- `years`: newest first, each a `Zakah::Report::Year` with `anniversary_on`, `start_on`, `outcome`, `due`, `paid_on`, `record`, `provisional?` and `headline?`. A provisional year has no row and no record.
+- `headline_year`: the year the card leads with in `:year_due`, else nil. A year is in its headline time while `created_at` is less than 28 days ago, or while it is provisional.
+- `days_left`: `anniversary_on - today` in `:hawl_running`, else nil.
+- `amount_to_nisab`: the nisab minus the net, as `Money`, in `:below_nisab`, else nil.
+- `amount_so_far`: the running cycle's net times the rate, while it is at or above nisab; nil otherwise.
+- `blocker`: in `:incomplete`, the first `Zakah::Gap` that blocks the result; nil otherwise.
+- `madhab_name`, `counted_accounts_count`, `never_asked_accounts` (visible accounts the user can open with no `zakah_account_settings` row, as listed by `app/controllers/zakah/accounts_controller.rb:32`), and `left_out_accounts` (D9).
+- `needs_recording?`: the oldest completed year has no row, or an unpaid row is `unknown`.
+- `hawl`, `breakdown`, `net`, `nisab`, `comparison`, `result`, `prices`, `hawl_history`, `calendar`, `rules` and `setting` stay, describing the running cycle.
+
+### `Zakah::YearRecorder`
+
+The only code that creates a row or changes anything in it but `paid_on`. Every entry point takes the lock on the user's `zakah_settings` row (created first if missing, as `zakah_setting!` does, `app/controllers/concerns/zakah_feature_guardable.rb:33`) and works in the family's time zone.
+
+| Entry point | Called by | Answers |
+|---|---|---|
+| Record what is pending | the job | the years recorded, and why it stopped, if it did |
+| Record one year for payment | Mark paid | the row, or why it can't be recorded. Doesn't wait for answers (D5) |
+| Preview a recalculation, or a corrected start | Recalculate, the start-date form | one change per affected year (its anniversary, before and after: outcome, amount and start, or removed), and a digest of them |
+| Apply that change, with the digest | the same | saved in one transaction, or a new preview if the digest differs |
+| Start a new hawl | the start-date form | the years under the old start recorded, then the new start saved; or why not |
+| Already paid | the start-date form | the start set to the date's latest anniversary on or before today; no row written |
+
+Why it stops or refuses, one symbol each: `:prices_importing` (with `retry_at` from `Zakah::PriceHistory::Status`), `:never_asked` (with the accounts), `:unknown` (the year it stopped at), `:start_before_recorded` (with the latest recorded anniversary), `:paid_year_in_the_way` (with that year).
+
+`Zakah::PriceHistory` gains a way to import a given date range if missing, returning the `Status` it returns today (`app/models/zakah/price_history.rb:11-15`).
+
+### `Zakah::RecordYearsJob`
+
+`perform(user)`, on `:low_priority` as `Zakah::PriceHistoryImportJob` is. `ZakahController#show` queues it when `needs_recording?`, at most once per user at a time: it claims a cache key with `unless_exist`, as the price import does (`app/models/zakah/price_history.rb:109`), and the job deletes the key when it ends. The key expires after 15 minutes if the job dies.
+
+### Routes
+
+All under `resource :zakah` (`config/routes.rb:510`). Years are named by their anniversary: `resources :years, only: [], param: :anniversary_on`, with an ISO date (`2026-03-14`). A date that isn't one of the report's completed years answers 404.
+
+| Route | Action | Params |
+|---|---|---|
+| `GET /zakah` | `zakah#show` | queues the job |
+| `GET /zakah/years/:anniversary_on/payment/new` | `zakah/payments#new` | the Mark paid dialog, in the modal frame |
+| `POST /zakah/years/:anniversary_on/payment` | `zakah/payments#create` | `paid_on`, and `expected_due`, the amount the dialog showed |
+| `DELETE /zakah/years/:anniversary_on/payment` | `zakah/payments#destroy` | |
+| `GET /zakah/years/:anniversary_on/recalculation/new` | `zakah/recalculations#new` | the preview, in the modal frame |
+| `POST /zakah/years/:anniversary_on/recalculation` | `zakah/recalculations#create` | `preview_digest` |
+| `GET`, `PATCH /zakah/hawl` | `zakah/hawl#edit`, `#update` | `zakah_setting[hawl_start_on]`, `meaning` (`already_paid`, `correct` or `new_hawl`), and `preview_digest` when confirming a correction |
+| `GET`, `PATCH /zakah/custom_madhab` | `zakah/custom_madhabs#edit`, `#update` | as today; the dialog of D8 |
+
+`PATCH /zakah/madhab` and `Zakah::MadhabsController` go (D8). Recalculate on a year that isn't offered it (paid, or a paid year after it) answers 404. "Leave it out" submits the accounts form for that one account, which the form already accepts (`app/controllers/concerns/zakah_account_form.rb:5-9`).
+
+**Already-open pages.** A page loaded before the deploy posts a payment to a row id, which isn't a date, and gets 404. Accepted: the reload shows the new buttons.
+
+### The assistant's tool
+
+`get_zakah` reads the report alone. Its output, compared with today's (`app/models/assistant/function/get_zakah.rb:29-48`):
+
+- **New:** `state`; `days_left`; `amount_to_nisab`; `amount_so_far`; `due_year` (`anniversary_on`, `due`) in `year_due`; `counted_accounts`; `never_asked` and `left_out` (account names); `years`, newest first, up to `LIST_LIMIT`, each `anniversary_on`, `outcome`, `due`, `paid_on` and `provisional`, with `more_years`.
+- **Gone:** `status` (`state` replaces it), `due` (`amount_so_far` and `due_year` replace it), `net_minus_nisab` (`amount_to_nisab`), and the unticked accounts added to `accounts` (`:74-78`).
+- **The rest stays:** `valued_on`, `currency`, `madhab`, `hawl`, the net, debt and nisab figures, `accounts` (the counted lines), `gaps`, `sources`.
+
+Its description gains two sentences: "`days_left`, `amount_to_nisab` and `amount_so_far` are worked out already: quote them. An account in none of `accounts`, `never_asked` or `left_out` was left unticked by the user." Old chats keep the old shape in their stored results, which nothing reads again.
+
+### The card's words
+
+Keys go under `zakah.summary` in `config/locales/views/zakah/en.yml` unless said otherwise. `%{madhab}` is `madhab_name`; dates are `zakah_date`'s, Gregorian with Hijri (`app/helpers/zakah_helper.rb`).
+
+| State | Pill | Headline | Under it | Action |
+|---|---|---|---|---|
+| `setup` | Getting started | Three steps to your first estimate | 1. Your numbers follow %{madhab}. Change it if you follow another madhab. 2. Choose the accounts that hold your wealth. 3. Confirm the day your wealth first reached nisab. | Choose accounts |
+| `below_nisab` | Below nisab | %{amount} below nisab | Your hawl starts the day your net zakatable wealth reaches %{nisab}. | |
+| `start_found` | Nisab reached | You reached nisab on %{date} | With this start date, your hawl anniversary is %{anniversary}. | Confirm this date; Use another date |
+| `hawl_running` | Hawl running | %{count} days left (one: 1 day left) | Your hawl ends on %{date}. So far: %{amount}, an estimate until that day. | |
+| `year_due` | Zakah due | %{amount} | Due since %{date}. %{rate} of the net zakatable wealth held that day. | Mark as paid |
+| `reset` | Hawl reset | Your hawl started again | On %{date} your net zakatable wealth fell to %{net}, below the nisab of %{nisab}, so the year that began on %{start} no longer counts. Then either: It reached nisab again on %{found}. Or: A new hawl starts when your wealth reaches nisab again. | Confirm this date, when a start was found |
+| `incomplete` | Estimate incomplete | The blocker's message (`zakah_gap_message`) | %{count} more to review (only when there are more) | The blocker's way out |
+
+In every state but `setup`, these lines follow, each only when it has something to say:
+
+- Your numbers follow %{madhab}. **Change**
+- Counting %{count} accounts (one: Counting 1 account)
+- New since you chose your accounts: %{names}. They aren't counted until you choose. **Review accounts**
+- Left out: %{names}
+- For each unpaid year past its headline time: %{amount} due since %{date}. **Mark as paid**
+
+**A reset with accounts never asked about** puts this before the reset's text, and offers Confirm only once they are answered: "%{names} were added since you chose your accounts. If money moved into one of them, the drop may not be real. Choose for them first." with **Review accounts**.
+
+**The blocker's way out.** "needs review" and "needs a gold weight" get **Leave it out** (D9), which replaces their "View account". Every other reason keeps today's action (`zakah_gap_action`, `app/helpers/zakah_helper.rb:59-66`). Their messages stop saying the estimate "stays incomplete while this account is ticked", since the button now says what to do (`config/locales/views/zakah/en.yml:92-93`): "%{account} has no settled ruling in this madhab yet." and "%{account} is valued by its pure gold weight, which you can't enter yet.
+
+**The ask button** asks by state, under `zakah.ask`:
+
+| State | Question |
+|---|---|
+| `setup` | How do I set up my zakah? |
+| `below_nisab` | How is my nisab calculated, and how close am I to reaching it? (today's `nisab`) |
+| `start_found` | What does reaching nisab on this date mean for my zakah? |
+| `hawl_running` | What happens when my hawl ends? |
+| `year_due` | How was my zakah for this year worked out? |
+| `reset` | Why did my hawl start again? |
+| `incomplete` | today's `gap`: "%{message} How does this affect my zakah estimate, and what can I do about it?" |
+
+### Paying and correcting
+
+| Where | Words |
+|---|---|
+| Mark paid dialog | Title: Mark %{date} as paid. Body: %{amount} for the zakah year that ended on %{date}. Field: Date paid (today by default). Button: Mark as paid |
+| Its errors | The date paid can't be after today. / This year's amount is now %{amount}. Check it, then mark it as paid. / This year can't be worked out yet, so it can't be marked as paid. %{reason} |
+| Undo's confirm | Title: Undo this payment? Body: The year due %{date} will show as unpaid again. Button: Undo payment |
+| Recalculate | Button: Recalculate. Preview title: Recalculate with your answers today. A year: %{date}: %{before} → %{after}. A removed year: %{date}: removed, because the hawl broke on %{on}, or: removed, because nothing was due on %{prior}. Nothing changes: Nothing changes. Button: Save these results |
+| Preview out of date | Something changed since you opened this. Check the new results. |
+| History statuses (`zakah.history.status`) | Due; Paid on %{date}; Nothing due; Not worked out yet. A provisional year adds: Not recorded yet |
+| History record | What counted (a disclosure with the record). No record: No record of what counted for this year. Unchecked days: %{count} of %{total} days couldn't be checked. |
+
+### The start-date form
+
+Under `zakah.hawl.edit` (`config/locales/views/zakah/hawl/en.yml`):
+
+| Where | Words |
+|---|---|
+| Field | Start of your current zakah year |
+| Description | The day your current hawl began. Zakah is due one Hijri year later. |
+| The question | This date means a zakah year has already ended. Which is it? |
+| I already paid those years | Your zakah year starts on %{date}, its latest anniversary. Nothing earlier is recorded. |
+| Correct my original date | See which years change before anything is saved. |
+| Start a new hawl | Your recorded years stay as they are. |
+| Refused: before a recorded year | Choose a date after %{date}, your latest recorded anniversary, or choose "Correct my original date". |
+| Refused: a paid year in the way | The year due %{date} is marked as paid. Undo that payment before you correct the date. |
+| Waiting for prices | Prices for these years are still coming in. Try again after %{time}. Your date hasn't changed. |
+| Waiting for answers | Choose for these accounts first: %{names}. Your date hasn't changed. **Review accounts** |
+
+### Elsewhere
+
+- **The hawl rule's text** replaces `zakah.hawl.explanation` with one per break rule: `any_day`: "Hawl: one full Hijri year in which your wealth never falls below the nisab." `at_ends`: "Hawl: one full Hijri year. Your wealth must reach the nisab when it starts and when it ends; a dip in between doesn't break it, losing all of it does." (`config/locales/views/zakah/en.yml`, `rule_notes.hawl_break.at_ends`, already says the second.)
+- **The madhab dialog** keeps "Choose my madhab" as its link. Its presets are the four names in `zakah.madhabs.names`; its save button and notices stay.
+- **Preferences,** once the toggle is on: a link, "Open the Zakah page", to `zakah_path`, under `zakah.preference`.
+- **The phone drawer:** the entry is `zakah_nav_item`'s, with its label and gate (`app/helpers/application_helper.rb:193`).
 
 ## Assumptions
 
