@@ -17,7 +17,8 @@ class Zakah::PaymentsController < ApplicationController
   end
 
   private
-    # Scoped to the signed-in user, so a shared account never reaches another
-    # user's years.
-    def zakah_year = @zakah_year ||= Current.user.zakah_years.find(params[:year_id])
+    # The row named by its anniversary, scoped to the signed-in user, so a
+    # shared account never reaches another user's years. A year with no row
+    # is not found.
+    def zakah_year = @zakah_year ||= Current.user.zakah_years.find_by!(anniversary_on: params[:year_anniversary_on])
 end

@@ -101,12 +101,20 @@ en:
       description: Each completed hawl year, so you can record when you pay it.
       due_on: Due %{date}
       mark_paid: Mark as paid
+      not_recorded: Not recorded yet
+      record:
+        madhab: Madhab
+        net: Net zakatable wealth
+        nisab: Nisab
+        none: No record of what counted for this year.
+        title: What counted
       status:
         due: Due
         nothing_due: Nothing due
         paid: Paid on %{date}
         unknown: Not worked out yet
       title: Zakah history
+      unchecked_days: "%{count} of %{total} days couldn't be checked."
       undo: Undo
     lines:
       account: Account

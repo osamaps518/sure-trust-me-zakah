@@ -77,6 +77,30 @@ What the recorder writes in the record:
 - `days.unchecked`: the days after the start, through the anniversary, that couldn't be compared with the nisab, for a missing balance or a missing price.
 - `gaps`: the result's gaps, for an `unknown` year.
 
+## The report's years
+
+`Zakah::Report#years` (`app/models/zakah/report.rb`) lists the completed years newest first, each a `Zakah::Report::Year` (`app/models/zakah/report/year.rb`): `anniversary_on`, `start_on`, `outcome` (`:due`, `:nothing_due` or `:unknown`), `due`, `paid_on`, `record`, `provisional?` and `status`. The report writes nothing (`project.md` D4, #TBD).
+
+- **The recorded rows,** and above them the oldest completed year with no row, worked out on the read and marked provisional. It is the running cycle's year once that has completed from a confirmed start, since the walk starts after the latest row. A provisional year has no record.
+- **Nothing follows an unknown year.** While the newest row is `unknown`, no provisional year is listed and the running cycle stays on that year: it is walked from the row's `start_on`, or, with none, as the latest year saved before it, as the recorder walks it again. So `hawl` is that year's, not a new one from its anniversary.
+
+`needs_recording?` says whether a visit could change what the recorder finds. It is true when a completed year has no row, or an unknown row's `updated_at` is older than the newest `updated_at` among the user's `zakah_settings` and `zakah_account_settings` rows; and false while a visible account has no answer, or while the prices of the year the recorder walks first (the oldest unknown row, else the provisional year) are importing or waiting to retry (`Zakah::PriceHistory#range_status`). It queues and claims nothing.
+
+## The job the page queues
+
+`GET /zakah` queues `Zakah::RecordYearsJob` (`app/jobs/zakah/record_years_job.rb`) when the report needs recording, a Turbo prefetch included (Journey's D2: a click after a hover reuses the prefetched page and sends no second request). The job runs `record_pending` on the `low_priority` queue, also for a user who turned zakah off after it was queued.
+
+- **Once per user at a time.** `queue_for` claims the cache key `zakah_record_years:<user id>` with `unless_exist`, as the price import claims its windows, and queues only if the claim is new. The job deletes the key when it ends, whether it recorded, stopped or raised.
+- **A job that dies** leaves the key until it expires, 15 minutes after the claim. A job still waiting in the queue after that can be followed by a second, which waits for the lock and finds the years recorded.
+
+## The history list
+
+`app/views/zakah/_history.html.erb` draws the report's years. Each year shows its anniversary, its amount when due, and its status: Due, Paid on a date, Nothing due, or Not worked out yet. A provisional year adds "Not recorded yet".
+
+- **Mark as paid** on an unpaid due year, provisional included, and **Undo** on a paid one. Both name the year by its anniversary: `/zakah/years/2026-06-16/payment` (`config/routes.rb`, `param: :anniversary_on`). The payments controller finds the user's row by that date; a year with no row answers 404 for now.
+- **What counted,** a disclosure with the record: the madhab (or the user's own rules' name), the nisab, the net, and each account's name and value, as copied when the year was recorded. A row with an empty record says "No record of what counted for this year."
+- **Unchecked days:** "265 of 355 days couldn't be checked.", only when there are some.
+
 ## The next hawl
 
 `Zakah::Hawl` (`app/models/zakah/hawl.rb`) starts the next cycle from the latest saved year's anniversary, or from the user's confirmed start if that is later. A `nothing_due` year starts no cycle: its anniversary is lost, and a new hawl starts when wealth next reaches nisab (`project.md` D6, #TBD).

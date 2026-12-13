@@ -514,7 +514,7 @@ Rails.application.routes.draw do
       resource :hawl, only: %i[edit update], controller: "hawl"
       resource :madhab, only: :update
       resource :custom_madhab, only: %i[edit update]
-      resources :years, only: [] do
+      resources :years, only: [], param: :anniversary_on do
         resource :payment, only: %i[create destroy]
       end
     end

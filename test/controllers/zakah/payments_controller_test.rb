@@ -25,17 +25,17 @@ class Zakah::PaymentsControllerTest < ActionDispatch::IntegrationTest
     get zakah_path
 
     assert_response :success
-    assert_select "##{dom_id(year)}[data-zakah-year=due]", text: /\$500\.00/
-    assert_select "##{dom_id(year)} span", text: I18n.t("zakah.history.status.due")
+    assert_select "[data-zakah-anniversary='2026-06-16'][data-zakah-year=due]", text: /\$500\.00/
+    assert_select "[data-zakah-anniversary='2026-06-16'] span", text: I18n.t("zakah.history.status.due")
 
-    post zakah_year_payment_path(year)
+    post zakah_year_payment_path("2026-06-16")
     assert_redirected_to zakah_path
     assert_equal HAWL_TODAY, year.reload.paid_on
 
     get zakah_path
-    assert_select "##{dom_id(year)}[data-zakah-year=paid] span", text: "Paid on 17.06.2026"
+    assert_select "[data-zakah-anniversary='2026-06-16'][data-zakah-year=paid] span", text: "Paid on 17.06.2026"
 
-    delete zakah_year_payment_path(year)
+    delete zakah_year_payment_path("2026-06-16")
     assert_redirected_to zakah_path
     assert_not year.reload.paid?
     assert_equal HAWL_START_ON, setting.reload.hawl_start_on
@@ -46,7 +46,7 @@ class Zakah::PaymentsControllerTest < ActionDispatch::IntegrationTest
   test "a year with no known amount can't be marked paid" do
     year = @user.zakah_years.create!(anniversary_on: HAWL_ANNIVERSARY_ON, outcome: "unknown")
 
-    post zakah_year_payment_path(year)
+    post zakah_year_payment_path(HAWL_ANNIVERSARY_ON.iso8601)
 
     assert_redirected_to zakah_path
     assert_equal I18n.t("zakah.payments.create.unknown_amount"), flash[:alert]
@@ -56,10 +56,21 @@ class Zakah::PaymentsControllerTest < ActionDispatch::IntegrationTest
   test "another user's year is not found" do
     year = users(:family_member).zakah_years.create!(anniversary_on: HAWL_ANNIVERSARY_ON, outcome: "due", due_amount: 500, currency: "USD")
 
-    post zakah_year_payment_path(year)
+    post zakah_year_payment_path(HAWL_ANNIVERSARY_ON.iso8601)
     assert_response :not_found
 
-    delete zakah_year_payment_path(year)
+    delete zakah_year_payment_path(HAWL_ANNIVERSARY_ON.iso8601)
+    assert_response :not_found
+    assert_not year.reload.paid?
+  end
+
+  test "a year is named by its anniversary, and one with no row is not found yet" do
+    year = @user.zakah_years.create!(anniversary_on: HAWL_ANNIVERSARY_ON, outcome: "due", due_amount: 500, currency: "USD")
+
+    post zakah_year_payment_path(year.id)
+    assert_response :not_found
+
+    post zakah_year_payment_path(Date.new(2027, 6, 6).iso8601)
     assert_response :not_found
     assert_not year.reload.paid?
   end

@@ -450,12 +450,156 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     follow_redirect!
 
     # The confirmed hawl is already complete. The page saves no year, so the
-    # hawl still starts on the confirmed date and no year is listed.
+    # hawl still starts on the confirmed date and the year is not recorded yet.
     assert_equal HAWL_START_ON, @user.reload.zakah_setting.hawl_start_on
     assert_select "[data-zakah-step=hawl] [data-zakah-hawl=start] dd", text: "26.06.2025 (1 Muharram 1447 AH)"
     assert_select "[data-zakah-step=hawl] form[action=?]", zakah_hawl_path, count: 0
     assert_select "[data-zakah-summary=due] [data-zakah-headline]", text: "$500.00"
+    assert_select "[data-zakah-history] [data-zakah-year=due]", text: /#{I18n.t("zakah.history.not_recorded")}/, count: 1
+  end
+
+  test "the first visit after an anniversary lists the year and queues its recording, which the next visit shows" do
+    enable_zakah_for_walk
+    seed_confirmed_year(HAWL_TODAY)
+    answer_other_accounts
+
+    assert_no_changes -> { zakah_rows } do
+      assert_enqueued_jobs(1, only: Zakah::RecordYearsJob) { get zakah_path }
+    end
+
+    assert_select "[data-zakah-history] [data-zakah-year]", count: 1
+    assert_select "[data-zakah-year=due][data-zakah-anniversary='2026-06-16']" do
+      assert_select "p", text: "$500.00"
+      assert_select "span", text: I18n.t("zakah.history.status.due")
+      assert_select "span", text: I18n.t("zakah.history.not_recorded")
+      assert_select "form[action=?] button", zakah_year_payment_path("2026-06-16"), text: I18n.t("zakah.history.mark_paid")
+      assert_select "[data-zakah-record]", count: 0
+    end
+
+    perform_enqueued_jobs(only: Zakah::RecordYearsJob)
+    assert_no_enqueued_jobs(only: Zakah::RecordYearsJob) { get zakah_path }
+
+    assert_equal 1, ZakahYear.count
+    assert_select "[data-zakah-year=due][data-zakah-anniversary='2026-06-16']" do
+      assert_select "span", text: I18n.t("zakah.history.not_recorded"), count: 0
+      assert_select "details[data-zakah-record]" do
+        assert_select "dd", text: "Maliki"
+        assert_select "dd", text: "$595.00"
+        assert_select "[data-zakah-record-account]", text: /Checking Account\s*\$20,000\.00/
+      end
+    end
+  end
+
+  test "coming back after two anniversaries lists the older year, then both once the job has run" do
+    today = Date.new(2027, 6, 7)
+    enable_zakah_for_walk(today)
+    seed_confirmed_year(today)
+    answer_other_accounts
+
+    get zakah_path
+
+    assert_equal [ %w[2026-06-16 due] ], listed_years
+    assert_select "[data-zakah-year]", text: /#{I18n.t("zakah.history.not_recorded")}/
+
+    perform_enqueued_jobs(only: Zakah::RecordYearsJob)
+    assert_no_enqueued_jobs(only: Zakah::RecordYearsJob) { get zakah_path }
+
+    assert_equal [ %w[2027-06-06 due], %w[2026-06-16 due] ], listed_years
+    assert_equal [ "$750.00", "$500.00" ], css_select("[data-zakah-year] p.tabular-nums").map { |amount| amount.text.strip }
+    assert_select "[data-zakah-year] form button", text: I18n.t("zakah.history.mark_paid"), count: 2
+    assert_select "[data-zakah-year]", text: /#{I18n.t("zakah.history.not_recorded")}/, count: 0
+  end
+
+  test "a drop in an old year is found once its prices are in, and no year is recorded" do
+    enable_zakah_for_walk(Date.new(2027, 12, 1))
+    seed_checking_balances(@user, HAWL_START_ON - 1 => 10_000, Date.new(2025, 10, 1) => 100, Date.new(2025, 10, 31) => 10_000)
+    seed_metal_quotes(Date.new(2026, 12, 1), Date.new(2027, 12, 1))
+    seed_metal_quotes(HAWL_ANNIVERSARY_ON - 5, HAWL_ANNIVERSARY_ON, step: 1)
+    assert @user.create_zakah_setting!.confirm_hawl_start(HAWL_START_ON)
+    answer_other_accounts
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+
+    get zakah_path
+    year_import =->(args) do
+      args.second.map { |request| request.values_at(:from, :start_date, :end_date, :clear_cache) }.sort ==
+        %w[XAG XAU].map { |metal| [ metal, HAWL_START_ON - Zakah::Rates::LOOKBACK_DAYS, HAWL_ANNIVERSARY_ON, true ] }
+    end
+    assert_enqueued_with(job: Zakah::PriceHistoryImportJob, args: year_import) do
+      perform_enqueued_jobs(only: Zakah::RecordYearsJob)
+    end
+    assert_equal 0, ZakahYear.count
+
+    seed_metal_quotes(HAWL_START_ON - 5, HAWL_ANNIVERSARY_ON - 6)
+    ExchangeRate.where(date: ..(HAWL_ANNIVERSARY_ON - 6)).update_all(updated_at: Time.current)
+    get zakah_path
+    perform_enqueued_jobs(only: Zakah::RecordYearsJob)
+
+    assert_equal 0, ZakahYear.count
+    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=reset] p", text: /On 01\.10\.2025, your net wealth was \$100\.00/
     assert_select "[data-zakah-history]", count: 0
+  end
+
+  test "an account never asked about holds the year back until the accounts form is saved" do
+    enable_zakah_for_walk
+    seed_confirmed_year(HAWL_TODAY)
+    answer_other_accounts
+    savings = Account.create!(family: @user.family, owner: @user, name: "New savings", balance: 5000, currency: "USD",
+                              accountable: Depository.new, status: "active")
+    create_balance(account: savings, date: Date.new(2026, 1, 10), balance: 5000)
+
+    assert_no_enqueued_jobs(only: Zakah::RecordYearsJob) { get zakah_path }
+
+    assert_select "[data-zakah-year=due]", text: /#{I18n.t("zakah.history.not_recorded")}/
+    assert_select "[data-zakah-year=due] p", text: "$500.00"
+
+    patch zakah_accounts_path, params: { accounts: { savings.id => { included: "1" } } }
+    assert_enqueued_jobs(1, only: Zakah::RecordYearsJob) { get zakah_path }
+    perform_enqueued_jobs(only: Zakah::RecordYearsJob)
+    get zakah_path
+
+    assert_equal Money.new(625, "USD"), ZakahYear.sole.due
+    assert_select "[data-zakah-year=due] p", text: "$625.00"
+    assert_select "[data-zakah-record-account]", text: /Checking Account\s*\$20,000\.00/
+    assert_select "[data-zakah-record-account]", text: /New savings\s*\$5,000\.00/
+  end
+
+  test "a year with nothing due is listed without an amount, and no later year is recorded" do
+    enable_zakah_for_walk(Date.new(2026, 6, 25))
+    seed_checking_balances(@user, HAWL_START_ON - 1 => 400, HAWL_START_ON => 1000, HAWL_START_ON + 3 => 1200,
+                                  HAWL_ANNIVERSARY_ON => 400, Date.new(2026, 6, 20) => 1000)
+    seed_metal_quotes(HAWL_START_ON - 1, Date.new(2026, 6, 25))
+    ZakahSetting.create!(user: @user, hawl_start_on: HAWL_START_ON, hawl_confirmed_at: Time.current, madhab: "hanafi")
+    answer_other_accounts
+
+    get zakah_path
+    perform_enqueued_jobs(only: Zakah::RecordYearsJob)
+    get zakah_path
+
+    assert_equal [ %w[2026-06-16 nothing_due] ], listed_years
+    assert_select "[data-zakah-year=nothing_due]" do
+      assert_select "span", text: I18n.t("zakah.history.status.nothing_due")
+      assert_select "p.tabular-nums", count: 0
+      assert_select "button", count: 0
+    end
+    assert_select "[data-zakah-step=hawl] form[action=?] input[name='zakah_setting[hawl_start_on]'][value='2026-06-20']",
+                  zakah_hawl_path
+
+    2.times do
+      assert_no_enqueued_jobs(only: Zakah::RecordYearsJob) { get zakah_path }
+    end
+    assert_equal 1, ZakahYear.count
+  end
+
+  test "a visit queues the recording once while it is queued, and a prefetch queues it too" do
+    enable_zakah_for_walk
+    seed_confirmed_year(HAWL_TODAY)
+    answer_other_accounts
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+
+    assert_enqueued_jobs(1, only: Zakah::RecordYearsJob) do
+      get zakah_path, headers: { "X-Sec-Purpose" => "prefetch" }
+      get zakah_path
+    end
   end
 
   test "a price gap shows a lower bound and no proposal" do
@@ -782,6 +926,18 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
 
     def zakah_rows
       [ ZakahYear, ZakahSetting, ZakahAccountSetting ].map { |model| model.order(:id).map(&:attributes) }
+    end
+
+    # Every visible account but Checking Account answered in the accounts form.
+    def answer_other_accounts
+      @user.accessible_accounts.visible.where.not(id: accounts(:depository).id).find_each do |account|
+        ZakahAccountSetting.create!(user: @user, account: account, included: false)
+      end
+    end
+
+    # Each listed year's anniversary and status, top to bottom.
+    def listed_years
+      css_select("[data-zakah-history] [data-zakah-year]").map { |year| [ year["data-zakah-anniversary"], year["data-zakah-year"] ] }
     end
 
     def seed_confirmed_year(through)
