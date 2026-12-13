@@ -14,7 +14,7 @@ If Sure changes one of those rules, zakah shows a confident number that is wrong
 
 - **Each read stays beside the only zakah code that uses it.** No layer sits between zakah and Sure's tables.
 - **Each copied rule has a guard test** that asks Sure's code and zakah's the same question on the same data, in the same test. It asserts both that the two agree and the values the criteria give, so it fails when Sure's rule changes, and it shows what Sure now answers.
-- **Sure's answer comes from Sure's own code:** its public methods, and the rows its own sync wrote. A guard writes no balance row by hand and calls nothing with `send`. The data goes through a whole sync with no rate or price provider, so Sure answers from stored rates and prices alone.
+- **Sure's answer comes from Sure's own code:** its public methods, and the rows its own sync wrote. A guard writes no balance row by hand and calls nothing with `send`. No rate or price provider is configured, so Sure answers from stored rates and prices alone. The guards for rules 1 and 6 call Sure's public methods directly; those for rules 2, 3, 4, 5 and 7 run a whole sync first; the pension guard reads `Investment::SUBTYPES`.
 - **A guard that fails because the copy differs from Sure is a finding,** for the owner to decide on. It isn't loosened, and zakah's code isn't changed to make it pass.
 - **Later code that copies one of Sure's rules writes its own guard.**
 
@@ -27,7 +27,7 @@ If Sure changes one of those rules, zakah shows a confident number that is wrong
 
 - A change to Sure's sync that is right for Sure can fail a zakah test, and someone has to decide whether zakah follows it. That is the point, and it is also work each upstream merge brings.
 - The guards cover the criteria's examples, not every case. Rule 2's copy differs from Sure in two cases outside them, which [issue 49](https://github.com/osamaps518/sure-trust-me-zakah/issues/49) fixes. A linked account's rows before a day its holding was valued one to one are a limit no guard covers, because zakah copies no rule for them. Both are listed in the design doc.
-- The guards build their data with Sure's test helpers and run its sync, so they depend on how Sure's own tests set up accounts.
+- The guards build their data with Sure's test helpers, and most of them run its sync, so they depend on how Sure's own tests set up accounts.
 - Changing Sure's five-day rate lookback can't part rule 6's copy from Sure, because zakah reads Sure's constant (`app/models/zakah/rates.rb`), but the guard still fails on its five- and six-day examples.
 
 ## Revisit when

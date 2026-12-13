@@ -902,7 +902,8 @@ class Zakah::NetWealthTest < ActiveSupport::TestCase
     # is linked to, synced with no rate or price provider, with a current
     # anchor of 1,000 today and two of the provider's holdings today: a fund
     # worth 480 USD, and 100 EUR held as the account's cash security.
-    # rate: a EUR rate stored for today.
+    # rate: a EUR rate stored for today. For rules 3 and 7's guards
+    # (ADR-0013).
     def linked_brokerage(rate: nil)
       travel_to Date.new(2026, 6, 20)
       ExchangeRate.stubs(:provider).returns(nil)
@@ -924,7 +925,6 @@ class Zakah::NetWealthTest < ActiveSupport::TestCase
       account.reload
     end
 
-    # The account's line today, with the kind given.
     def line_for(account, kind)
       ZakahAccountSetting.find_by!(user: @user, account: account).update!(asset_kind: kind)
       Zakah::NetWealth.new(@user).on(Date.current).lines.find { |line| line.account == account }

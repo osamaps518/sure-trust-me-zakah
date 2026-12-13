@@ -17,6 +17,9 @@ class Zakah::NetWealth::HistoryTest < ActiveSupport::TestCase
     ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: june(10), rate: 1.1)
     ExchangeRate.create!(from_currency: "EUR", to_currency: "USD", date: june(15), rate: 1.2)
     account.update!(currency: "USD")
+    eur_rows_only = history(account, from: june(16))
+    assert_equal [ nil, nil ], [ eur_rows_only.row_on(account, june(16)), eur_rows_only.first_row(account) ],
+                 "zakah's row for the 16th and first row, with only EUR rows"
     sync(account)
 
     assert_equal (10..15).flat_map { |day| [ [ june(day), "EUR" ], [ june(day), "USD" ] ] },
@@ -82,8 +85,9 @@ class Zakah::NetWealth::HistoryTest < ActiveSupport::TestCase
       Zakah::NetWealth::History.new([ account ], from: from, to: Date.current, currency: "USD", cash_only_ids: Set.new)
     end
 
-    # Sure's first row starts from the opening anchor's balance exactly when
-    # zakah's first row has a start, and the dates and starts are the ones given.
+    # Rule 5's guard (ADR-0013): Sure's first row starts from the opening
+    # anchor's balance exactly when zakah's first row has a start, and the
+    # dates and starts are the ones given.
     def assert_same_start(account, date:, start:, zakah_start:, name:)
       sure = account.balances.order(:date).first
       zakah = history(account).first_row(account)

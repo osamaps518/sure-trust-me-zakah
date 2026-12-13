@@ -50,9 +50,8 @@ class ZakahSeamsTest < ActiveSupport::TestCase
 
   private
     def mentions
-      root = Rails.root.to_s + "/"
-      FOLDERS.flat_map { Dir.glob("#{root}#{_1}/**/*", File::FNM_DOTMATCH) }.each_with_object({}) do |file, found|
-        path = file.delete_prefix(root)
+      FOLDERS.flat_map { Dir.glob("#{_1}/**/*", File::FNM_DOTMATCH, base: Rails.root) }.each_with_object({}) do |path, found|
+        file = Rails.root.join(path)
         next if path.downcase.include?("zakah") || path.start_with?(*UNTRACKED) || !File.file?(file)
 
         count = File.binread(file).each_line.count { _1.match?(/zakah/i) }

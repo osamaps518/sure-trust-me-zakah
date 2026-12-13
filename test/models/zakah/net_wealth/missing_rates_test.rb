@@ -15,20 +15,22 @@ class Zakah::NetWealth::MissingRatesTest < ActiveSupport::TestCase
 
   test "no date when sync drops none of the entries it reads" do
     cases = {
-      "a USD entry" => ->(account) { entry(account, 3, currency: "USD") },
-      "a EUR entry within the lookback" => ->(account) { entry(account, 3) },
-      "a EUR entry five days after the rate" => ->(account) { entry(account, 6) },
-      "a EUR entry with its own rate" => ->(account) { entry(account, 14, entryable: Transaction.new(exchange_rate: 1.1)) },
-      "a EUR entry with a tiny rate of its own" => ->(account) { entry(account, 14, entryable: Transaction.new(exchange_rate: 0.00006)) },
-      "a pending EUR entry" => ->(account) { entry(account, 14, entryable: Transaction.new(extra: { "simplefin" => { "pending" => true } })) },
-      "a future EUR entry" => ->(account) { entry(account, 25) }
+      "a USD entry" => [ true, ->(account) { entry(account, 3, currency: "USD") } ],
+      "a EUR entry within the lookback" => [ true, ->(account) { entry(account, 3) } ],
+      "a EUR entry five days after the rate" => [ true, ->(account) { entry(account, 6) } ],
+      "a EUR entry with its own rate" => [ true, ->(account) { entry(account, 14, entryable: Transaction.new(exchange_rate: 1.1)) } ],
+      "a EUR entry with a tiny rate of its own" => [ true, ->(account) { entry(account, 14, entryable: Transaction.new(exchange_rate: 0.00006)) } ],
+      "a pending EUR entry" => [ false, ->(account) { entry(account, 14, entryable: Transaction.new(extra: { "simplefin" => { "pending" => true } })) } ],
+      "a future EUR entry" => [ false, ->(account) { entry(account, 25) } ]
     }
 
-    cases.each do |name, build|
+    cases.each do |name, (read, build)|
       account = depository
-      build.call(account)
+      created = build.call(account)
+      cache = Balance::SyncCache.new(account)
 
-      assert_same_drops account, dropped: 0, date: nil, name: name
+      assert_equal (read ? [ created.id ] : []), cache.entries.map(&:id), "the entries Sure reads: #{name}"
+      assert_same_drops account, dropped: 0, date: nil, name: name, cache: cache
     end
   end
 
@@ -76,11 +78,13 @@ class Zakah::NetWealth::MissingRatesTest < ActiveSupport::TestCase
     assert_same_price converted, on: Date.new(2026, 6, 12), price: 220, date: nil
 
     before_history = brokerage(price_on: Date.new(2026, 5, 20))
+    assert_equal Date.new(2026, 6, 1), before_history.balances.minimum(:date), "the sync wrote the account's history"
     assert_same_price before_history, on: Date.new(2026, 5, 20), price: nil, date: nil
   end
 
   private
-    # A USD depository with a EUR rate of 1.1 stored on 1 June alone.
+    # A USD depository with a EUR rate of 1.1 stored on 1 June alone, for
+    # rule 1's guard (ADR-0013).
     def depository
       create_account_with_ledger(
         account: { type: Depository, currency: "USD" },
@@ -94,7 +98,8 @@ class Zakah::NetWealth::MissingRatesTest < ActiveSupport::TestCase
 
     # A synced USD investment account with an opening anchor of 10,000 on
     # 1 June and a purchase of 3 units at 200 on the 10th. price_on stores a
-    # price of 200 EUR for the security, rate_on a EUR rate of 1.1.
+    # price of 200 EUR for the security, rate_on a EUR rate of 1.1. For
+    # rule 2's guard (ADR-0013).
     def brokerage(trade_currency: "USD", trade_rate: nil, price_on: nil, rate_on: nil)
       account = create_account_with_ledger(
         account: { type: Investment, currency: "USD" },
@@ -109,8 +114,9 @@ class Zakah::NetWealth::MissingRatesTest < ActiveSupport::TestCase
       account
     end
 
-    # Sure's price for the day is the stored number unconverted exactly when
-    # zakah gives a date, and both are the ones given.
+    # Rule 2's guard (ADR-0013): Sure's price for the day is the stored
+    # number unconverted exactly when zakah gives a date, and both are the
+    # ones given.
     def assert_same_price(account, on:, price:, date:)
       security = Security.find_by!(ticker: TICKER)
       sure = Holding::PortfolioCache.new(account).get_price(security.id, on)&.price
@@ -120,9 +126,11 @@ class Zakah::NetWealth::MissingRatesTest < ActiveSupport::TestCase
       assert_equal [ price, date ], [ sure, zakah ]
     end
 
-    # Sure's count of dropped entries and zakah's date agree, and are the ones given.
-    def assert_same_drops(account, dropped:, date:, name: nil)
-      sure = Balance::SyncCache.new(account).unconvertible_entry_count
+    # Rule 1's guard (ADR-0013): zakah gives a date exactly when Sure's
+    # cache dropped an entry, and the count and the date are the ones given.
+    # cache: the account's Balance::SyncCache, when the test reads it too.
+    def assert_same_drops(account, dropped:, date:, name: nil, cache: Balance::SyncCache.new(account))
+      sure = cache.unconvertible_entry_count
       zakah = Zakah::NetWealth::MissingRates.since([ account ], through: Date.current)[account.id]
 
       assert_equal sure.positive?, zakah.present?, "Sure dropped #{sure}, zakah's date is #{zakah.inspect}: #{name}"
