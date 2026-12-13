@@ -1,6 +1,6 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 4's criteria drafted on 2026-12-13, waiting for the owner. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 1 approved by the owner on 2026-12-13, with its issues created (#35 and its sub-issues #36 to #41). Batch 4's criteria drafted on 2026-12-13, waiting for the owner. Line numbers were read at `c62d1dd3f`.
 
 The design was reviewed with Batch 1 on 2026-12-13 at `3ba0f89ec`, and the owner agreed the review's changes the same day; the reports, and how each finding was settled, are in the owner's `audits/2026-12-13-journey-batch-1-*.md`.
 
@@ -618,8 +618,8 @@ Four batches, one PR each.
 
 ### Batch 1: A completed year is recorded once, with what counted, and paid on a date
 
-- **Status:** Reviewed
-- **Parent issue:** -
+- **Status:** Approved
+- **Parent issue:** #35
 - **Planned at:** `c62d1dd3f` (`main`; the spec branch changes no app code)
 - **Order:** 1.1 and 1.2 in parallel. Then 1.3, which needs only 1.1. Then 1.4, 1.5 and 1.6, in turn.
 
@@ -708,7 +708,7 @@ Each sub-issue:
 - **The payments controller before 1.6.** From 1.1 it marks paid with today's date, and from 1.5 it answers 404 for a year with no row, though that year's button shows. Both are replaced inside the batch, and AC3 covers the button once 1.6 is built.
 - **The records:** ADR-0008 to ADR-0011 and `docs/design-zakah/completed-years.md`.
 
-#### 1.1 The year's new columns, and the page stops writing (-)
+#### 1.1 The year's new columns, and the page stops writing (#36)
 
 - **Needs:** none
 - **Reserves:** migration `20261213100000`, after `20261205160000`, and schema version `2026_12_13_100000`; ADR-0008.
@@ -740,7 +740,7 @@ Each sub-issue:
 - **Records:** ADR-0008 for D3. Creates `docs/design-zakah/completed-years.md`: the row and the record's shape.
 - **Check:** the tests named above, and every other test file with `zakah` in its path, since any of them may lean on the rollover. `test/system/zakah_test.rb` needs selenium (the hackathon folder's `AGENTS.md`).
 
-#### 1.2 Prices for a whole past year (-)
+#### 1.2 Prices for a whole past year (#37)
 
 - **Needs:** none
 - **Reserves:** none
@@ -754,7 +754,7 @@ Each sub-issue:
 - **Records:** none. 1.4 writes D4's ADR and documents the import.
 - **Check:** `test/models/zakah/price_history_test.rb`, `test/jobs/zakah/price_history_import_job_test.rb`.
 
-#### 1.3 The walk after a year with nothing due (-)
+#### 1.3 The walk after a year with nothing due (#38)
 
 - **Needs:** 1.1 (`outcome`)
 - **Reserves:** none
@@ -769,7 +769,7 @@ Each sub-issue:
 - **Records:** the design doc.
 - **Check:** `test/models/zakah/hawl_test.rb`, `test/models/zakah/report_test.rb`.
 
-#### 1.4 The year recorder (-)
+#### 1.4 The year recorder (#39)
 
 - **Needs:** 1.2, 1.3
 - **Reserves:** ADR-0009, ADR-0010, ADR-0011.
@@ -791,7 +791,7 @@ Each sub-issue:
 - **Records:** ADR-0009 for `project.md` D6, ADR-0010 for D4, ADR-0011 for D5; the design doc.
 - **Check:** `test/models/zakah/year_recorder_test.rb`, `test/models/zakah/hawl_test.rb`.
 
-#### 1.5 The report's years, and the job the page queues (-)
+#### 1.5 The report's years, and the job the page queues (#40)
 
 - **Needs:** 1.4
 - **Reserves:** none
@@ -815,7 +815,7 @@ Each sub-issue:
 - **Records:** the design doc.
 - **Check:** the five test files named above.
 
-#### 1.6 Paying a year on a date (-)
+#### 1.6 Paying a year on a date (#41)
 
 - **Needs:** 1.5
 - **Reserves:** none
