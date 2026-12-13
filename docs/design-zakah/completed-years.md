@@ -49,3 +49,11 @@ Amounts are decimal strings in the row's currency. Kinds and treatments are keys
 - `gaps` says why an `unknown` year couldn't be worked out, in the valuation's order: `{ "reason": "before_history", "account": "Checking Account", "metal": null, "on": "2026-03-19" }`, where `reason` is a key under `zakah.gaps`. It is `[]` for a year worked out in full.
 
 Readers treat `{}`, or a missing key, as "no record of what counted".
+
+## The next hawl
+
+`Zakah::Hawl` (`app/models/zakah/hawl.rb`) starts the next cycle from the latest saved year's anniversary, or from the user's confirmed start if that is later. A `nothing_due` year starts no cycle: its anniversary is lost, and a new hawl starts when wealth next reaches nisab (`project.md` D6, #TBD).
+
+- While the latest `nothing_due` year is on or after that start, the walk has no confirmed start and reports no reset. `zakah_settings` keeps the user's date and its confirmation: the walk works this out from the row, so removing the row brings the old start back.
+- The finder looks only at days after that anniversary, as if the anniversary were a break. It proposes the first day at or above nisab after it, never the anniversary or a day before it. With no such day, wealth is below nisab today.
+- A start the user confirms after that anniversary is walked as usual.
