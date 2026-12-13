@@ -1,5 +1,5 @@
 <%# locals: (years:, calendar:) %>
-<% tones = { due: :warning, paid: :success, estimate_incomplete: :neutral } %>
+<% tones = { due: :warning, paid: :success, nothing_due: :neutral, unknown: :neutral } %>
 <%= render DS::Card.new(class: "gap-4", data: { zakah_history: true }, aria: { label: t("zakah.history.title") }) do %>
   <div class="space-y-1">
     <h2 class="text-lg font-medium text-primary"><%= t("zakah.history.title") %></h2>
@@ -18,11 +18,12 @@
           <% end %>
         </div>
         <div class="flex items-center gap-2">
-          <%= render DS::Pill.new(label: t("zakah.history.status.#{year.status}"), tone: tones.fetch(year.status), marker: false) %>
+          <%= render DS::Pill.new(label: t("zakah.history.status.#{year.status}", date: (format_date(year.paid_on) if year.paid?)),
+                                  tone: tones.fetch(year.status), marker: false) %>
           <% if year.paid? %>
             <%= render DS::Button.new(text: t("zakah.history.undo"), href: zakah_year_payment_path(year), method: :delete,
                                       variant: :secondary, size: :sm, icon: "undo-2") %>
-          <% elsif year.due %>
+          <% elsif year.outcome_due? %>
             <%= render DS::Button.new(text: t("zakah.history.mark_paid"), href: zakah_year_payment_path(year), method: :post,
                                       size: :sm, icon: "check") %>
           <% end %>

@@ -4,7 +4,7 @@ class Zakah::PaymentsController < ApplicationController
   include ZakahFeatureGuardable
 
   def create
-    if zakah_year.mark_paid
+    if zakah_year.mark_paid(on: Current.family.resolved_time_zone.today)
       redirect_to zakah_path, notice: t(".marked")
     else
       redirect_to zakah_path, alert: t(".unknown_amount")

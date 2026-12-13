@@ -103,8 +103,9 @@ en:
       mark_paid: Mark as paid
       status:
         due: Due
-        estimate_incomplete: Estimate incomplete
-        paid: Paid
+        nothing_due: Nothing due
+        paid: Paid on %{date}
+        unknown: Not worked out yet
       title: Zakah history
       undo: Undo
     lines:

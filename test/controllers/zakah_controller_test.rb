@@ -449,13 +449,13 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     patch zakah_hawl_path, params: { zakah_setting: { hawl_start_on: "2025-06-26" } }
     follow_redirect!
 
-    # The confirmed hawl is already complete, so the page saves its year and
-    # starts the next hawl at the anniversary. The card keeps the saved year.
+    # The confirmed hawl is already complete. The page saves no year, so the
+    # hawl still starts on the confirmed date and no year is listed.
     assert_equal HAWL_START_ON, @user.reload.zakah_setting.hawl_start_on
-    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=start] dd", text: "16.06.2026 (1 Muharram 1448 AH)"
+    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=start] dd", text: "26.06.2025 (1 Muharram 1447 AH)"
     assert_select "[data-zakah-step=hawl] form[action=?]", zakah_hawl_path, count: 0
     assert_select "[data-zakah-summary=due] [data-zakah-headline]", text: "$500.00"
-    assert_select "[data-zakah-year=due] p", text: "$500.00"
+    assert_select "[data-zakah-history]", count: 0
   end
 
   test "a price gap shows a lower bound and no proposal" do
@@ -581,11 +581,12 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-zakah-summary=below_nisab] p", text: I18n.t("zakah.summary.hawl_reset", date: "28.06.2025")
   end
 
-  test "a completed hawl stays on the card as due while the next hawl starts at its anniversary" do
+  test "a saved year is listed with its pay button while the next hawl starts at its anniversary" do
     set_preferences("preview_features_enabled" => true, "zakah_enabled" => true)
     today = Date.new(2026, 6, 17)
     travel_to @user.family.resolved_time_zone.local(2026, 6, 17, 12)
     seed_confirmed_year(today)
+    @user.zakah_years.create!(anniversary_on: HAWL_ANNIVERSARY_ON, outcome: "due", due_amount: 500, currency: "USD")
     ExchangeRate.create!(from_currency: "AUD", to_currency: "USD", date: HAWL_ANNIVERSARY_ON, rate: 0.66)
 
     get zakah_path
@@ -593,17 +594,8 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "[data-zakah-step=hawl] [data-zakah-hawl=reset]", count: 0
     assert_select "[data-zakah-step=hawl] [data-zakah-hawl=start] dd", text: "06-16-2026 (1 Muharram 1448 AH)"
-    assert_select "[data-zakah-summary=due]" do
-      assert_select "span", text: I18n.t("zakah.history.status.due")
-      assert_select "[data-zakah-headline]", text: "$500.00"
-      assert_select "[data-zakah-rate]", text: I18n.t("zakah.result.rate_of_net", rate: "2.5%")
-      assert_select "[data-zakah-valued-on]", text: "Hawl completed and valued on 06-16-2026 (1 Muharram 1448 AH).", count: 1
-      assert_select "[data-zakah-family-food]"
-      assert_select "[data-zakah-explanation=due]" do
-        assert_select "[data-zakah-explanation-row=net] dd", text: "$20,000.00"
-        assert_select "[data-zakah-explanation-row=due] dd", text: "$20,000.00 × 2.5% = $500.00"
-      end
-      # The ring follows the new hawl, a day in.
+    assert_select "[data-zakah-summary=hawl_pending]" do
+      # The card follows the new hawl, a day in.
       assert_select "[role=progressbar][aria-valuenow='0']"
       assert_select "p", text: I18n.t("zakah.summary.hawl_complete"), count: 0
     end
@@ -705,6 +697,27 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
+  test "opening the page after an anniversary writes no zakah row" do
+    enable_zakah_for_walk
+    seed_confirmed_year(HAWL_TODAY)
+
+    assert_no_changes -> { zakah_rows } do
+      get zakah_path
+    end
+
+    assert_response :success
+  end
+
+  test "opening the page with no zakah rows at all writes none" do
+    set_preferences("preview_features_enabled" => true, "zakah_enabled" => true)
+
+    assert_no_changes -> { zakah_rows } do
+      get zakah_path
+    end
+
+    assert_response :success
+  end
+
   test "the nav has no Zakah entry without preview access" do
     set_preferences("preview_features_enabled" => false, "zakah_enabled" => true)
 
@@ -765,6 +778,10 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
       @user.family.update!(date_format: "%d.%m.%Y")
       travel_to_family_day(@user, today)
       sign_in @user
+    end
+
+    def zakah_rows
+      [ ZakahYear, ZakahSetting, ZakahAccountSetting ].map { |model| model.order(:id).map(&:attributes) }
     end
 
     def seed_confirmed_year(through)

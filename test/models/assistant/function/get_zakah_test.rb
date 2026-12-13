@@ -95,6 +95,19 @@ class Assistant::Function::GetZakahTest < ActiveSupport::TestCase
     assert_nil pending[:due]
   end
 
+  test "a call after an anniversary, or with no zakah rows at all, writes no zakah row" do
+    assert_no_changes -> { zakah_rows } do
+      @function.call
+    end
+
+    seed_anniversary_example(@user)
+    assert @user.create_zakah_setting!.confirm_hawl_start(HAWL_START_ON)
+
+    assert_no_changes -> { zakah_rows } do
+      assert_equal :due, @function.call[:status]
+    end
+  end
+
   test "rejects direct calls when either feature toggle is off" do
     Zakah::Report.expects(:new).never
     @user.update!(preferences: @user.preferences.merge("zakah_enabled" => false))
@@ -103,4 +116,9 @@ class Assistant::Function::GetZakahTest < ActiveSupport::TestCase
     @user.update!(preferences: @user.preferences.merge("preview_features_enabled" => false, "zakah_enabled" => true))
     assert_equal({ error: I18n.t("preview.not_enabled") }, @function.call)
   end
+
+  private
+    def zakah_rows
+      [ ZakahYear, ZakahSetting, ZakahAccountSetting ].map { |model| model.order(:id).map(&:attributes) }
+    end
 end

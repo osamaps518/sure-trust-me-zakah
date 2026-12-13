@@ -13,29 +13,27 @@ class Zakah::PaymentsControllerTest < ActionDispatch::IntegrationTest
     ensure_tailwind_build
   end
 
-  test "the page rolls the hawl over, and marking paid then undoing keeps the hawl dates" do
+  test "marking a saved year paid on the family's today, then undoing, keeps the hawl dates" do
+    @user.family.update!(date_format: "%d.%m.%Y")
     seed_anniversary_example(@user)
     setting = @user.create_zakah_setting!
     assert setting.confirm_hawl_start(HAWL_START_ON)
     confirmed_at = setting.reload.hawl_confirmed_at
     Zakah::PriceHistory.any_instance.stubs(:import_if_missing).returns(Zakah::PriceHistory::Status.new)
+    year = @user.zakah_years.create!(anniversary_on: HAWL_ANNIVERSARY_ON, outcome: "due", due_amount: 500, currency: "USD")
 
     get zakah_path
 
     assert_response :success
-    year = @user.zakah_years.sole
     assert_select "##{dom_id(year)}[data-zakah-year=due]", text: /\$500\.00/
-    assert_select "[data-zakah-summary=due] span", text: I18n.t("zakah.history.status.due")
-    assert_select "[data-zakah-summary=due] [data-zakah-headline]", text: "$500.00"
+    assert_select "##{dom_id(year)} span", text: I18n.t("zakah.history.status.due")
 
     post zakah_year_payment_path(year)
     assert_redirected_to zakah_path
-    assert year.reload.paid?
+    assert_equal HAWL_TODAY, year.reload.paid_on
 
     get zakah_path
-    assert_select "##{dom_id(year)}[data-zakah-year=paid]"
-    assert_select "[data-zakah-summary=due] span", text: I18n.t("zakah.history.status.paid")
-    assert_select "[data-zakah-summary=due] [data-zakah-headline]", text: "$500.00"
+    assert_select "##{dom_id(year)}[data-zakah-year=paid] span", text: "Paid on 17.06.2026"
 
     delete zakah_year_payment_path(year)
     assert_redirected_to zakah_path
@@ -46,7 +44,7 @@ class Zakah::PaymentsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "a year with no known amount can't be marked paid" do
-    year = @user.zakah_years.create!(anniversary_on: HAWL_ANNIVERSARY_ON)
+    year = @user.zakah_years.create!(anniversary_on: HAWL_ANNIVERSARY_ON, outcome: "unknown")
 
     post zakah_year_payment_path(year)
 
@@ -56,7 +54,7 @@ class Zakah::PaymentsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "another user's year is not found" do
-    year = users(:family_member).zakah_years.create!(anniversary_on: HAWL_ANNIVERSARY_ON, due_amount: 500, currency: "USD")
+    year = users(:family_member).zakah_years.create!(anniversary_on: HAWL_ANNIVERSARY_ON, outcome: "due", due_amount: 500, currency: "USD")
 
     post zakah_year_payment_path(year)
     assert_response :not_found

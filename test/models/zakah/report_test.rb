@@ -24,53 +24,38 @@ class Zakah::ReportTest < ActiveSupport::TestCase
     assert_equal Money.new(500, "USD"), confirmed.result.due
   end
 
-  test "a completed hawl is saved once and the next hawl starts at its anniversary" do
+  test "a saved year is listed and the next hawl starts at its anniversary" do
     user = users(:family_admin)
     travel_to_family_day(user, HAWL_TODAY)
     seed_anniversary_example(user)
     user.create_zakah_setting!.confirm_hawl_start(HAWL_START_ON)
+    year = save_due_year(user, HAWL_ANNIVERSARY_ON, 500)
 
-    report = Zakah::Report.new(user, roll_over: true)
+    report = Zakah::Report.new(user)
 
-    assert_equal [ HAWL_ANNIVERSARY_ON ], report.years.map(&:anniversary_on)
-    assert_equal Money.new(500, "USD"), report.years.first.due
+    assert_equal [ year ], report.years
     assert_equal HAWL_ANNIVERSARY_ON, report.hawl.confirmed_start_on
     assert_not report.hawl.complete
     assert_equal HAWL_START_ON, user.zakah_setting.reload.hawl_start_on
-
-    assert_equal report.years.first, report.last_year.year
-    assert_equal HAWL_START_ON, report.last_year.hawl.confirmed_start_on
-    assert_equal :due, report.last_year.result.status
-    assert_equal Money.new(500, "USD"), report.last_year.result.due
-    assert_equal Money.new(20_000, "USD"), report.last_year.net.net.amount
-
-    assert_no_difference -> { user.zakah_years.count } do
-      Zakah::Report.new(user, roll_over: true)
-    end
   end
 
-  test "returning after two anniversaries saves each year once" do
+  test "saved years are listed newest first and the hawl starts at the latest one" do
     user = users(:family_admin)
     today = Date.new(2027, 6, 7)
     travel_to_family_day(user, today)
     seed_anniversary_example(user, through: today)
     user.create_zakah_setting!.confirm_hawl_start(HAWL_START_ON)
+    save_due_year(user, HAWL_ANNIVERSARY_ON, 500)
+    save_due_year(user, Date.new(2027, 6, 6), 750)
 
-    report = Zakah::Report.new(user, roll_over: true)
+    report = Zakah::Report.new(user)
 
     assert_equal [ Date.new(2027, 6, 6), HAWL_ANNIVERSARY_ON ], report.years.map(&:anniversary_on)
     assert_equal [ Money.new(750, "USD"), Money.new(500, "USD") ], report.years.map(&:due)
     assert_equal Date.new(2027, 6, 6), report.hawl.confirmed_start_on
-    assert_equal Date.new(2027, 6, 6), report.last_year.year.anniversary_on
-    assert_equal HAWL_ANNIVERSARY_ON, report.last_year.hawl.confirmed_start_on
-    assert_equal Money.new(750, "USD"), report.last_year.result.due
-
-    assert_no_difference -> { user.zakah_years.count } do
-      Zakah::Report.new(user, roll_over: true)
-    end
   end
 
-  test "the assistant's read-only report saves no years" do
+  test "a completed hawl with no saved year is valued without saving it" do
     user = users(:family_admin)
     travel_to_family_day(user, HAWL_TODAY)
     seed_anniversary_example(user)
@@ -79,7 +64,12 @@ class Zakah::ReportTest < ActiveSupport::TestCase
     report = Zakah::Report.new(user)
 
     assert report.hawl.complete
+    assert_equal Money.new(500, "USD"), report.result.due
     assert_empty user.zakah_years
-    assert_nil report.last_year
   end
+
+  private
+    def save_due_year(user, anniversary_on, amount)
+      user.zakah_years.create!(anniversary_on: anniversary_on, outcome: "due", due_amount: amount, currency: "USD")
+    end
 end
