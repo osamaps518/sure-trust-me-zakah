@@ -1,6 +1,6 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13. Step 4, Batch 1's criteria, agreed on 2026-12-13. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Line numbers were read at `c62d1dd3f`.
 
 ## Problem
 
