@@ -1,0 +1,5 @@
+# Zakah design docs
+
+What zakah's parts are, as built. Why they are that way is in the ADRs, in [`docs/adr-zakah/`](../adr-zakah/).
+
+- [Zakah in Sure](zakah-in-sure.md): the lines in Sure's own files that mention zakah, and the test that pins them.
