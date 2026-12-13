@@ -907,7 +907,13 @@ A new user reaches it in two steps: an old date with "Correct my original date" 
 - A year a corrected start adds: "%{date}: %{before} → %{after}" has no "before" for a year that had no row.
 - What the page says after each save. Today there is one notice, "Hawl start date saved." (`config/locales/views/zakah/hawl/en.yml:32`).
 
-**Shared with Batch 2,** beyond the Sequence line's two locale files and `config/routes.rb`: `app/models/zakah/report.rb` and `app/models/zakah/report/year.rb` (Batch 2 adds the state and the headline; this batch the rule of choice 5, and D12), `app/views/zakah/_hawl.html.erb` and `test/system/zakah_test.rb`. Batch 2's card takes Confirm over from the hawl step (Contracts, the card's words): whichever of the two batches merges second gives the card's Confirm `meaning: new_hawl`. This batch changes no number of `project.md` D3's test: its one line in a file of Sure's is the new route, which doesn't mention zakah (3.2, Don't).
+**Shared with Batch 2,** beyond the Sequence line's two locale files and `config/routes.rb`. Batch 2's split is PR #55, read at `27753f497`; the second of the two batches to merge rebases.
+
+- **Files:** `app/models/zakah/report.rb` and `app/models/zakah/report/year.rb` (2.1 adds the state and the headline; this batch the rule of choice 5, and D12), `app/models/zakah/year_recorder.rb` (2.1 moves its "never asked" and "left out" methods), `app/views/zakah/_hawl.html.erb`, `test/views/zakah/hawl_test.rb` and `test/system/zakah_test.rb`.
+- **Confirm.** 2.4 takes the Confirm button out of the hawl step and puts it on the card. If Batch 2 merges first, 3.5 gives the card's button `meaning: new_hawl`; if this batch merges first, Batch 2 carries the param over when it moves the button.
+- **Unknown years.** PR #55 proposes a blocker for a cycle an earlier unknown year holds back (`earlier_year_unknown`, state `incomplete`), and names Recalculate as its way out. It and D12 change the same lines (`app/models/zakah/report.rb:79-80`) and fit together: D12 says when an unknown year stops holding back, and the blocker covers the cases it still does. Recalculate isn't offered on a year with a paid year after it, which is the case PR #55 describes, so with D12 that blocker's way out is the start-date form: a start confirmed after the unknown year.
+
+This batch changes no number of `project.md` D3's test: its one line in a file of Sure's is the new route, which doesn't mention zakah (3.2, Don't).
 
 #### 3.1 Recalculate in the recorder: the preview, and saving it
 
@@ -1035,7 +1041,7 @@ Built only if the owner agrees D12.
     - An empty date goes through "Start a new hawl" (choice 2).
     - A malformed or future date is refused as today.
   - `app/views/zakah/hawl/edit.html.erb`, `config/locales/views/zakah/hawl/en.yml` (change): the field and its description, the question with its three answers, the correction's preview, the two refusals and the two waits (Contracts, The start-date form).
-  - `app/views/zakah/_hawl.html.erb` (change): Confirm sends `meaning: new_hawl` (choice 1).
+  - `app/views/zakah/_hawl.html.erb` (change): Confirm sends `meaning: new_hawl` (choice 1). Once Batch 2 is merged the button is the card's, in `app/views/zakah/_summary.html.erb` (Shared with Batch 2).
   - `test/controllers/zakah/hawl_controller_test.rb`, `test/views/zakah/hawl_test.rb`, `test/system/zakah_test.rb` (change)
   - `docs/design-zakah/completed-years.md` (change)
 - **Criteria:** set in the criteria pass
