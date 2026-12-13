@@ -369,6 +369,21 @@ class Zakah::HawlTest < ActiveSupport::TestCase
     assert_not status.complete
   end
 
+  test "a start given to the walk replaces the stored start and the saved years" do
+    today = Date.new(2026, 8, 2)
+    travel_to_family_day(@user, today)
+    seed_confirmed_balances(HAWL_ANNIVERSARY_ON => 20_000).update!(hawl_start_on: Date.new(2026, 8, 1))
+    seed_metal_quotes(HAWL_START_ON - 1, today)
+    record_year(:unknown)
+
+    status = Zakah::Hawl.new(@user.reload, start_on: HAWL_START_ON).status(today)
+
+    assert_equal HAWL_START_ON, status.confirmed_start_on
+    assert_equal HAWL_ANNIVERSARY_ON, status.anniversary_on
+    assert status.complete
+    assert_500_due status
+  end
+
   test "an unvalued day does not break a confirmed hawl" do
     start = HAWL_START_ON
     today = start + 9

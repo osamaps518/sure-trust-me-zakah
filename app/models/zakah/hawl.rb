@@ -42,18 +42,24 @@ class Zakah::Hawl
 
   # saved_before: walk as if only the years saved before this date existed,
   # so the latest saved year can be valued again on its anniversary.
-  def initialize(user, net_wealth: nil, saved_before: nil)
+  # start_on: walk from this start, in place of the stored one and the saved
+  # years', so a recorded year is walked again from its own start
+  # (Zakah::YearRecorder).
+  def initialize(user, net_wealth: nil, saved_before: nil, start_on: nil)
     @user = user
     @net_wealth = net_wealth
     @saved_before = saved_before
+    @start_on = start_on
   end
 
-  # The confirmed start, or the anniversary of the last saved year once a hawl
-  # has rolled over. Saved years anchor the next cycle without changing the
-  # user's own date, so payments never move it. A year saved with nothing due
-  # starts no cycle: while it is on or after that start, there is none, though
-  # the user's date stays confirmed (docs/design-zakah/completed-years.md).
+  # The start given to the walk; else the confirmed start, or the anniversary
+  # of the last saved year once a hawl has rolled over. Saved years anchor the
+  # next cycle without changing the user's own date, so payments never move
+  # it. A year saved with nothing due starts no cycle: while it is on or after
+  # that start, there is none, though the user's date stays confirmed
+  # (docs/design-zakah/completed-years.md).
   def saved_start_on
+    return @start_on if @start_on
     return if setting.hawl_confirmed_at.blank?
 
     start_on = [ setting.hawl_start_on, last_year_on ].compact.max

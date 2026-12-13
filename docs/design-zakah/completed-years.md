@@ -50,6 +50,33 @@ Amounts are decimal strings in the row's currency. Kinds and treatments are keys
 
 Readers treat `{}`, or a missing key, as "no record of what counted".
 
+## Recording a year
+
+`Zakah::YearRecorder` (`app/models/zakah/year_recorder.rb`) is the only code that creates a row or changes anything in it but `paid_on` ([ADR-0009](../adr-zakah/ADR-0009-one-service-records-completed-years-one-year-at-a-time-under-a-lock-in-the-familys-time-zone.md)). `Zakah::YearRecorder.new(user).record_pending` returns the rows it wrote, oldest first, and why it stopped, if it did.
+
+- **The lock.** Each year is worked out and saved holding a row lock on the user's `zakah_settings` row, created first if missing. The lock is taken again for each year, so a request waits for one year's walk at most.
+- **The day.** Today is the family's (`Family#resolved_time_zone`), in a job too.
+- **Unknown years first.** Each year recorded as `unknown` is walked again from its own `start_on` (`Zakah::Hawl.new(user, start_on:)`), or, with no `start_on`, as the latest year saved before it. It becomes `due` with its amount, or `nothing_due` if no row follows it, with its start and record; it keeps its `created_at`. Otherwise, a hawl broken inside the year included, only its `updated_at` moves. No row is ever removed.
+- **Then each completed year with no row,** oldest first, from the walk's confirmed start. Before the walk it waits:
+  - **for prices** ([ADR-0010](../adr-zakah/ADR-0010-the-recorder-imports-every-days-prices-of-a-year-before-recording-it-and-the-record-counts-the-days-still-unchecked.md)): if a day from the start to the anniversary has no gold, silver or needed rate, the whole range is imported afresh (`Zakah::PriceHistory#import_range_if_missing`). It waits while that runs, and once it has run with days still missing, until its 6-hour retry is due;
+  - **for answers** ([ADR-0011](../adr-zakah/ADR-0011-the-recorder-waits-while-there-are-accounts-the-user-was-never-asked-about-and-mark-paid-records-anyway.md)): while a visible account the user can open has no `zakah_account_settings` row.
+- **It stops** at the first wait, or once the newest row is `unknown`: nothing is recorded after an unknown year. A wait during a re-check leaves the row as it was.
+
+| Stop | With |
+|---|---|
+| `:prices_importing` | `retry_at`: when the import may be asked for again; nil while it runs |
+| `:never_asked` | `accounts`: the accounts never asked about |
+| `:unknown` | `year`: the row recorded as unknown |
+
+What the recorder writes in the record:
+
+- `rules`: the madhab's key, or `custom` with the user's own rules' name; the option of each of the three rules; the rate.
+- `nisab`, `figures` and `accounts` from the anniversary's valuation. `accounts` lists every ticked account, debts included. Amounts, and the metals' prices per gram, are rounded to the currency's minor unit.
+- `left_out`: the unticked accounts whose ruling is "review" or needs a gold weight (Journey's D9).
+- `never_asked` is empty: the recorder waits for answers.
+- `days.unchecked`: the days after the start, through the anniversary, that couldn't be compared with the nisab, for a missing balance or a missing price.
+- `gaps`: the result's gaps, for an `unknown` year.
+
 ## The next hawl
 
 `Zakah::Hawl` (`app/models/zakah/hawl.rb`) starts the next cycle from the latest saved year's anniversary, or from the user's confirmed start if that is later. A `nothing_due` year starts no cycle: its anniversary is lost, and a new hawl starts when wealth next reaches nisab (`project.md` D6, #TBD).
