@@ -210,6 +210,65 @@ class Zakah::YearRecorderTest < ActiveSupport::TestCase
     assert_equal 2, ZakahYear.count
   end
 
+  test "example X: the years after a start confirmed after an unknown year are recorded, and the unknown year stays" do
+    unknown = seed_example_x
+
+    result = record_pending
+
+    year = @user.zakah_years.find_by!(anniversary_on: Date.new(2027, 4, 9))
+    assert_equal [ year ], result.years
+    assert_nil result.stop
+    assert_equal [ :due, usd(250), Date.new(2026, 4, 19) ], [ year.outcome.to_sym, year.due, year.start_on ]
+    assert_equal({ "total" => 355, "unchecked" => 0 }, year.record["days"])
+    assert unknown.reload.outcome_unknown?
+  end
+
+  test "example X: the unknown year's prices waiting to retry stop only its own re-check" do
+    unknown = seed_example_x
+    ExchangeRate.stubs(:import_provider_rates).returns(0)
+    ExchangeRate.where(from_currency: "XAG", date: ..Date.new(2022, 12, 31)).delete_all
+    wait_to_retry(Date.new(2022, 6, 1)..Date.new(2023, 5, 22))
+
+    year = record_pending.years.sole
+
+    assert_equal [ Date.new(2027, 4, 9), usd(250) ], [ year.anniversary_on, year.due ]
+    assert unknown.reload.outcome_unknown?
+
+    year.update_columns(outcome: "unknown", due_amount: nil)
+
+    record_pending
+
+    assert year.reload.outcome_due?
+    assert_equal usd(250), year.due
+  end
+
+  test "example X: an unknown year still holds back a start on its anniversary, or one not confirmed" do
+    unknown = seed_example_x
+
+    [ { hawl_start_on: Date.new(2023, 5, 22) }, { hawl_confirmed_at: nil } ].each do |start|
+      @user.zakah_setting.update!(hawl_start_on: Date.new(2026, 4, 19), hawl_confirmed_at: Time.current, **start)
+
+      result = record_pending
+
+      assert_equal [ :unknown, unknown ], [ result.stop.reason, result.stop.year ], start.to_s
+      assert_equal [ unknown ], @user.zakah_years.to_a
+      assert_equal :unknown, record_for_payment(Date.new(2027, 4, 9)).reason
+    end
+  end
+
+  test "example C: the re-check makes a year nothing due when the row after it counts from a later start" do
+    seed_example_c(Date.new(2027, 6, 11), Date.new(2026, 6, 20) => 1000)
+    @user.zakah_setting.update!(hawl_start_on: Date.new(2026, 6, 20))
+    year = record_unknown_year
+    later = ZakahYear.create!(user: @user, anniversary_on: Date.new(2027, 6, 10), start_on: Date.new(2026, 6, 20),
+                              outcome: "due", due_amount: 25, currency: "USD")
+
+    assert_no_changes -> { later.reload.attributes } do
+      record_pending
+    end
+    assert year.reload.outcome_nothing_due?
+  end
+
   test "a year whose import couldn't be queued is not recorded, and the next run asks for it again" do
     seed_example_f
     Zakah::PriceHistoryImportJob.stubs(:perform_later).raises(StandardError, "queue unavailable")
@@ -860,6 +919,25 @@ class Zakah::YearRecorderTest < ActiveSupport::TestCase
       seed_checking_balances(@user, Date.new(2026, 3, 19) => 10_000)
       seed_metal_quotes(Date.new(2022, 5, 27), Date.new(2023, 5, 22))
       confirm_start(Date.new(2022, 6, 1))
+    end
+
+    # Example X: example G with 2023-05-22 recorded as unknown, then the
+    # stored start moved to 2026-04-19, with every day of the year from it
+    # priced. Read on 2027-04-10. Returns the unknown row.
+    def seed_example_x
+      seed_example_g
+      unknown = record_pending.stop.year
+      @user.zakah_setting.update!(hawl_start_on: Date.new(2026, 4, 19))
+      seed_metal_quotes(Date.new(2026, 4, 13), Date.new(2027, 4, 10))
+      travel_to_family_day(@user, Date.new(2027, 4, 10))
+      unknown
+    end
+
+    # Imports the prices missing in range, and has the import find none, so
+    # they wait to retry.
+    def wait_to_retry(range)
+      Zakah::PriceHistory.new(Zakah::NetWealth.new(@user), today: Date.current).import_range_if_missing(range)
+      perform_enqueued_jobs(only: Zakah::PriceHistoryImportJob)
     end
 
     # Queues the import of every day of Example A's year, for the metals given.

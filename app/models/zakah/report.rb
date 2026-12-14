@@ -32,6 +32,13 @@ class Zakah::Report
     end
   end
 
+  # Whether a ZakahYear holds the years after it back: it is unknown, and the
+  # user's stored start, under the ZakahSetting given, isn't confirmed and
+  # later than its anniversary (docs/adr-zakah/ADR-0019).
+  def self.holds_back?(year, setting)
+    year.outcome_unknown? && !(setting.hawl_confirmed_at.present? && setting.hawl_start_on&.after?(year.anniversary_on))
+  end
+
   def initialize(user, today: Date.current, import_prices: false)
     @user = user
     @today = today
@@ -54,7 +61,8 @@ class Zakah::Report
 
   # The completed years as Zakah::Report::Year, newest first: the recorded
   # rows, and above them the oldest completed year with no row, worked out on
-  # the read, unless a row is unknown (project.md D6). The rows are read once,
+  # the read, unless an unknown row holds the years after it back (project.md
+  # D6, docs/adr-zakah/ADR-0019). The rows are read once,
   # and the running cycle walks from the same read. Recalculate is offered on
   # each row with no paid year from it on.
   def years
@@ -72,7 +80,8 @@ class Zakah::Report
 
   # The one state the card leads with: the first of these that applies, in
   # this order (docs/adr-zakah/ADR-0014). A due running cycle with no year
-  # to lead with, which happens only while a row is unknown, is :incomplete
+  # to lead with, which happens only while an unknown row holds the years
+  # after it back, is :incomplete
   # (docs/design-zakah/the-card.md).
   def state
     @state ||= if headline_year then :year_due
@@ -110,10 +119,11 @@ class Zakah::Report
   # In :incomplete, the Zakah::Gaps that block the result, in order; else
   # empty. A day the walk couldn't compare is left out when it is today, so
   # its cause leads. In the case with no year to lead with, the one gap is
-  # :earlier_year_unknown, on the oldest unknown row's anniversary.
+  # :earlier_year_unknown, on the anniversary of the oldest unknown row that
+  # holds the years after it back.
   def blockers
     return [] unless state == :incomplete
-    return [ Zakah::Gap.new(reason: :earlier_year_unknown, on: oldest_unknown_row.anniversary_on) ] if result.status == :due
+    return [ Zakah::Gap.new(reason: :earlier_year_unknown, on: oldest_holding_row.anniversary_on) ] if result.status == :due
 
     result.gaps.reject { |gap| gap.reason == :hawl_day_unknown && gap.on == today }
   end
@@ -156,33 +166,43 @@ class Zakah::Report
     )
   end
 
-  # Whether a visit could change what Zakah::YearRecorder finds: a completed
-  # year has no row, or an unknown row is older than the newest zakah answer.
-  # Never while an account was never asked about, or while the prices of the
-  # year the recorder walks first are importing or waiting to retry
+  # Whether a visit could change what Zakah::YearRecorder finds: a year it
+  # would walk has prices neither importing nor waiting to retry. Those years
+  # are the provisional year, and each unknown row older than the newest
+  # zakah answer that the recorder reaches: every one that holds nothing
+  # back, and the oldest that does, standing for the rows after it. Never
+  # while an account was never asked about
   # (docs/design-zakah/completed-years.md). Queues and claims nothing.
   def needs_recording?
-    return false unless provisional_year || unknown_row_behind_answers?
-    return false if never_asked_accounts.any?
+    years = years_to_record
+    return false if years.empty? || never_asked_accounts.any?
 
-    prices = first_year_to_record&.then { |range| Zakah::PriceHistory.new(@net_wealth, today: today).range_status(range) }
-    !(prices&.importing || prices&.retry_at)
+    history = Zakah::PriceHistory.new(@net_wealth, today: today)
+    years.any? do |range|
+      prices = range && history.range_status(range)
+      !(prices&.importing || prices&.retry_at)
+    end
   end
 
   private
     def rows = @rows ||= user.zakah_years.order(anniversary_on: :desc).to_a
 
-    def unknown_row_behind_answers?
+    # The dates of each year needs_recording? checks, nil for one whose start
+    # isn't known.
+    def years_to_record
       answered_at = [ user.zakah_setting&.updated_at, ZakahAccountSetting.where(user: user).maximum(:updated_at) ].compact.max
-      answered_at.present? && rows.any? { |row| row.outcome_unknown? && row.updated_at < answered_at }
+      behind = ->(row) { answered_at.present? && row.updated_at < answered_at }
+      holding, freed = rows.select(&:outcome_unknown?).reverse.partition { |row| holds_back?(row) }
+      rechecks = freed.select(&behind)
+      rechecks << holding.first if holding.any?(&behind)
+
+      ranges = rechecks.map { |row| dates_of(row) }
+      provisional_year ? [ provisional_year.start_on..provisional_year.anniversary_on, *ranges ] : ranges
     end
 
-    # The dates of the year the recorder walks first: the oldest unknown row,
-    # else the provisional year. Nil when the start of that year isn't known.
-    def first_year_to_record
-      row = oldest_unknown_row
-      return provisional_year&.then { |year| year.start_on..year.anniversary_on } unless row
-
+    # A row's dates, from its start or, for a row saved before the record
+    # existed, from the start before it. Nil when that start isn't known.
+    def dates_of(row)
       start_on = row.start_on || Zakah::Hawl.new(user, net_wealth: @net_wealth, saved_before: row.anniversary_on,
                                                        saved_years: rows).saved_start_on
       start_on..row.anniversary_on if start_on && start_on < row.anniversary_on
@@ -196,26 +216,28 @@ class Zakah::Report
       row.start_on.present? && today < written_on + HEADLINE_DAYS
     end
 
-    def oldest_unknown_row = rows.select(&:outcome_unknown?).last
+    def oldest_holding_row = rows.reverse.find { |row| holds_back?(row) }
 
-    def newest_unknown_row = rows.first&.outcome_unknown? ? rows.first : nil
+    def holds_back?(row) = self.class.holds_back?(row, setting)
 
     # The running cycle's year once it has completed from a confirmed start:
     # the oldest with no row, as the walk starts after the latest row. None
-    # while any row is unknown, as nothing is recorded after it.
+    # while an unknown row holds the years after it back, as nothing is
+    # recorded after it.
     def provisional_year
-      return if rows.any?(&:outcome_unknown?) || !hawl.complete
+      return if rows.any? { |row| holds_back?(row) } || !hawl.complete
 
       Year.new(anniversary_on: hawl.anniversary_on, start_on: hawl.confirmed_start_on,
                outcome: Zakah::YearRecorder::OUTCOMES.fetch(result.status).to_sym, due: result.due, paid_on: nil,
                record: nil, currency: user.family.primary_currency_code, provisional: true, created_at: nil, headline: true)
     end
 
-    # While the newest row is unknown, the running cycle stays on that year,
-    # walked as the recorder walks it again, not from its anniversary.
+    # While the newest row is unknown and holds the years after it back, the
+    # running cycle stays on that year, walked as the recorder walks it
+    # again, not from its anniversary.
     def walk_options
-      row = newest_unknown_row
-      return {} unless row
+      row = rows.first
+      return {} unless row && holds_back?(row)
 
       row.start_on ? { start_on: row.start_on } : { saved_before: row.anniversary_on }
     end

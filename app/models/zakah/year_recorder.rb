@@ -47,8 +47,10 @@ class Zakah::YearRecorder
   # Re-checks each year recorded as unknown, then records each completed year
   # with no row, oldest first, until none is left or one stops it: its prices
   # are missing (docs/adr-zakah/ADR-0010), an account was never asked about
-  # (docs/adr-zakah/ADR-0011), or a row is still unknown. Never removes a
-  # row.
+  # (docs/adr-zakah/ADR-0011), or a row that holds the years after it back is
+  # still unknown. The re-check of a row that holds nothing back, one before
+  # the user's confirmed start, stops only itself (docs/adr-zakah/ADR-0019).
+  # Never removes a row.
   def record_pending
     in_family_zone do
       years = []
@@ -62,8 +64,9 @@ class Zakah::YearRecorder
   # about, and lists them in the record (docs/adr-zakah/ADR-0011); waits for
   # prices only while their import runs, then counts the days still missing
   # as unchecked (docs/adr-zakah/ADR-0010). Returns the row; a Stop
-  # (:prices_importing, or :unknown while a row is unknown); or nil when no
-  # completed year with no row ends on that date.
+  # (:prices_importing, or :unknown while an unknown row holds the years
+  # after it back); or nil when no completed year with no row ends on that
+  # date.
   def record_for_payment(anniversary_on)
     in_family_zone do
       locked { user.zakah_years.find_by(anniversary_on: anniversary_on) || record_next(anniversary_on: anniversary_on, paying: true) }
@@ -252,14 +255,15 @@ class Zakah::YearRecorder
     # Walks a year recorded as unknown again from its own start, or, for a
     # row saved before the record existed, as the latest year saved before
     # it. Saves an outcome the row may take: due, or nothing due with no row
-    # after it. Otherwise touches the row and returns nil. A Stop leaves the
-    # row as it was.
+    # following from it. Otherwise touches the row and returns nil. A Stop
+    # leaves the row as it was, and is returned only while the row holds the
+    # years after it back.
     def recheck(id)
       year = user.zakah_years.outcome_unknown.find_by(id: id)
       return unless year
 
       outcome = assess(rewalk_options(year), anniversary_on: year.anniversary_on)
-      return outcome if outcome.is_a?(Stop)
+      return (outcome if holds_back?(year)) if outcome.is_a?(Stop)
 
       if outcome && settles?(year, outcome.fetch(:outcome))
         year.update!(outcome)
@@ -273,16 +277,19 @@ class Zakah::YearRecorder
     def settles?(year, outcome)
       case outcome
       when "due" then true
-      when "nothing_due" then !user.zakah_years.exists?(anniversary_on: (year.anniversary_on + 1)..)
+      when "nothing_due" then !following(user.zakah_years.where(anniversary_on: year.anniversary_on..).order(:anniversary_on).to_a).many?
       else false
       end
     end
 
+    def holds_back?(year) = Zakah::Report.holds_back?(year, user.zakah_setting_or_default)
+
     # The next completed year with no row (the one ending on anniversary_on,
-    # if given), saved; a Stop, :unknown with the oldest unknown row while
-    # there is one; or nil when there is none. paying: as assess takes it.
+    # if given), saved; a Stop, :unknown with the oldest unknown row that
+    # holds the years after it back, while there is one; or nil when there is
+    # none. paying: as assess takes it.
     def record_next(anniversary_on: nil, paying: false)
-      unknown = user.zakah_years.outcome_unknown.order(:anniversary_on).first
+      unknown = user.zakah_years.outcome_unknown.order(:anniversary_on).find { |year| holds_back?(year) }
       return Stop.new(reason: :unknown, year: unknown) if unknown
 
       outcome = assess({}, anniversary_on: anniversary_on, paying: paying)
