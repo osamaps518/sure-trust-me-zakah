@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-14 (Journey's D6, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). The recorder's preview and its save were built in PR #TBD, for [issue 66](https://github.com/osamaps518/sure-trust-me-zakah/issues/66), and are in [Completed years](../design-zakah/completed-years.md). The dialog ships in the same batch, for [issue 67](https://github.com/osamaps518/sure-trust-me-zakah/issues/67).
+Accepted, 2026-12-14 (Journey's D6, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). The recorder's preview and its save were built in PR #73, for [issue 66](https://github.com/osamaps518/sure-trust-me-zakah/issues/66), and are in [Completed years](../design-zakah/completed-years.md). The dialog ships in the same batch, for [issue 67](https://github.com/osamaps518/sure-trust-me-zakah/issues/67).
 
 ## Context
 

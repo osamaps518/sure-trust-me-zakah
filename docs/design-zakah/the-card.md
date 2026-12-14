@@ -20,7 +20,7 @@ So a due year leads even with every answer deleted, and a reset waits until that
 
 **The case with none of the seven.** While an `unknown` row still holds the years after it back, no provisional year is listed (Completed years). If the running cycle has then completed with an amount due, no year leads, so the state is `incomplete`, and its one blocker is `earlier_year_unknown`, dated with the anniversary of the oldest unknown row that still holds them back: "The year due %{date} isn't worked out yet, so later years wait for it." This happens when an unknown year's cause is fixed in Sure, and when a row saved before the record existed sits before a paid year.
 
-**Nisab reached on a lost anniversary.** On the anniversary of the latest year recorded with nothing due, the walk has no day to look at for a start. When today's net is known and at or above nisab, it gives the one gap `nisab_on_lost_anniversary`, dated the next day: "Your last hawl year ended today with nothing due. A new start can be found from %{date}." So the state is `incomplete`, that gap is the blocker, and `amount_to_nisab` is nil, where the card used to say "below nisab" with a negative amount. The gap belongs to the hawl step, which says "No start date yet…" and lists it. The next day the start is found as usual (Completed years, The next hawl; #TBD).
+**Nisab reached on a lost anniversary.** On the anniversary of the latest year recorded with nothing due, the walk has no day to look at for a start. When today's net is known and at or above nisab, it gives the one gap `nisab_on_lost_anniversary`, dated the next day: "Your last hawl year ended today with nothing due. A new start can be found from %{date}." So the state is `incomplete`, that gap is the blocker, and `amount_to_nisab` is nil, where the card used to say "below nisab" with a negative amount. The gap belongs to the hawl step, which says "No start date yet…" and lists it. The next day the start is found as usual (Completed years, The next hawl; #73).
 
 ## The headline year
 
@@ -89,7 +89,7 @@ While prices import and the blocker is a missing metal price, the card shows the
 | `nisab_on_lost_anniversary` | Recalculate on the year that ended today, the day before the gap's date, in the modal. It is always offered there: that year is unpaid and no row follows it |
 | `missing_metal_quote`, `missing_amount`, and any other | None: nothing the user does brings a price or a missing amount |
 
-The two Recalculate ways out need the year the blocker names, which `zakah_gap_action` takes as `year:`. The card gives it `Zakah::Report#blocker_year`: the year in `years` dated with the blocker for `earlier_year_unknown`, or the day before it for `nisab_on_lost_anniversary`. Whether Recalculate is offered is that year's `recalculable?` (Completed years, #TBD). The step's list of reasons gives no year, so it offers neither Recalculate.
+The two Recalculate ways out need the year the blocker names, which `zakah_gap_action` takes as `year:`. The card gives it `Zakah::Report#blocker_year`: the year in `years` dated with the blocker for `earlier_year_unknown`, or the day before it for `nisab_on_lost_anniversary`. Whether Recalculate is offered is that year's `recalculable?` (Completed years, #73). The step's list of reasons gives no year, so it offers neither Recalculate.
 
 The two forms' links also end their own steps, so the debts step and the hawl step can show the same link twice: once under the reason, once as the step's own.
 

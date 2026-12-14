@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-14 (Journey's D7, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). It answers `project.md`'s open question 1 and settles `project.md` D6's request that changes the hawl start. The recorder's three answers were built in PR #TBD, for [issue 69](https://github.com/osamaps518/sure-trust-me-zakah/issues/69), and are in [Completed years](../design-zakah/completed-years.md). The form that asks ships in the same batch, for [issue 70](https://github.com/osamaps518/sure-trust-me-zakah/issues/70).
+Accepted, 2026-12-14 (Journey's D7, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). It answers `project.md`'s open question 1 and settles `project.md` D6's request that changes the hawl start. The recorder's three answers were built in PR #73, for [issue 69](https://github.com/osamaps518/sure-trust-me-zakah/issues/69), and are in [Completed years](../design-zakah/completed-years.md). The form that asks ships in the same batch, for [issue 70](https://github.com/osamaps518/sure-trust-me-zakah/issues/70).
 
 ## Context
 

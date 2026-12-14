@@ -280,7 +280,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Cost:** a preview runs one walk per affected year.
 - **Confirmed by:** AC100 to AC104 from the user's side; AC111 to AC118 and AC140 for the preview and saving it; AC119 to AC124 for the dialog.
 - **Revisit when:** a preview is too slow with many unpaid years.
-- **Built:** -
+- **Built:** PR #73 (#66, #67)
 
 ### D7. The start-date form asks what a date means, and only "Correct my original date" can go before a recorded year
 
@@ -290,7 +290,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Cost:** someone with recorded years answers one more question when they change the date.
 - **Confirmed by:** AC105 and AC107 to AC110 from the user's side; AC130 to AC134 for the recorder's three answers; AC135 to AC139 for the form.
 - **Revisit when:** a paid year has to be corrected (`project.md` D6).
-- **Built:** -
+- **Built:** PR #73 (#69, #70)
 
 ### D8. The madhab is chosen in one dialog, the three choices decide what is stored, and nothing records whether it was chosen
 
@@ -342,7 +342,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Cost:** it changes what Batch 1 built in three places (`app/models/zakah/report.rb:80`, `:89-94`; `app/models/zakah/year_recorder.rb:121-122`) and their tests. The unknown year stays in the history for good, with no amount.
 - **Confirmed by:** AC106 from the user's side; AC125 to AC128 for the report and the recorder; AC118 and AC129 for the years that follow from a year (P17); AC141 for the card's way out of `earlier_year_unknown`.
 - **Revisit when:** a year's figure comes to depend on the year before it, as deducting an earlier year's unpaid zakah would make it (Non-goals).
-- **Built:** -
+- **Built:** PR #73 (#68)
 
 ## Contracts
 

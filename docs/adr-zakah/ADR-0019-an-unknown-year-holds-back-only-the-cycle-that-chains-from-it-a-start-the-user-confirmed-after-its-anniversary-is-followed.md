@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-14 (Journey's D12, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). It narrows `project.md` D6's rule on an unknown year, which names this exception. Built in PR #TBD, for [issue 68](https://github.com/osamaps518/sure-trust-me-zakah/issues/68), and in [Completed years](../design-zakah/completed-years.md).
+Accepted, 2026-12-14 (Journey's D12, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). It narrows `project.md` D6's rule on an unknown year, which names this exception. Built in PR #73, for [issue 68](https://github.com/osamaps518/sure-trust-me-zakah/issues/68), and in [Completed years](../design-zakah/completed-years.md).
 
 ## Context
 
