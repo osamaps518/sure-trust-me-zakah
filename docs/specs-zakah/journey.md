@@ -107,7 +107,7 @@ flowchart LR
 `Zakah::Report` no longer saves anything: `roll_over`, `MAX_ROLL_OVERS`, `save_completed_year` and `last_year` go (`app/models/zakah/report.rb:4`, `:11-25`, `:47-54`, `:72-98`). Its answer has three parts.
 
 - **The running cycle,** as today: the hawl, the breakdown, the net, the nisab and the result.
-- **The completed years,** newest first. These are the saved rows, plus the oldest completed year with no row, worked out on the read and marked provisional. The report goes no further than that year, or than a recorded year whose outcome is unknown (`project.md`, D6).
+- **The completed years,** newest first. These are the saved rows, plus the oldest completed year with no row, worked out on the read and marked provisional. The report goes no further than that year, or than a recorded year whose outcome is unknown (`project.md`, D6), unless the user confirmed a start after that unknown year's anniversary (D12).
 - **The state,** one of seven, from J1's table. When more than one applies, the first in this order wins:
   1. `year_due`: an unpaid, due year inside its headline time. If several are, the newest leads.
   2. `setup`: no accounts chosen yet (`Zakah::NetWealth::NO_ACCOUNTS_CHOSEN`, `app/models/zakah/net_wealth.rb:9`).
@@ -319,6 +319,20 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Revisit when:** the owner tries it and wants the redirect.
 - **Built:** -
 
+### D12. An unknown year holds back only the cycle that chains from it: a start the user confirmed after its anniversary is followed
+
+- **Why:** D7 is there so that no start is saved and then ignored, and the check before Batch 3's split found one that still was (Batches, Batch 3, with the run). A year recorded as `unknown` kept the running cycle on it and stopped the recorder, whatever start was saved later (`app/models/zakah/report.rb:74`, `:80`, `:89-94`; `app/models/zakah/year_recorder.rb:121-122`). When the account's history in Sure starts after that year, no answer and no fix in Sure ever works it out, so the user never got off it.
+
+  `project.md` D6 holds later years back because an unknown year can still come out as nothing due, which withdraws the start of the year after it. A start the user gave themselves doesn't depend on that year: the walk already takes the later of the stored start and the rows (`app/models/zakah/hawl.rb:68`). So while the user's stored start is confirmed and later than an `unknown` row's anniversary, that row holds nothing back: the running cycle and the recorder follow the stored start. The row stays in the history as "Not worked out yet", is still re-checked, and is still offered Recalculate. An `unknown` row on or after the stored start holds back as before, and so does every `unknown` row while the start isn't confirmed.
+
+  Agreed by the owner on 2026-12-14. It narrows `project.md` D6's rule on an unknown year, which now names this exception.
+- **Rejected:** "Correct my original date" also removing the unpaid rows before a later new date. The stored start stays the user's first date while the rows chain forward (`app/models/zakah/hawl.rb:58-61`), so every row since that first date would be in the correction's way, and one paid year among them refuses it until that payment is undone.
+- **Rejected:** a known limit in the design doc. It is the dead end Problem's point 7 names, and "How we'll know it worked" says it can't be reproduced after the build.
+- **Cost:** it changes what Batch 1 built in three places (`app/models/zakah/report.rb:80`, `:89-94`; `app/models/zakah/year_recorder.rb:121-122`) and their tests. The unknown year stays in the history for good, with no amount.
+- **Confirmed by:** set in the criteria pass.
+- **Revisit when:** a year's figure comes to depend on the year before it, as deducting an earlier year's unpaid zakah would make it (Non-goals).
+- **Built:** -
+
 ## Contracts
 
 Journey's shapes for `project.md`'s contracts: the names other code calls and the words the user reads. Bodies, helper names and private methods are the builder's. There is no mockup: the card keeps today's `DS::Card`, pill, headline and lines (`app/views/zakah/_summary.html.erb`), so no new shape is drawn. Strings are English only, as all of zakah's are (`config/locales/views/zakah/`).
@@ -382,6 +396,7 @@ An amount the walk couldn't work out is `null`, never left out: for a year whose
   Both cases wait for the accounts and the prices: an `unknown` year whose re-check stopped for either would otherwise be queued again on every visit.
 
   A visit doesn't queue the recorder on a timer. Saving the accounts form changes `never_asked_accounts`, and an answer saved in any zakah form changes the second case. A fix made in Sure (an account's type, balance history or currency) is picked up by Recalculate, which the year's line offers.
+- **An `unknown` row before a confirmed start (D12).** While the user's stored start is confirmed and later than an `unknown` row's anniversary, that row holds nothing back, whatever `years` and `needs_recording?` say above about an `unknown` row. The running cycle follows the stored start, the provisional year is listed, and the year whose prices `needs_recording?` waits on is the provisional one, not that row's. The row stays in `years`, and a change to the zakah answers still queues its re-check (`needs_recording?`'s second case).
 - `hawl`, `breakdown`, `net`, `nisab`, `comparison`, `result`, `prices`, `hawl_history`, `calendar`, `rules` and `setting` stay, describing the running cycle.
 
 ### `Zakah::YearRecorder`
@@ -529,7 +544,7 @@ What always holds:
 - A paid year changes only by Undo, which clears `paid_on` and keeps the rest (`project.md`). Recalculate and a corrected start refuse while a paid year is in their way.
 - Every write the recorder makes holds the lock on the user's `zakah_settings` row. A change to several rows (Recalculate, "Correct my original date", "Start a new hawl") is one transaction: all of it is saved, or none.
 - The page and the assistant's tool never take the lock and never wait for it. A read during recording sees a year as provisional or as recorded, never half-written.
-- The recorder never records past a year with no row, or past one whose outcome is `unknown`. Rows saved before this round can already sit past one (below).
+- The recorder never records past a year with no row, or past one whose outcome is `unknown`, unless the user's confirmed start is later than that `unknown` year's anniversary (D12). Rows saved before this round can already sit past one (below).
 - A preview is applied only if a fresh one, worked out under the lock, has the same digest.
 - Mark paid marks the amount the dialog showed, or nothing.
 
@@ -858,7 +873,7 @@ Left to its criteria pass by Batch 1's spec review: the way out for `missing_amo
 
 Once merged, an unpaid recorded year has Recalculate: a dialog shows that year and each unpaid year after it, before and after, worked out with the user's answers as they are now, and saves all of them or none. The start-date form asks for the start of the current zakah year. When the date reaches back over a completed year, or years are on record, it asks what the date means and acts on the answer: "I already paid those years", "Correct my original date" with a preview, or "Start a new hawl". A date before a recorded year is no longer saved and then ignored.
 
-It builds J3's correction and J4's start-date form: D6, D7, the recorder's entry points for them (Contracts, `Zakah::YearRecorder`: preview, apply, start a new hawl, already paid), the two `recalculation` routes and the new params of `PATCH /zakah/hawl` (Contracts, Routes), and the words under "Paying and correcting" (Recalculate's rows) and "The start-date form". With it `project.md` D6 is built in full.
+It builds J3's correction and J4's start-date form: D6, D7, D12, the recorder's entry points for them (Contracts, `Zakah::YearRecorder`: preview, apply, start a new hawl, already paid), the two `recalculation` routes and the new params of `PATCH /zakah/hawl` (Contracts, Routes), and the words under "Paying and correcting" (Recalculate's rows) and "The start-date form". With it `project.md` D6 is built in full.
 
 Its criteria take AC100 on, and its records ADR-0018 to ADR-0020: Batch 2 has AC60 to AC99 and ADR-0014 to ADR-0017, so the two can be planned at the same time.
 
@@ -873,9 +888,9 @@ Its criteria take AC100 on, and its records ADR-0018 to ADR-0020: Batch 2 has AC
   - A dialog's error shows the dialog again with 422, and a year the request can't handle goes back to the page with a flash (`app/controllers/zakah/payments_controller.rb:19`, `:28-31`). An error replaces the page behind the dialog, in both dialogs alike (its review note A7, rejected for one dialog alone). The two new dialogs do the same.
   - Mark paid checks the amount the dialog showed and not its currency (#52, open, the owner's). A preview's digest covers each amount with its currency, so the same finding doesn't come back here.
   - While any row is `unknown` the recorder records no new year and the report lists no provisional one, not only while the newest row is (`app/models/zakah/year_recorder.rb:121-122`, `app/models/zakah/report.rb:80`; its review note A1). The next point comes from it.
-- **One part of the design doesn't hold: PROPOSED below (D12).**
+- **One part of the design didn't hold, and D12 settles it (below).**
 
-**PROPOSED, waiting for the owner: a start confirmed after a year that can't be worked out is followed (D12).** Example G's user has one year, 2023-05-22, recorded as `unknown`: the account's history in Sure starts in 2026, so no answer and no fix in Sure will ever work that year out. Nothing in this batch as designed gets them off it:
+**A start confirmed after a year that can't be worked out is followed (D12). Agreed by the owner on 2026-12-14.** Example G's user has one year, 2023-05-22, recorded as `unknown`: the account's history in Sure starts in 2026, so no answer and no fix in Sure will ever work that year out. Nothing in this batch as designed gets them off it:
 
 - "I already paid those years" and "Start a new hawl" save a later start, and the page ignores it. Run: with the stored start moved to 2026-04-19, and to 2026-03-19, the running cycle was still 2022-06-01 to 2023-05-22, incomplete, and the recorder stopped with `:unknown` (`app/models/zakah/report.rb:74`, `:89-94`; `app/models/zakah/year_recorder.rb:121-122`). That is "saved and then ignored" again, the fault D7 is there to remove.
 - "Correct my original date" replaces the unpaid rows on or after the new date, and this row is before it.
@@ -883,12 +898,8 @@ Its criteria take AC100 on, and its records ADR-0018 to ADR-0020: Batch 2 has AC
 
 A new user reaches it in two steps: an old date with "Correct my original date" or "Start a new hawl" records the unknown year, and no later answer removes it.
 
-- **The proposal.** "Nothing is worked out past a year whose outcome is unknown" (`project.md` D6) covers the cycle that chains from that year, and not a start the user confirmed after it. While the user's stored start is confirmed and later than an `unknown` row's anniversary, that row holds nothing back: the running cycle and the recorder follow the stored start. The row stays in the history as "Not worked out yet", is still re-checked, and is still offered Recalculate.
-- **Why:** `project.md` D6's reason is that an unknown year can still come out as nothing due, which withdraws the start of the year after it. A start the user gave themselves doesn't depend on that year: the walk already takes the later of the stored start and the rows (`app/models/zakah/hawl.rb:68`). Run: with the unknown row taken away, the same data gave a running hawl from 2026-03-19 to 2027-03-08.
-- **Rejected:** "Correct my original date" also removing the unpaid rows before a later new date. The stored start stays the user's first date while the rows chain forward (`app/models/zakah/hawl.rb:58-61`), so every row since that first date would be in the correction's way, and one paid year among them refuses it until that payment is undone.
-- **Rejected:** a known limit in the design doc. It is the dead end Problem's point 7 names, and "How we'll know it worked" says it can't be reproduced after the build.
-- **Cost:** it changes what Batch 1 built in three places (`app/models/zakah/report.rb:80`, `:89-94`; `app/models/zakah/year_recorder.rb:121-122`) and their tests. The unknown year stays in the history for good, with no amount.
-- **What changes above, once agreed:** a new D12 in Decisions (ADR-0019); Contracts, `Zakah::Report` (`years`, the running cycle and `needs_recording?`); the invariant "The recorder never records past ... one whose outcome is `unknown`"; and `project.md` D6's paragraph on an unknown year. They are left as agreed until the owner answers. 3.3 builds it and nothing else moves: if the owner says no, 3.3 goes, and 3.4's three answers refuse while an unpaid `unknown` year is on record, with words the criteria pass then has to find.
+- **The rule.** "Nothing is worked out past a year whose outcome is unknown" (`project.md` D6) covers the cycle that chains from that year, and not a start the user confirmed after it. D12 in Decisions has the rule, its reasons, what was rejected and what it costs. Run: with the unknown row taken away, the same data gave a running hawl from 2026-03-19 to 2027-03-08.
+- **Where it is written above:** D12 in Decisions (ADR-0019); Design, "The report answers with a state"; Contracts, `Zakah::Report` (the bullet on an `unknown` row before a confirmed start); the invariant "The recorder never records past ... one whose outcome is `unknown`"; and `project.md` D6's paragraph on an unknown year. 3.3 builds it.
 
 **The choices this split made,** where the design is silent. Each stands unless the owner says otherwise.
 
@@ -906,6 +917,8 @@ A new user reaches it in two steps: an old date with "Correct my original date" 
 - "Try again after %{time}" has no time while an import is still running: `retry_at` is nil then (`app/models/zakah/year_recorder.rb:11-13`).
 - A year a corrected start adds: "%{date}: %{before} → %{after}" has no "before" for a year that had no row.
 - What the page says after each save. Today there is one notice, "Hawl start date saved." (`config/locales/views/zakah/hawl/en.yml:32`).
+
+**Also left to it, from D12:** which rows count as "the years after" an `unknown` year once a later confirmed start has rows of its own. Recalculate removes the unpaid years after a year that comes out unknown (Design, "Paying, undoing, recalculating"; 3.1), and the job's re-check sets `nothing_due` only when no row follows (Failure modes). Both were written when every later row chained from that year. Under D12 a row that follows a later confirmed start doesn't chain from it, so as written Recalculate on the unknown year would show that row as removed. Not settled here: the owner's, when the criteria are written.
 
 **Shared with Batch 2,** beyond the Sequence line's two locale files and `config/routes.rb`. Batch 2's split is PR #55, read at `27753f497`; the second of the two batches to merge rebases.
 
@@ -968,13 +981,12 @@ This batch changes no number of `project.md` D3's test: its one line in a file o
 - **Records:** the design doc gains the routes, the dialog and the history's button.
 - **Check:** the three test files named above, `test/i18n_test.rb` and `test/architecture/zakah_seams_test.rb`.
 
-#### 3.3 A start confirmed after a year that can't be worked out (PROPOSED, D12)
-
-Built only if the owner agrees D12.
+#### 3.3 A start confirmed after a year that can't be worked out
 
 - **Needs:** none. It comes after 3.2 because it changes `report.rb` and the recorder.
 - **Reserves:** ADR-0019.
 - **Read first:**
+  - D12; Contracts, `Zakah::Report` (an `unknown` row before a confirmed start); `project.md` D6, the paragraph on an unknown year.
   - `Zakah::Report#provisional_year`, `#walk_options`, `#first_year_to_record` and `#needs_recording?` (`app/models/zakah/report.rb:79-94`, `:65-72`, `:43-49`).
   - `Zakah::YearRecorder#record_next` (`app/models/zakah/year_recorder.rb:120-126`).
   - `Zakah::Hawl#saved_start_on` (`app/models/zakah/hawl.rb:64-70`).
