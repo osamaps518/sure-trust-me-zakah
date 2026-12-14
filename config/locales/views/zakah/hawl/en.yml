@@ -13,7 +13,9 @@ en:
         hint: Leave it empty to remove your date.
         start_on: Start date
         title: Your hawl
-      explanation: 'Hawl: one full Hijri year your wealth must stay above the nisab.'
+      explanation:
+        any_day: 'Hawl: one full Hijri year in which your wealth never falls below the nisab.'
+        at_ends: "Hawl: one full Hijri year. Your wealth must reach the nisab when it starts and when it ends; a dip in between doesn't break it, losing all of it does."
       found_start_on: Date found from your history
       history:
         account: "%{account}: history starts on %{date}"

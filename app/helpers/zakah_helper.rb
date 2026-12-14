@@ -52,12 +52,24 @@ module ZakahHelper
     end
   end
 
+  # A gap's way out: the options of a DS::Link, or of a DS::Button when it
+  # carries a method (Leave it out unticks that one account). Nil for a reason
+  # nothing the user does can settle (docs/design-zakah/the-card.md, ADR-0017).
   def zakah_gap_action(gap)
     case gap.reason
     when :missing_asset_kind, :unclassified_asset
       { text: t("zakah.gap_actions.choose_kind"), href: edit_zakah_accounts_path, frame: :modal }
-    when :before_history, :no_balance_history, :missing_fx_rate, :negative_cash, :needs_review, :needs_gold_weight, :unsupported_currency
-      if gap.subject.is_a?(Account) && gap.subject.persisted? && !gap.subject.pending_deletion?
+    when :missing_debt_offset
+      { text: t("zakah.debts.open_form"), href: edit_zakah_debts_path, frame: :modal }
+    when :hawl_history_limit, :hawl_day_unknown, :missing_anniversary, :outside_calendar_range
+      { text: t("zakah.hawl.open_form"), href: edit_zakah_hawl_path, frame: :modal }
+    when :needs_review, :needs_gold_weight
+      if zakah_open_account?(gap.subject)
+        { text: t("zakah.gap_actions.leave_out"), href: zakah_accounts_path, method: :patch,
+          params: { accounts: { gap.subject.id => { included: "0" } } } }
+      end
+    when :before_history, :no_balance_history, :missing_fx_rate, :negative_cash, :unsupported_currency
+      if zakah_open_account?(gap.subject)
         { text: t("zakah.gap_actions.view_account"), href: account_path(gap.subject), frame: :_top }
       end
     end
@@ -213,6 +225,8 @@ module ZakahHelper
   end
 
   private
+    def zakah_open_account?(subject) = subject.is_a?(Account) && subject.persisted? && !subject.pending_deletion?
+
     def zakah_gap_owner(gap)
       return AMOUNT_OWNERS.fetch(gap.subject, :hawl) if gap.reason == :missing_amount
 

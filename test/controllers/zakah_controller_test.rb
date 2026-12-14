@@ -314,8 +314,10 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
       assert_select "li p", text: "#{gold.name} is valued by its pure gold weight, which you can't enter yet.", count: 1
       assert_select "li p", text: /untick/i, count: 0
       [ pension, gold ].each do |account|
-        assert_select "a[href=?]", account_path(account), text: I18n.t("zakah.gap_actions.view_account")
+        assert_select "form[action=?] input[type=hidden][name=?][value='0']", zakah_accounts_path, "accounts[#{account.id}][included]"
       end
+      assert_select "form[action=?] button", zakah_accounts_path, text: "Leave it out", count: 2
+      assert_select "a", text: I18n.t("zakah.gap_actions.view_account"), count: 0
     end
     assert_select "[data-zakah-step=assets] tbody tr", text: /#{Regexp.escape(pension.name)}/ do
       assert_select "span", text: I18n.t("zakah.treatments.review")
@@ -377,10 +379,11 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-zakah-gaps] li p", text: message, count: 1
     assert_select "[data-zakah-step=debts][open] [data-zakah-gaps]" do
       assert_select "p", text: message
-      assert_select "a", count: 0
+      assert_select "a", count: 1
+      assert_select "p + a[href=?][data-turbo-frame=modal]", edit_zakah_debts_path, text: "Review your debts"
     end
     assert_select "[data-zakah-step=debts] a[href=?][data-turbo-frame=modal]", edit_zakah_debts_path,
-                  text: I18n.t("zakah.debts.open_form"), count: 1
+                  text: I18n.t("zakah.debts.open_form"), count: 2
   end
 
   test "step 3 lists an overdraft as money owed" do

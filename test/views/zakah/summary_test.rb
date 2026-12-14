@@ -208,6 +208,13 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[data-zakah-more]", count: 0
     assert_asks "Bitcoin has no settled ruling in this madhab yet. How does this affect my zakah estimate, and what can I do about it?"
     assert_select "button[aria-haspopup=dialog]", count: 0
+    assert_select "[data-zakah-actions] form[action=?][method=post]", zakah_accounts_path, count: 1 do
+      assert_select "input[name='_method'][value='patch']"
+      assert_select "input[type=hidden][name^='accounts']", count: 1
+      assert_select "input[type=hidden][name=?][value='0']", "accounts[#{accounts(:crypto).id}][included]"
+      assert_select "button", text: "Leave it out"
+    end
+    assert_select "[data-zakah-actions] a", count: 0
   end
 
   test "incomplete: a day that couldn't be compared leads, with how many more follow" do
@@ -221,6 +228,8 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_card :incomplete, headline: "Your wealth could not be compared with nisab on 2026-03-18."
     assert_select "[data-zakah-more]", text: "1 more to review"
     assert_select "[data-zakah-more] a", count: 0
+    assert_select "[data-zakah-actions] a[href=?][data-turbo-frame=modal]", edit_zakah_hawl_path,
+                  text: "Confirm your hawl start date", count: 1
   end
 
   test "incomplete: a missing price once the import has run has no action" do

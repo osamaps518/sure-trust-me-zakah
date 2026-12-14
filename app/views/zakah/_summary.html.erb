@@ -131,7 +131,7 @@
                                   frame: :modal, icon: "check") %>
         <% when :incomplete %>
           <% if !preparing && (action = zakah_gap_action(blocker)) %>
-            <%= render DS::Link.new(variant: :secondary, **action) %>
+            <%= render(action[:method] ? DS::Button.new(variant: :secondary, **action) : DS::Link.new(variant: :secondary, **action)) %>
           <% end %>
         <% end %>
       <% end %>

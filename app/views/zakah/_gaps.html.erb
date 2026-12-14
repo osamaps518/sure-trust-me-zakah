@@ -8,7 +8,7 @@
           <% message = zakah_gap_message(gap) %>
           <p class="text-primary"><%= message %></p>
           <% if (action = zakah_gap_action(gap)) %>
-            <%= render DS::Link.new(variant: :default, **action) %>
+            <%= render(action[:method] ? DS::Button.new(variant: :secondary, size: :sm, class: "mt-1", **action) : DS::Link.new(variant: :default, **action)) %>
           <% end %>
         </div>
         <% if blocking.include?(gap) %>

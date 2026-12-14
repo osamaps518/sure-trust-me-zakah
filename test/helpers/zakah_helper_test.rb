@@ -14,15 +14,38 @@ class ZakahHelperTest < ActionView::TestCase
     assert_equal "Checking Account: no exchange rate for 05.01.2026.", zakah_gap_message(gap)
   end
 
-  test "hawl gaps have no action, since the hawl step shows its own form link and button" do
-    %i[hawl_start_unconfirmed missing_anniversary hawl_day_unknown hawl_history_limit].each do |reason|
-      assert_nil zakah_gap_action(Zakah::Gap.new(reason: reason, on: Date.new(2025, 6, 26))), reason
+  test "an account the app can't rule on is left out: a PATCH of the accounts form with that account alone, unticked" do
+    { needs_review: accounts(:crypto), needs_gold_weight: accounts(:other_asset) }.each do |reason, account|
+      assert_equal({ text: "Leave it out", href: zakah_accounts_path, method: :patch,
+                     params: { accounts: { account.id => { included: "0" } } } },
+                   zakah_gap_action(Zakah::Gap.new(reason: reason, subject: account)), reason)
     end
   end
 
-  test "the no-accounts and offset gaps have no action, since their steps end with the same form button" do
-    assert_nil zakah_gap_action(Zakah::Gap.new(reason: :no_accounts_chosen))
-    assert_nil zakah_gap_action(Zakah::Gap.new(reason: :missing_debt_offset, subject: accounts(:property)))
+  test "a missing debt answer opens the debts form, and the hawl's reasons the start-date form" do
+    assert_equal({ text: "Review your debts", href: edit_zakah_debts_path, frame: :modal },
+                 zakah_gap_action(Zakah::Gap.new(reason: :missing_debt_offset, subject: accounts(:property))))
+    %i[hawl_history_limit hawl_day_unknown missing_anniversary outside_calendar_range].each do |reason|
+      assert_equal({ text: "Confirm your hawl start date", href: edit_zakah_hawl_path, frame: :modal },
+                   zakah_gap_action(Zakah::Gap.new(reason: reason, on: Date.new(2025, 6, 26))), reason)
+    end
+  end
+
+  test "a missing price, a missing amount and an earlier unknown year have no way out, and other reasons keep theirs" do
+    assert_nil zakah_gap_action(Zakah::Gap.new(reason: :missing_metal_quote, subject: :gold))
+    assert_nil zakah_gap_action(Zakah::Gap.new(reason: :missing_amount, subject: :zakatable_total))
+    assert_nil zakah_gap_action(Zakah::Gap.new(reason: :earlier_year_unknown, on: Date.new(2023, 5, 22)))
+    assert_equal({ text: "Choose a kind", href: edit_zakah_accounts_path, frame: :modal },
+                 zakah_gap_action(Zakah::Gap.new(reason: :missing_asset_kind, subject: accounts(:investment))))
+    assert_equal({ text: "View account", href: account_path(accounts(:depository)), frame: :_top },
+                 zakah_gap_action(Zakah::Gap.new(reason: :before_history, subject: accounts(:depository), on: Date.new(2026, 3, 19))))
+  end
+
+  test "the two messages say what the account lacks, not that it stays ticked" do
+    assert_equal "Bitcoin has no settled ruling in this madhab yet.",
+                 zakah_gap_message(Zakah::Gap.new(reason: :needs_review, subject: accounts(:crypto)))
+    assert_equal "Collectable Account is valued by its pure gold weight, which you can't enter yet.",
+                 zakah_gap_message(Zakah::Gap.new(reason: :needs_gold_weight, subject: accounts(:other_asset)))
   end
 
   test "the account-type hint sits only beside a needs-review ruling" do

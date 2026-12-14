@@ -48,7 +48,7 @@ These hold in every state, from today's answers:
 - `madhab_name`: the madhab's name, or the user's own rules' name, "My rules" when unnamed.
 - `counted_accounts_count`: every ticked account, debts and exempt ones included.
 - `never_asked_accounts`: the visible accounts the user can open with no answer in the accounts form.
-- `left_out_accounts`: the unticked accounts whose ruling is "review", or whose kind needs a gold weight (Journey's D9). Worked out from the ticks and rulings, with no column. An account the user unticked for another reason is listed too.
+- `left_out_accounts`: the unticked accounts whose ruling is "review", or whose kind needs a gold weight (Journey's D9, [ADR-0017](../adr-zakah/ADR-0017-leave-it-out-unticks-the-account-and-left-out-is-worked-out-from-ticks-and-rulings.md)). Worked out from the ticks and rulings, with no column. An account the user unticked for another reason is listed too.
 
 The recorder writes the same two lists into a year's record, from the same two methods (`Zakah::Report.never_asked_accounts`, `Zakah::Report.left_out_accounts`).
 
@@ -66,11 +66,28 @@ A recorded `Zakah::Report::Year` gives three of these from its own record: `madh
 | `hawl_running` | `days_left` | When the hawl ends, and `amount_so_far` when there is one | |
 | `year_due` | The headline year's amount | Since when it is due, and the rate | Mark as paid, for that year |
 | `reset` | Your hawl started again | The drop, then: the date found again; or below nisab today; or that the date can't be found, with "Above nisab since at least" when known | Confirm this date when a date was found; the start-date form when none can be |
-| `incomplete` | `blocker`'s message | "N more to review", the rest of `blockers`, as text | `zakah_gap_action` for the blocker |
+| `incomplete` | `blocker`'s message | "N more to review", the rest of `blockers`, as text | The blocker's way out (below) |
 
 Confirm this date sends `PATCH /zakah/hawl` with the date found and `meaning` `new_hawl`. It is on the card only: the hawl step keeps the date found, its anniversary and the link to the start-date form, and has no button of its own, so the card's rules for Confirm are written once.
 
 While prices import and the blocker is a missing metal price, the card shows the preparing pill and message instead, with no action and no count. The state is still `incomplete`.
+
+### The blocker's way out
+
+`zakah_gap_action` (`app/helpers/zakah_helper.rb`) gives each reason its way out, and the card's `incomplete` action and the step's list of reasons (`app/views/zakah/_gaps.html.erb`) both draw it: as a button when it sends, as a link when it opens a page or a form.
+
+| Reason | Way out |
+|---|---|
+| `needs_review`, `needs_gold_weight` | Leave it out: a button that sends `PATCH /zakah/accounts` with that account alone, unticked ([ADR-0017](../adr-zakah/ADR-0017-leave-it-out-unticks-the-account-and-left-out-is-worked-out-from-ticks-and-rulings.md)). The card then lists it under "Left out" |
+| `missing_debt_offset` | Review your debts: the debts form, in the modal |
+| `hawl_history_limit`, `hawl_day_unknown`, `missing_anniversary`, `outside_calendar_range` | Confirm your hawl start date: the start-date form, in the modal |
+| `missing_asset_kind`, `unclassified_asset` | Choose a kind: the accounts form, in the modal |
+| `before_history`, `no_balance_history`, `missing_fx_rate`, `negative_cash`, `unsupported_currency` | View account: Sure's page for the account |
+| `missing_metal_quote`, `missing_amount`, `earlier_year_unknown`, and any other | None: nothing the user does brings a price or a missing amount, and an earlier unknown year waits for Recalculate (Journey's Batch 3) |
+
+The two forms' links also end their own steps, so the debts step and the hawl step can show the same link twice: once under the reason, once as the step's own.
+
+The accounts form and the debts form save holding the lock the year recorder takes on the user's `zakah_settings` row (created first if missing), as the madhab dialog does. An answer saved while the recorder walks a year waits for that year's row, so its `updated_at` is later than the row's and the next visit re-checks a year recorded `unknown` from the old answer (Completed years).
 
 The ask button beside the pill asks the state's question, under `zakah.ask`. In `year_due` it names the headline year's anniversary; in `incomplete` it quotes the blocker's message.
 

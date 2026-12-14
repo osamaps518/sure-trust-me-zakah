@@ -15,6 +15,21 @@ class Zakah::GapsViewTest < ActionView::TestCase
     assert_select "[data-zakah-gaps] a.bg-inverse", count: 0
   end
 
+  test "Leave it out is a button that sends the accounts form with that account alone, unticked" do
+    account = accounts(:crypto)
+    gap = Zakah::Gap.new(reason: :needs_review, subject: account)
+
+    render partial: "zakah/gaps", locals: { gaps: [ gap ], blocking: [] }
+
+    assert_select "[data-zakah-gaps] li form[action=?][method=post]", zakah_accounts_path, count: 1 do
+      assert_select "input[name='_method'][value='patch']"
+      assert_select "input[type=hidden][name^='accounts']", count: 1
+      assert_select "input[type=hidden][name=?][value='0']", "accounts[#{account.id}][included]"
+      assert_select "button", text: "Leave it out"
+    end
+    assert_select "[data-zakah-gaps] a", count: 0
+  end
+
   test "only a gap that blocks the result offers a question with its message" do
     user = users(:family_admin)
     Current.stubs(:user).returns(user)

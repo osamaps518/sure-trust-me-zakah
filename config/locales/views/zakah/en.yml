@@ -54,6 +54,7 @@ en:
         other: "%{number} families"
     gap_actions:
       choose_kind: Choose a kind
+      leave_out: Leave it out
       view_account: View account
     gaps:
       before_history: "%{account}: its balance history starts on %{date}, and not from a recorded zero, so the days before are unknown."
