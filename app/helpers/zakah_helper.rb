@@ -52,16 +52,24 @@ module ZakahHelper
     end
   end
 
-  def zakah_gap_count(groups) = groups.values.sum { |group| group.fetch(:owned).size }
-
-  def zakah_first_gap_step(groups) = STEP_ORDER.find { |step| groups.fetch(step).fetch(:owned).any? }
-
+  # A gap's way out: the options of a DS::Link, or of a DS::Button when it
+  # carries a method (Leave it out unticks that one account). Nil for a reason
+  # nothing the user does can settle (docs/design-zakah/the-card.md, ADR-0017).
   def zakah_gap_action(gap)
     case gap.reason
     when :missing_asset_kind, :unclassified_asset
       { text: t("zakah.gap_actions.choose_kind"), href: edit_zakah_accounts_path, frame: :modal }
-    when :before_history, :no_balance_history, :missing_fx_rate, :negative_cash, :needs_review, :needs_gold_weight, :unsupported_currency
-      if gap.subject.is_a?(Account) && gap.subject.persisted? && !gap.subject.pending_deletion?
+    when :missing_debt_offset
+      { text: t("zakah.debts.open_form"), href: edit_zakah_debts_path, frame: :modal }
+    when :hawl_history_limit, :hawl_day_unknown, :missing_anniversary, :outside_calendar_range
+      { text: t("zakah.hawl.open_form"), href: edit_zakah_hawl_path, frame: :modal }
+    when :needs_review, :needs_gold_weight
+      if zakah_open_account?(gap.subject)
+        { text: t("zakah.gap_actions.leave_out"), href: zakah_accounts_path, method: :patch,
+          params: { accounts: { gap.subject.id => { included: "0" } } } }
+      end
+    when :before_history, :no_balance_history, :missing_fx_rate, :negative_cash, :unsupported_currency
+      if zakah_open_account?(gap.subject)
         { text: t("zakah.gap_actions.view_account"), href: account_path(gap.subject), frame: :_top }
       end
     end
@@ -102,7 +110,7 @@ module ZakahHelper
     return unless days.positive?
 
     elapsed = (today - hawl.confirmed_start_on).to_i.clamp(0, days)
-    { days: days, elapsed: elapsed, percent: elapsed * 100 / days, complete: elapsed == days }
+    { days: days, elapsed: elapsed, percent: elapsed * 100 / days }
   end
 
   def zakah_treatment_label(treatment) = t("zakah.treatments.#{treatment || :unknown}")
@@ -149,8 +157,6 @@ module ZakahHelper
 
   def zakah_madhab_name(key) = t("zakah.madhabs.names.#{key}")
 
-  def zakah_custom_madhab_name(setting) = setting.custom_madhab_name || t("zakah.madhabs.default_custom_name")
-
   # One line under a card when the rules followed differ from the default
   # madhab's on a rule (worn_jewelry, debt_method or hawl_break): what the rule
   # is, whose view it is, and its sources.
@@ -166,13 +172,14 @@ module ZakahHelper
   # An option of the custom rules form, naming the madhabs that hold it.
   def zakah_custom_option_label(rule, option)
     holders = Zakah::Madhabs::Custom::OPTIONS.fetch(rule).fetch(option).map { |key| zakah_madhab_name(key) }.to_sentence
-    t("zakah.custom_madhabs.edit.option", option: t("zakah.custom_madhabs.edit.options.#{rule}.#{option}"), holders: holders)
+    t("zakah.madhabs.edit.option", option: t("zakah.madhabs.edit.options.#{rule}.#{option}"), holders: holders)
   end
 
   # What "Start from" fills in for each madhab.
   def zakah_custom_presets = Zakah::Madhab.keys.index_with { |key| Zakah::Madhabs::Custom.choices_of(key) }
 
-  def zakah_rate(rules) = number_to_percentage(rules.rate.value * 100, precision: 2, strip_insignificant_zeros: true)
+  # A rate, a fraction such as 0.025, as a percentage: "2.5%".
+  def zakah_rate(rate) = number_to_percentage(rate * 100, precision: 2, strip_insignificant_zeros: true)
 
   # Debts are ticked in the accounts form, not the debts form.
   def zakah_select_debts_note
@@ -194,12 +201,34 @@ module ZakahHelper
 
   def zakah_hijri_date(hijri) = hijri.formatted
 
-  # How many families the zakah due could feed; nil unless zakah is due.
-  def zakah_family_food(result)
-    Zakah::FamilyFood.for(result.due, on: result.anniversary_on) if result.status == :due
+  # The figures behind the card (Zakah::Report): the headline year's own, from
+  # its record, once it has one; else the running cycle's. A Hash of total,
+  # deducted, net and nisab (Money, nil when unknown), basis (:gold, :silver
+  # or nil) and rate (a BigDecimal fraction), with eligible_debt and
+  # surplus_applied when debts are deducted after surplus assets. A record
+  # keeps no eligible debt, so a recorded year has neither
+  # (docs/design-zakah/the-card.md).
+  def zakah_card_figures(report)
+    year = report.headline_year
+    if (record = year&.record.presence)
+      figures = record.fetch("figures", {})
+      return { total: year.money(figures["zakatable_total"]), deducted: year.money(figures["debt_deducted"]),
+               net: year.money(figures["net"]), nisab: year.money(record.dig("nisab", "threshold")),
+               basis: record.dig("nisab", "metal")&.to_sym, rate: BigDecimal(record.dig("rules", "rate")) }
+    end
+
+    breakdown = report.breakdown
+    net = report.net
+    figures = { total: breakdown.zakatable_total, deducted: net.deductible.amount, net: net.net.amount,
+                nisab: report.nisab.threshold, basis: report.nisab.basis, rate: report.rules.rate.value }
+    return figures unless zakah_surplus_first?(report.rules) && breakdown.owed_lines.any?
+
+    figures.merge(eligible_debt: breakdown.eligible_debt, surplus_applied: net.surplus_applied.amount)
   end
 
   private
+    def zakah_open_account?(subject) = subject.is_a?(Account) && subject.persisted? && !subject.pending_deletion?
+
     def zakah_gap_owner(gap)
       return AMOUNT_OWNERS.fetch(gap.subject, :hawl) if gap.reason == :missing_amount
 

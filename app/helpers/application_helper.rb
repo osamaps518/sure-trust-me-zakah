@@ -178,8 +178,8 @@ module ApplicationHelper
 
   # The Zakah page, under Portfolio. Only for users who turned it on in
   # Preferences, and preview-gated on top: hidden without the flag,
-  # violet-dotted with it. Desktop-only like Portfolio, since the bottom bar
-  # is full.
+  # violet-dotted with it. Kept out of the phone's bottom bar like Portfolio,
+  # since the bar is full: the layout puts it at the top of the account drawer.
   def zakah_nav_item
     return nil unless Current.user&.zakah_enabled?
 

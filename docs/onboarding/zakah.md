@@ -9,7 +9,7 @@ Sure can estimate the zakah due on your wealth from the accounts you already tra
 1. Go to **Settings → Preferences**.
 2. Turn on **preview features**. Zakah is a preview feature, so it stays hidden until you do.
 3. Turn on **Zakah** ("Show a Zakah page in the sidebar, under Portfolio").
-4. Click **Zakah** in the left sidebar. The page is available on desktop only.
+4. Click **Open the Zakah page**, under the toggle, or **Zakah** in the left sidebar. On a phone, open the account drawer with the button at the top left: **Zakah** is its first entry.
 
 The page has a summary card at the top, then five numbered steps: **Assets**, **Total**, **Debts**, **Nisab** and **Hawl**. Each step opens when you click it. A step that needs your attention opens by itself and shows a **"N to review"** badge.
 
@@ -17,12 +17,12 @@ The page has a summary card at the top, then five numbered steps: **Assets**, **
 
 The madhabs differ on a few rules, so pick yours first. Sure uses the **Maliki** view until you choose.
 
-1. Click **Choose my madhab** at the top right of the page.
+1. Click **Choose my madhab** at the top right of the page. The **Your madhab** dialog opens with the choices you follow now.
 2. In **Start from**, pick Hanafi, Maliki, Shafi'i or Hanbali. The rules below fill in with that madhab's view:
    - **Jewelry that is worn**: counted or not counted.
    - **Debts you owe**: deducted in full, deducted after surplus assets, or not deducted.
    - **Wealth drops below nisab during the hawl**: whether the hawl breaks.
-3. Leave the rules as they are to follow that madhab, or change one if you have a real need to. Give your rules a **Name** and click **Save**.
+3. Click **Save** to follow that madhab. If you have a real need to, change one of the rules first: choices that match no madhab are saved as your own rules. You can give them a name in **Name for your own rules**; left empty, they are called "My rules".
 
 Each step on the page then shows which view it applied, with its sources.
 

@@ -219,7 +219,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Cost:** when two states apply, the second one waits. A due year hides a reset until it is paid or its time is up, and the reset is still in the steps below.
 - **Confirmed by:** AC71 (each state) and AC72 (the order); AC74 (the case with none); AC88 and AC89 (the card's words for each); AC64 (the card and the tool name the same one).
 - **Revisit when:** a state needs the headline at the same time as another.
-- **Built:** -
+- **Built:** PR #71 (#58, #60, #61)
 
 ### D2. A due year leads the card for 28 days from its row's `created_at`, and every GET of the page queues the recording, prefetches included
 
@@ -232,7 +232,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Cost:** hovering the nav item without clicking starts the 28 days. When the recorder waits for prices or answers, the row and the clock start later than the visit, so the year leads longer, never shorter. Rows saved before this round (no `start_on`) start as lines whatever their `created_at`, since one saved shortly before the deploy keeps it (`db/migrate/20261213100000_add_record_to_zakah_years.rb`): they have no record to lead with. A row replaced by "Correct my original date" is a new year and starts its own time; Recalculate updates rows in place and keeps it.
 - **Confirmed by:** AC1 and AC34, for the queueing. The 28 days: AC62 and AC73.
 - **Revisit when:** the owner finds 28 days wrong in use.
-- **Built:** PR #50 (#40), the queueing. The 28 days are Batch 2's.
+- **Built:** PR #50 (#40), the queueing. PR #71 (#58, #61), the 28 days.
 
 ### D3. A year's row gains `start_on`, `outcome` and one JSON `record`, and `paid_on` replaces `paid_at`
 
@@ -300,7 +300,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Cost:** the app can't tell a user who chose Maliki from one who never looked, so the madhab line shows in every state.
 - **Confirmed by:** AC68 from the user's side; AC80 to AC83 for the dialog; AC94 for the card's line. That nothing records whether it was chosen: review only.
 - **Revisit when:** the default madhab stops being a sound answer for a user who never chose.
-- **Built:** -
+- **Built:** PR #71 (#59, #62)
 
 ### D9. "Leave it out" unticks the account, and "Left out" is worked out from ticks and rulings
 
@@ -309,7 +309,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Cost:** an account the user unticked for another reason, with such a ruling, is shown as left out too. The statement is still true.
 - **Confirmed by:** AC67 from the user's side; AC76 for the rule; AC94 for the card's line; AC97 and AC98 for "Leave it out". That no column is added: review only.
 - **Revisit when:** counting such an account by the user's own answer is built (Extras).
-- **Built:** -
+- **Built:** PR #71 (#58, #62, #63)
 
 ### D10. A phone reaches the page from the top of the account drawer
 
@@ -319,7 +319,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Cost:** the drawer, which lists accounts, gets one entry that isn't one.
 - **Confirmed by:** AC69 and AC99. Where the entry sits: by hand, the owner on a phone.
 - **Revisit when:** the owner has tried it on a phone.
-- **Built:** -
+- **Built:** PR #71 (#64)
 
 ### D11. Turning zakah on shows a link to the page, with no redirect
 
@@ -328,7 +328,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Cost:** one more click.
 - **Confirmed by:** AC70
 - **Revisit when:** the owner tries it and wants the redirect.
-- **Built:** -
+- **Built:** PR #71 (#64)
 
 ### D12. An unknown year holds back only the cycle that chains from it: a start the user confirmed after its anniversary is followed
 

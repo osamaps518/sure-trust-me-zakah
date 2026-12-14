@@ -1,0 +1,139 @@
+# The card
+
+The summary card at the top of the zakah page leads with one answer: the one for the user's state. The card and the assistant read the state and its facts from `Zakah::Report` (`app/models/zakah/report.rb`), which works each of them out once and writes nothing. Why one state, in a fixed order: [ADR-0014](../adr-zakah/ADR-0014-the-report-names-one-state-the-first-of-seven-in-a-fixed-order-that-applies.md).
+
+## The states
+
+`Zakah::Report#state` is the first of these that applies, in this order:
+
+| State | When |
+|---|---|
+| `year_due` | An unpaid due year is in its headline time (`headline_year`, below) |
+| `setup` | The accounts form has never been saved: no account has an answer (`Zakah::NetWealth::NO_ACCOUNTS_CHOSEN`) |
+| `reset` | The hawl broke since the confirmed start (`hawl.reset`) |
+| `start_found` | A start was found and isn't confirmed |
+| `incomplete` | Something blocks the estimate (`blockers`, below) |
+| `below_nisab` | Net zakatable wealth is below nisab: today's, or the anniversary's for a completed hawl not recorded yet |
+| `hawl_running` | The hawl runs towards its anniversary |
+
+So a due year leads even with every answer deleted, and a reset waits until that year is paid or its time is up. The accounts form saved with nothing ticked is `below_nisab`, not `setup`. A year with nothing due never leads: after one, the start found next leads.
+
+**The case with none of the seven.** While a row is `unknown`, no provisional year is listed (Completed years). If the running cycle has then completed with an amount due, no year leads, so the state is `incomplete`, and its one blocker is `earlier_year_unknown`, dated with the oldest unknown row's anniversary: "The year due %{date} isn't worked out yet, so later years wait for it." This happens when an unknown year's cause is fixed in Sure, and when a row saved before the record existed sits before a paid year.
+
+## The headline year
+
+`headline_year` is the newest year that is due, unpaid and in its headline time; nil when none is ([ADR-0015](../adr-zakah/ADR-0015-a-due-year-leads-the-card-for-28-days-from-its-rows-created-at-and-every-get-of-the-page-queues-the-recording-prefetches-included.md)). `Zakah::Report::Year#headline?` says whether a year is in its headline time:
+
+- a provisional year always is;
+- a recorded year is for 28 days (`Zakah::Report::HEADLINE_DAYS`) from the day its row was written, in the family's time zone: written on day D, from D to D + 27;
+- a row saved before the record existed (no `start_on`) never is.
+
+Two years recorded by one job are both in their headline time; the newer leads. `Year#created_at` is the row's, nil for a provisional year.
+
+## The facts
+
+Each is nil (or empty) outside its own state.
+
+| Fact | State | What |
+|---|---|---|
+| `headline_year` | `year_due` | Above |
+| `family_food` | `year_due` | How many families the headline year's amount could feed, priced on its anniversary (`Zakah::FamilyFood`). A page read queues that day's food-pack rate in the year's own currency when it is missing, without showing prices as preparing |
+| `days_left` | `hawl_running` | The anniversary minus today |
+| `amount_so_far` | `hawl_running` | The running net times the rate (`Zakah::Calculator.due_amount`), while the net is at or above nisab. Not final until the anniversary. Never in another state: before a start is confirmed nothing is worked out (ADR-0007) |
+| `amount_to_nisab` | `below_nisab` | The nisab minus the net, as `Money` |
+| `blockers`, `blocker` | `incomplete` | The result's gaps, in order, and the first of them. A day the walk couldn't compare is left out when that day is today, so its cause leads; an earlier day stays first |
+
+These hold in every state, from today's answers:
+
+- `madhab_name`: the madhab's name, or the user's own rules' name, "My rules" when unnamed.
+- `counted_accounts_count`: every ticked account, debts and exempt ones included.
+- `never_asked_accounts`: the visible accounts the user can open with no answer in the accounts form.
+- `left_out_accounts`: the unticked accounts whose ruling is "review", or whose kind needs a gold weight (Journey's D9, [ADR-0017](../adr-zakah/ADR-0017-leave-it-out-unticks-the-account-and-left-out-is-worked-out-from-ticks-and-rulings.md)). Worked out from the ticks and rulings, with no column. An account the user unticked for another reason is listed too when its ruling is one of these; any other unticked account is not.
+
+The recorder writes the same two lists into a year's record, from the same two methods (`Zakah::Report.never_asked_accounts`, `Zakah::Report.left_out_accounts`).
+
+A recorded `Zakah::Report::Year` gives three of these from its own record: `madhab_name`, `counted_accounts_count` (its `accounts` lines) and `left_out_accounts` (the names in `left_out`). They are the answers the year was worked out under, which today's may no longer be. A year with no record gives nil.
+
+## What the card shows
+
+`app/views/zakah/_summary.html.erb` takes the report and nothing else, and names its state in `data-zakah-summary`. Each state has a pill, a headline, a line under it and its actions; the words are under `zakah.summary` in `config/locales/views/zakah/en.yml`.
+
+| State | Headline | Under it | Actions |
+|---|---|---|---|
+| `setup` | Three steps to your first estimate | The three steps; the first names `madhab_name` and links to the madhab dialog | Choose accounts |
+| `below_nisab` | `amount_to_nisab` below nisab | When the hawl starts; for a completed hawl not recorded yet, that it was below nisab on its anniversary | |
+| `start_found` | The date found | Its anniversary | Confirm this date; Use another date |
+| `hawl_running` | `days_left` | When the hawl ends, and `amount_so_far` when there is one | |
+| `year_due` | The headline year's amount | Since when it is due, and the rate | Mark as paid, for that year |
+| `reset` | Your hawl started again | The drop, then: the date found again; or below nisab today; or that the date can't be found, with "Above nisab since at least" when known | Confirm this date when a date was found; the start-date form when none can be |
+| `incomplete` | `blocker`'s message | "N more to review", the rest of `blockers`, as text | The blocker's way out (below) |
+
+Confirm this date sends `PATCH /zakah/hawl` with the date found and `meaning` `new_hawl`. It is on the card only: the hawl step keeps the date found, its anniversary and the link to the start-date form, and has no button of its own, so the card's rules for Confirm are written once.
+
+While prices import and the blocker is a missing metal price, the card shows the preparing pill and message instead, with no action and no count. The state is still `incomplete`.
+
+### The blocker's way out
+
+`zakah_gap_action` (`app/helpers/zakah_helper.rb`) gives each reason its way out, and the card's `incomplete` action and the step's list of reasons (`app/views/zakah/_gaps.html.erb`) both draw it: as a button when it sends, as a link when it opens a page or a form.
+
+| Reason | Way out |
+|---|---|
+| `needs_review`, `needs_gold_weight` | Leave it out: a button that sends `PATCH /zakah/accounts` with that account alone, unticked ([ADR-0017](../adr-zakah/ADR-0017-leave-it-out-unticks-the-account-and-left-out-is-worked-out-from-ticks-and-rulings.md)). The card then lists it under "Left out" |
+| `missing_debt_offset` | Review your debts: the debts form, in the modal |
+| `hawl_history_limit`, `hawl_day_unknown`, `missing_anniversary`, `outside_calendar_range` | Confirm your hawl start date: the start-date form, in the modal |
+| `missing_asset_kind`, `unclassified_asset` | Choose a kind: the accounts form, in the modal |
+| `before_history`, `no_balance_history`, `missing_fx_rate`, `negative_cash`, `unsupported_currency` | View account: Sure's page for the account |
+| `missing_metal_quote`, `missing_amount`, `earlier_year_unknown`, and any other | None: nothing the user does brings a price or a missing amount, and an earlier unknown year waits for Recalculate (Journey's Batch 3) |
+
+The two forms' links also end their own steps, so the debts step and the hawl step can show the same link twice: once under the reason, once as the step's own.
+
+The accounts form and the debts form save holding the lock the year recorder takes on the user's `zakah_settings` row (created first if missing), as the madhab dialog does. A refused save, in either form or the dialog, leaves no `zakah_settings` row behind: a row created for it is rolled back with it. An empty submission of either form redirects before creating one. An answer saved while the recorder walks a year waits for that year's row, so its `updated_at` is later than the row's and the next visit re-checks a year recorded `unknown` from the old answer (Completed years).
+
+The ask button beside the pill asks the state's question, under `zakah.ask`. In `year_due` it names the headline year's anniversary; in `incomplete` it quotes the blocker's message.
+
+Under the headline, in every state but `setup`: the net and the nisab (with the nisab's ask button), the bar, and "Valued on" (not in `year_due`, nor while below nisab today). The ring shows only in `hawl_running`. The "How this amount was calculated" popover shows in `year_due`, and "Why no zakah is due" in `below_nisab` or `reset` when the running result is below nisab; never in `incomplete`, whose running result can be due while the card says it can't be worked out yet. The families estimate is `family_food`.
+
+In `year_due` with a recorded headline year, the net, nisab, bar and popover, and the rate under the headline, are the year's, from its record (`zakah_card_figures`). The record keeps no eligible debt, so that popover has no debt-and-surplus rows. A provisional year was worked out from the running cycle, so it shows the running cycle's figures.
+
+### The answers behind the figure
+
+In every state but `setup`, the card ends with up to four lines (`app/views/zakah/_summary_answers.html.erb`, words under `zakah.summary_answers`), each only when it has something to say:
+
+- "Your numbers follow %{madhab}." with Change, which opens the madhab dialog. Always shown: the app can't tell a user who chose Maliki from one who never looked (Journey's D8).
+- "Counting %{count} accounts": `counted_accounts_count`, so "Counting 0 accounts" when the form was saved with nothing ticked.
+- "New since you chose your accounts: %{names}." with Review accounts, which opens the accounts form: `never_asked_accounts`.
+- "Left out: %{names}": `left_out_accounts`.
+
+In `year_due` with a recorded headline year, the madhab, the count and Left out are the year's, from its record, since its amount was worked out under them. Change still opens the dialog, which changes the running cycle and later years, not that one. A provisional year shows today's. The new-accounts line is always today's.
+
+In `reset`, the new-accounts line gives way to the reset's own: before the reset's text, "%{names} was added since you chose your accounts. If money moved into it, the drop may not be real. Choose for it first." (or "were added", "one of them", "for them" for several), with Review accounts in place of Confirm this date or the start-date form. Confirming overwrites the only stored start, so it is offered only once every account is answered, ticked or not.
+
+### The other unpaid years
+
+Below the card, in every state, `setup` included, each unpaid due year that isn't the headline has a line, newest first: "%{amount} due since %{date}." with Mark as paid for that year. A year past its 28 days is one, and so is the older of two years recorded by one job, both inside their time. A paid year, a year with nothing due and an unknown year have none. Any of them can be paid first: no order is enforced.
+
+## The assistant's tool
+
+`get_zakah` (`app/models/assistant/function/get_zakah.rb`) reads the report and works nothing out of its own (`project.md` D4), so it names the same state as the card. A field that is nil is left out.
+
+| Field | From the report |
+|---|---|
+| `state` | `state` |
+| `days_left`, `amount_to_nisab`, `amount_so_far` | The facts of the same names, amounts formatted |
+| `due_year` | `headline_year`, in `year_due`: `anniversary_on`, `due`, `currency`, and `record`, the year's stored record, once it has one |
+| `counted_accounts` | `counted_accounts_count` |
+| `never_asked`, `left_out` | The names of `never_asked_accounts` and `left_out_accounts` |
+| `years`, `more_years` | `years`, newest first, up to 8, each with `anniversary_on`, `outcome`, `due`, `currency`, `paid_on` and `provisional`; whether more follow |
+| `madhab` | `madhab_name` |
+| `gaps` | `blocker`'s message first, then the running cycle's gaps |
+
+The rest describes the running cycle, as before: `valued_on`, `currency` (the family's today), `hawl`, the net, debt and nisab figures, `accounts` (the counted lines), `more_accounts` and `sources`. A year's `currency` is its own, the one its record's amounts are in, and can differ from the top-level `currency`.
+
+`blocker` leads `gaps` because, in the case with none of the seven states, the running cycle's result is due and its own gaps are empty.
+
+The description tells the assistant to quote `days_left`, `amount_to_nisab` and `amount_so_far`; that an account in none of `accounts`, `never_asked` or `left_out` isn't counted, when the list isn't cut short or narrowed by name; and to explain a due year from `due_year.record`, since the other figures are the running cycle's. Replaced: `status` by `state`, `due` by `amount_so_far` and `due_year`, `net_minus_nisab` by `amount_to_nisab`; and the unticked accounts are no longer listed in `accounts`.
+
+## Reaching the page
+
+- **On a phone.** Below `lg` the sidebar is hidden, and the bottom bar, which is Sure's and already has six entries, leaves the zakah item out. So the layout draws `zakah_nav_item`, with its gate (zakah on, and preview features) and its preview dot, at the top of the account drawer that the top bar's left button opens. It is one more line in the layout, listed in [Zakah in Sure](zakah-in-sure.md). Where it sits is the owner's to judge on a phone (Journey's D10). At 390 x 844 the card is no wider than the screen with the ring, with a second year's line and with a reset's longest text (`test/system/zakah_test.rb`); the five steps and the forms aren't fitted to a phone (Journey's Non-goals).
+- **From Preferences.** Once the toggle is on, zakah's card in Preferences links to the page: "Open the Zakah page" (`app/views/settings/preferences/_zakah.html.erb`). The toggle's save is Sure's and still returns to Preferences, so a user turning several preferences on isn't taken away (Journey's D11).

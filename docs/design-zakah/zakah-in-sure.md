@@ -11,6 +11,7 @@ Zakah also reads Sure's tables itself, and copies eight of Sure's rules to read 
 | The route, `resource :zakah` | `config/routes.rb` | 3 |
 | The navigation item, `zakah_nav_item` | `app/helpers/application_helper.rb` | 6 |
 | The item in the sidebar's list | `app/views/layouts/application.html.erb` | 1 |
+| The same item at the top of the phone's account drawer, which has no other way to the page | `app/views/layouts/application.html.erb` | 1 |
 | The toggle's card in Preferences | `app/views/settings/preferences/show.html.erb` | 1 |
 | The toggle's save | `app/controllers/settings/preferences_controller.rb` | 3 |
 | The user: `zakah_enabled?`, `zakah_setting_or_default`, the setting and the years | `app/models/user.rb` | 5 |
@@ -30,7 +31,7 @@ Neither `User` nor `Account` has an association to `zakah_account_settings`: the
 
 ## The test
 
-`test/architecture/zakah_seams_test.rb` holds the list above as `SEAMS`: 17 files, each with its number of lines that contain `zakah` in any case. It reads every file under `app`, `bin`, `config`, `db`, `lib`, `spec`, `test` and `docs`, with no git, and skips:
+`test/architecture/zakah_seams_test.rb` holds the list above as `SEAMS`: 17 files, each with its number of lines that contain `zakah` in any case (a file with two rows above is pinned at their sum). It reads every file under `app`, `bin`, `config`, `db`, `lib`, `spec`, `test` and `docs`, with no git, and skips:
 
 - a file whose path contains `zakah`: it is zakah's own;
 - `docs/reviews/` and `app/assets/builds/`, which git doesn't track.

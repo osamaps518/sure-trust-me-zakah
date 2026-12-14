@@ -10,7 +10,7 @@ class ZakahSeamsTest < ActiveSupport::TestCase
     "app/helpers/application_helper.rb" => 6,
     "app/models/assistant.rb" => 1,
     "app/models/user.rb" => 5,
-    "app/views/layouts/application.html.erb" => 1,
+    "app/views/layouts/application.html.erb" => 2,
     "app/views/settings/preferences/show.html.erb" => 1,
     "config/locales/breadcrumbs/en.yml" => 1,
     "config/locales/views/layout/en.yml" => 1,

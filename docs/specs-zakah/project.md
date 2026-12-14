@@ -186,7 +186,7 @@ These are the project's decisions.
 - **Cost:** the report's answer grows, and readers must not reach behind it.
 - **Confirmed by:** `journey.md` AC14 (it never writes) and AC32 (the completed years are part of it). That the tool reads only the report: `journey.md` AC64 (the card and the tool name the same state and amounts) and AC84 to AC87 (every new field is one of the report's, and the tool's own account query is gone); that it works nothing out itself is review only.
 - **Revisit when:** something needs the years without the running hawl.
-- **Built:** PR #50 (#36, #40): the report never writes, and lists the completed years. Batch 2 moves the last readers onto it.
+- **Built:** PR #50 (#36, #40): the report never writes, and lists the completed years. PR #71 (#58, #60, #61): the families estimate and the assistant's tool read the report alone.
 
 ### D5. Zakah's direct reads of Sure's internals stay where they are, and each rule it copies gets a guard test that asks Sure and zakah the same question
 

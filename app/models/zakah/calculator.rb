@@ -135,5 +135,5 @@ module Zakah::Calculator
     raise Money::CurrencyMismatchError.new(left_currency: first.currency.iso_code,
                                            right_currency: other.currency.iso_code, operation: operation)
   end
-  private_class_method :due_amount, :required_amounts, :offsets, :figure, :gaps_behind, :missing_amount_gaps, :money_in, :ensure_one_currency!
+  private_class_method :required_amounts, :offsets, :figure, :gaps_behind, :missing_amount_gaps, :money_in, :ensure_one_currency!
 end

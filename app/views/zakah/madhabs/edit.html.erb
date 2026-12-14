@@ -2,19 +2,20 @@
   <% dialog.with_header(title: t(".title"), subtitle: t(".description")) %>
   <% dialog.with_body do %>
     <% choices = @setting.custom_choices %>
-    <%= styled_form_with model: @setting, url: zakah_custom_madhab_path, method: :patch, class: "space-y-4",
+    <%= styled_form_with model: @setting, url: zakah_madhab_path, method: :patch, class: "space-y-4",
                          data: { turbo_frame: :_top, controller: "zakah-custom-rules",
                                  zakah_custom_rules_presets_value: zakah_custom_presets.to_json } do |f| %>
       <% if @setting.errors.any? %>
         <%= render DS::Alert.new(message: @setting.errors.full_messages.to_sentence, variant: :error) %>
       <% end %>
 
-      <%= f.text_field :custom_madhab_name, label: t(".name"), value: zakah_custom_madhab_name(@setting), maxlength: 50, required: true %>
+      <%= f.text_field :custom_madhab_name, label: t(".name"), maxlength: 50 %>
 
       <%# Outside the setting's scope, so it fills the choices below without being saved. %>
       <div data-action="change->zakah-custom-rules#startFrom">
         <%= fields do |start| %>
           <%= render DS::Select.new(form: start, method: :start_from, label: t(".start_from"), placeholder: t(".start_from_placeholder"),
+                                    selected: (@setting.madhab unless @setting.rules.custom?),
                                     items: Zakah::Madhab.keys.map { |key| { value: key, label: zakah_madhab_name(key) } }) %>
         <% end %>
       </div>

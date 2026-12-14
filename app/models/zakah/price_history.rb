@@ -30,8 +30,15 @@ class Zakah::PriceHistory
   # with the rest but never shows prices as preparing or failed.
   def import_if_missing
     missing = missing_windows
-    enqueue([ *missing, missing_food_window ].compact.uniq)
+    enqueue([ *missing, missing_food_window(@valued_on, currency) ].compact.uniq)
     status(missing)
+  end
+
+  # Queues the food-pack rate into currency (a code) on the Date on, when no
+  # stored rate covers it: a recorded year's families estimate, priced on its
+  # anniversary in its own currency. Shows nothing as preparing or failed.
+  def import_food_if_missing(on:, currency:)
+    enqueue([ missing_food_window(on, currency) ].compact)
   end
 
   def missing? = missing_windows.any?
@@ -125,15 +132,16 @@ class Zakah::PriceHistory
       end
     end
 
-    # The families estimate prices its food pack on the valuation day.
-    def missing_food_window
+    # The families estimate prices its food pack on the day it values, in the
+    # zakah's currency.
+    def missing_food_window(on, to)
       from = Zakah::FamilyFood::COST_CURRENCY
-      return if from == currency
+      return if from == to
 
-      rates = Zakah::Rates.load({ [ from, currency ] => [ @valued_on..@valued_on ] })
-      return if rates.find_or_fetch_rate(from: from, to: currency, date: @valued_on)
+      rates = Zakah::Rates.load({ [ from, to ] => [ on..on ] })
+      return if rates.find_or_fetch_rate(from: from, to: to, date: on)
 
-      [ from, currency, @valued_on - Zakah::Rates::LOOKBACK_DAYS, @valued_on ]
+      [ from, to, on - Zakah::Rates::LOOKBACK_DAYS, on ]
     end
 
     def status(missing, clear_cache: false)

@@ -176,6 +176,19 @@ class Zakah::DebtsControllerTest < ActionDispatch::IntegrationTest
     assert_includes response.body, ERB::Util.html_escape(invalid.errors.full_messages.to_sentence)
   end
 
+  test "an empty or rejected submission creates no zakah setting" do
+    enable_zakah
+    tick(:vehicle)
+
+    assert_no_difference("ZakahSetting.count") { patch zakah_debts_path }
+    assert_redirected_to zakah_path
+
+    assert_no_difference("ZakahSetting.count") do
+      patch zakah_debts_path, params: { accounts: { accounts(:vehicle).id => { debt_offset: "sometimes" } } }
+    end
+    assert_response :unprocessable_entity
+  end
+
   private
     def assert_accounts_link
       assert_select "dialog form p", text: "Tick your debts in your accounts to include them in the estimate." do

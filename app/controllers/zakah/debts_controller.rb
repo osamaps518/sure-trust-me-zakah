@@ -8,14 +8,21 @@ class Zakah::DebtsController < ApplicationController
   end
 
   # Saves whether each exempt asset is a personal need or surplus, through its
-  # validations, all or none. Any other account is rejected.
+  # validations, all or none, holding the lock the year recorder takes on the
+  # user's setting row (Journey, Contracts, needs_recording?). Any other
+  # account is rejected. A refused or empty submission leaves no setting row
+  # behind.
   def update
     choices = account_answers(:debt_offset)
+    return redirect_to(zakah_path, notice: t(".saved")) if choices.empty?
+
     settings = @settings.index_by(&:account_id)
     raise ActiveRecord::RecordNotFound if (choices.keys - settings.keys).any?
 
-    ZakahAccountSetting.transaction do
-      choices.each { |account_id, answers| settings.fetch(account_id).update!(answers) }
+    ZakahSetting.transaction do
+      zakah_setting!.with_lock do
+        choices.each { |account_id, answers| settings.fetch(account_id).update!(answers) }
+      end
     end
 
     redirect_to zakah_path, notice: t(".saved")

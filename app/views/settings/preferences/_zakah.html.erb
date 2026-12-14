@@ -8,6 +8,9 @@
           <%= render DS::Pill.new(label: t("shared.preview"), size: :sm) %>
         </p>
         <p class="text-secondary" id="zakah_enabled_hint"><%= t("zakah.preference.description") %></p>
+        <% if @user.zakah_enabled? %>
+          <%= render DS::Link.new(text: t("zakah.preference.open_page"), href: zakah_path, variant: :default) %>
+        <% end %>
       </div>
       <%= render DS::Toggle.new(id: "user_zakah_enabled",
             name: "user[zakah_enabled]", checked: @user.zakah_enabled?,

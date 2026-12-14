@@ -1,6 +1,9 @@
 require "test_helper"
+require_relative "../../support/zakah_walk_test_helper"
 
 class Zakah::AccountsControllerTest < ActionDispatch::IntegrationTest
+  include ZakahWalkTestHelper
+
   setup do
     @user = users(:family_admin)
     sign_in @user
@@ -194,7 +197,7 @@ class Zakah::AccountsControllerTest < ActionDispatch::IntegrationTest
   test "an invalid kind saves nothing" do
     set_preferences("preview_features_enabled" => true, "zakah_enabled" => true)
 
-    assert_no_difference("ZakahAccountSetting.count") do
+    assert_no_difference([ "ZakahAccountSetting.count", "ZakahSetting.count" ]) do
       patch zakah_accounts_path, params: { accounts: {
         accounts(:depository).id => { included: "1" },
         accounts(:property).id => { included: "1", asset_kind: "trading" } } }
@@ -221,7 +224,7 @@ class Zakah::AccountsControllerTest < ActionDispatch::IntegrationTest
   test "update with no accounts sent saves nothing" do
     set_preferences("preview_features_enabled" => true, "zakah_enabled" => true)
 
-    assert_no_difference("ZakahAccountSetting.count") { patch zakah_accounts_path }
+    assert_no_difference([ "ZakahAccountSetting.count", "ZakahSetting.count" ]) { patch zakah_accounts_path }
 
     assert_response :redirect
   end
@@ -251,6 +254,45 @@ class Zakah::AccountsControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Leave it out unticks the account the app can't rule on, and the card then counts without it" do
+    seed_example_l
+
+    get zakah_path
+
+    assert_select "[data-zakah-summary=incomplete]" do
+      assert_select "span", text: "Estimate incomplete"
+      assert_select "[data-zakah-headline]", text: "Bitcoin has no settled ruling in this madhab yet."
+      assert_select "[data-zakah-more]", count: 0
+    end
+    answers_before = answers_except(accounts(:crypto))
+
+    patch zakah_accounts_path, params: leave_it_out_params
+
+    assert_redirected_to zakah_path
+    assert_equal false, ZakahAccountSetting.find_by!(user: @user, account: accounts(:crypto)).included
+    assert_equal answers_before, answers_except(accounts(:crypto))
+
+    get zakah_path
+
+    assert_select "[data-zakah-summary=start_found] [data-zakah-headline]", text: "You reached nisab on 2025-06-26 (1 Muharram 1447 AH)"
+    assert_select "[data-zakah-answer=left_out]", text: "Left out: Bitcoin"
+    assert_select "[data-zakah-answer=counted]", text: "Counting 1 account"
+  end
+
+  test "update with one account alone, unticked, leaves every other answer as it was" do
+    set_preferences("preview_features_enabled" => true, "zakah_enabled" => true)
+    checking = ZakahAccountSetting.create!(user: @user, account: accounts(:depository), included: true)
+    gold = ZakahAccountSetting.create!(user: @user, account: accounts(:other_asset), included: true, asset_kind: "savings_gold")
+    bitcoin = ZakahAccountSetting.create!(user: @user, account: accounts(:crypto), included: true)
+
+    patch zakah_accounts_path, params: { accounts: { accounts(:crypto).id => { included: "0" } } }
+
+    assert_redirected_to zakah_path
+    assert_equal false, bitcoin.reload.included
+    assert_equal true, checking.reload.included
+    assert_equal [ true, "savings_gold" ], [ gold.reload.included, gold.asset_kind ]
+  end
+
   test "a share revoked while saving gives 404 and names nothing" do
     member = users(:family_member)
     sign_in member
@@ -278,5 +320,33 @@ class Zakah::AccountsControllerTest < ActionDispatch::IntegrationTest
 
     def set_preferences_for(user, prefs)
       user.update!(preferences: (user.preferences || {}).merge(prefs))
+    end
+
+    # Example L with no start confirmed, read on 2026-06-17: Example A, plus
+    # Bitcoin ticked and holding 2,000 on every day, every other account answered.
+    def seed_example_l
+      Balance.delete_all
+      set_preferences("preview_features_enabled" => true, "zakah_enabled" => true)
+      @user.family.update!(date_format: "%Y-%m-%d")
+      travel_to_family_day(@user, HAWL_TODAY)
+      seed_anniversary_example(@user)
+      @user.accessible_accounts.visible.where.not(id: accounts(:depository).id).find_each do |account|
+        ZakahAccountSetting.create!(user: @user, account: account, included: account == accounts(:crypto))
+      end
+      create_balance(account: accounts(:crypto), date: Date.new(2024, 1, 1), balance: 2000)
+    end
+
+    # The fields of the card's Leave it out button, as the browser would send them.
+    def leave_it_out_params
+      form = css_select("[data-zakah-actions] form[action='#{zakah_accounts_path}']").sole
+      assert_equal "Leave it out", form.at_css("button").text.strip
+      fields = form.css("input[type=hidden]").map { |input| [ input["name"], input["value"] ] }
+                   .reject { |name, _| name.in?(%w[_method authenticity_token]) }
+      Rack::Utils.parse_nested_query(fields.map { |name, value| "#{CGI.escape(name)}=#{CGI.escape(value)}" }.join("&"))
+    end
+
+    def answers_except(account)
+      ZakahAccountSetting.where(user: @user).where.not(account: account).order(:id)
+                         .pluck(:account_id, :included, :asset_kind, :debt_offset, :updated_at)
     end
 end

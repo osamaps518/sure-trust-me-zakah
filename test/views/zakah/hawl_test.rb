@@ -18,17 +18,32 @@ class Zakah::HawlViewTest < ActionView::TestCase
   test "explains the term and shows the real gaps when there is no start date" do
     html = render_hawl(status)
 
-    assert_includes html, I18n.t("zakah.hawl.explanation")
+    assert_select_in html, "#zakah-step-hawl p", text: "Hawl: one full Hijri year in which your wealth never falls below the nisab."
     assert_includes html, I18n.t("zakah.hawl.no_start_on")
     assert_select_in html, "[data-zakah-hawl=anniversary]", count: 0
     assert_select_in html, "details#zakah-step-hawl[open] [data-zakah-gaps] li p",
                      text: "Your wealth could not be compared with nisab on 17.06.2026."
-    assert_select_in html, "[data-zakah-gaps] a", count: 0
-    assert_select_in html, "a[href='#{edit_zakah_hawl_path}'][data-turbo-frame=modal]", text: I18n.t("zakah.hawl.open_form"), count: 1
+    assert_select_in html, "[data-zakah-gaps] li p + a[href='#{edit_zakah_hawl_path}'][data-turbo-frame=modal]",
+                     text: I18n.t("zakah.hawl.open_form"), count: 1
+    assert_select_in html, "div.flex > a[href='#{edit_zakah_hawl_path}'][data-turbo-frame=modal]", text: I18n.t("zakah.hawl.open_form"), count: 1
     assert_select_in html, "form[action='#{zakah_hawl_path}']", count: 0
   end
 
-  test "proposes the found date, previews a past anniversary and offers a PATCH confirmation" do
+  test "the hawl rule in the words of a madhab whose hawl breaks only when all the wealth is gone" do
+    at_ends = "Hawl: one full Hijri year. Your wealth must reach the nisab when it starts and when it ends; " \
+              "a dip in between doesn't break it, losing all of it does."
+    custom = ZakahSetting.new(madhab: "custom", custom_rules: { "worn_jewelry" => "exempt", "debt_method" => "none", "hawl_break" => "at_ends" })
+
+    [ Zakah::Madhabs::Hanafi.new, custom.rules ].each do |rules|
+      @rules = rules
+      html = render_hawl(status)
+
+      assert_select_in html, "#zakah-step-hawl p", text: at_ends
+      assert_no_match "never falls below", html
+    end
+  end
+
+  test "proposes the found date and previews a past anniversary, leaving Confirm to the card" do
     seed_anniversary_example(@user)
 
     html = render_hawl(status)
@@ -39,11 +54,8 @@ class Zakah::HawlViewTest < ActionView::TestCase
     assert_select_in html, "#zakah-step-hawl > summary", text: /1 to review/
     assert_select_in html, "[data-zakah-gaps] li p", text: I18n.t("zakah.gaps.hawl_start_unconfirmed")
     assert_select_in html, "[data-zakah-gaps] a", count: 0
-    assert_select_in html, "div.flex > form[action='#{zakah_hawl_path}'][method=post] button#zakah-hawl-confirm", text: "Confirm this date"
     assert_select_in html, "div.flex > a[href='#{edit_zakah_hawl_path}'][data-turbo-frame=modal]", text: "Use a different date"
-    assert_select_in html, "form[action='#{zakah_hawl_path}'] input[name='_method'][value='patch']"
-    assert_select_in html, "form[action='#{zakah_hawl_path}'] input[name='zakah_setting[hawl_start_on]'][value='2025-06-26']"
-    assert_select_in html, "a[href='#{edit_zakah_hawl_path}'][data-turbo-frame=modal]"
+    assert_select_in html, "form[action='#{zakah_hawl_path}'], button", count: 0
   end
 
   test "a history gap shows the known lower bound and dates the blocking comparison" do
@@ -93,7 +105,7 @@ class Zakah::HawlViewTest < ActionView::TestCase
     assert_includes html, I18n.t("zakah.gaps.outside_calendar_range")
   end
 
-  test "warns about the low that resets a saved start and offers the proven restart" do
+  test "warns about the low that resets a saved start and shows the proven restart" do
     start = HAWL_START_ON
     today = start + 5
     seed_checking_balances(@user, start - 1 => 400, start => 1000, start + 2 => 400, start + 3 => 1200)
@@ -109,7 +121,7 @@ class Zakah::HawlViewTest < ActionView::TestCase
     assert_select_in html, "[data-zakah-hawl=found] dt", text: "Your hawl restarted on"
     assert_select_in html, "[data-zakah-hawl=found] dd", text: "29.06.2025"
     assert_select_in html, "[data-zakah-hawl=start]", count: 0
-    assert_select_in html, "form[action='#{zakah_hawl_path}'] button", text: "Confirm this date"
+    assert_select_in html, "form[action='#{zakah_hawl_path}']", count: 0
   end
 
   test "warnings on the start date refer to assets and keep each account's history start in hawl" do
