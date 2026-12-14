@@ -8,6 +8,9 @@ class Assistant::Function::GetZakah < Assistant::Function
       <<~INSTRUCTIONS
         Use for any question about the user's zakah, including the hawl, nisab and account rulings.
         Answer only from this report and its cited sources. Never calculate zakah or extend a ruling.
+        `days_left`, `amount_to_nisab` and `amount_so_far` are worked out already: quote them.
+        When `more_accounts` is false and no `account_name` was given, an account in none of `accounts`, `never_asked` or `left_out` isn't counted: the user left it unticked, or Sure no longer shows it to them (disabled, or no longer shared).
+        In `year_due`, explain the due year from `due_year.record`: the other figures describe the running cycle.
         For questions the report and sources do not answer, suggest asking a qualified scholar.
       INSTRUCTIONS
     end
@@ -27,22 +30,29 @@ class Assistant::Function::GetZakah < Assistant::Function
 
     report = Time.use_zone(family.resolved_time_zone) { Zakah::Report.new(user) }
     accounts, lines = account_list(report.breakdown.lines, params["account_name"].presence)
-    gaps = (report.result.gaps + report.comparison.gaps).map(&:message).uniq
+    gaps = [ report.blocker, *report.result.gaps, *report.comparison.gaps ].compact.map(&:message).uniq
     {
-      status: report.result.status,
-      due: report.result.due&.format,
+      state: report.state,
+      days_left: report.days_left,
+      amount_to_nisab: report.amount_to_nisab&.format,
+      amount_so_far: report.amount_so_far&.format,
+      due_year: due_year(report.headline_year),
       valued_on: report.valued_on.iso8601,
       currency: family.primary_currency_code,
-      madhab: madhab_name(report),
+      madhab: report.madhab_name,
       hawl: hawl_dates(report.hawl),
       net_zakatable_wealth: report.net.net.amount&.format,
       deductible_debt: report.net.deductible.amount&.format,
       nisab_threshold: report.nisab.threshold&.format,
       nisab_rule: report.rules.nisab.value.fetch(:basis),
       nisab_basis: report.nisab.basis,
-      net_minus_nisab: report.difference_from_nisab&.format,
+      counted_accounts: report.counted_accounts_count,
       accounts: accounts.first(LIST_LIMIT),
       more_accounts: accounts.size > LIST_LIMIT,
+      never_asked: report.never_asked_accounts.map(&:name),
+      left_out: report.left_out_accounts.map(&:name),
+      years: report.years.first(LIST_LIMIT).map { |year| listed_year(year) },
+      more_years: report.years.size > LIST_LIMIT,
       gaps: gaps.first(LIST_LIMIT),
       more_gaps: gaps.size > LIST_LIMIT,
       sources: sources(report.rules, lines)
@@ -50,10 +60,18 @@ class Assistant::Function::GetZakah < Assistant::Function
   end
 
   private
-    def madhab_name(report)
-      return I18n.t("zakah.madhabs.names.#{report.rules.key}") unless report.rules.custom?
+    def year_details(year)
+      { anniversary_on: year.anniversary_on.iso8601, due: year.due&.format, currency: year.currency }.compact
+    end
 
-      report.setting.custom_madhab_name || I18n.t("zakah.madhabs.default_custom_name")
+    # The headline year, with its stored record once it has one; nil when
+    # no year leads.
+    def due_year(year)
+      year_details(year).merge(record: year.record.presence).compact if year
+    end
+
+    def listed_year(year)
+      year_details(year).merge(outcome: year.outcome, paid_on: year.paid_on&.iso8601, provisional: year.provisional?).compact
     end
 
     def hawl_dates(hawl)
@@ -70,15 +88,7 @@ class Assistant::Function::GetZakah < Assistant::Function
 
     def account_list(lines, name)
       selected = name ? lines.select { |line| line.account.name == name } : lines
-      accounts = selected.first(LIST_LIMIT + 1).map { |line| account_details(line) }
-      if accounts.size <= LIST_LIMIT
-        unchecked = user.accessible_accounts.visible.where.not(id: lines.map { |line| line.account.id })
-        unchecked = unchecked.where(name: name) if name
-        unchecked.alphabetically.limit(LIST_LIMIT + 1 - accounts.size).pluck(:id, :name).each do |_, account_name|
-          accounts << { name: account_name, treatment: I18n.t("zakah.accounts.table.not_selected") }
-        end
-      end
-      [ accounts, selected.first(LIST_LIMIT) ]
+      [ selected.first(LIST_LIMIT + 1).map { |line| account_details(line) }, selected.first(LIST_LIMIT) ]
     end
 
     def account_details(line)

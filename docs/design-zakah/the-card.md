@@ -53,3 +53,24 @@ These hold in every state, from today's answers:
 The recorder writes the same two lists into a year's record, from the same two methods (`Zakah::Report.never_asked_accounts`, `Zakah::Report.left_out_accounts`).
 
 A recorded `Zakah::Report::Year` gives three of these from its own record: `madhab_name`, `counted_accounts_count` (its `accounts` lines) and `left_out_accounts` (the names in `left_out`). They are the answers the year was worked out under, which today's may no longer be. A year with no record gives nil.
+
+## The assistant's tool
+
+`get_zakah` (`app/models/assistant/function/get_zakah.rb`) reads the report and works nothing out of its own (`project.md` D4), so it names the same state as the card. A field that is nil is left out.
+
+| Field | From the report |
+|---|---|
+| `state` | `state` |
+| `days_left`, `amount_to_nisab`, `amount_so_far` | The facts of the same names, amounts formatted |
+| `due_year` | `headline_year`, in `year_due`: `anniversary_on`, `due`, `currency`, and `record`, the year's stored record, once it has one |
+| `counted_accounts` | `counted_accounts_count` |
+| `never_asked`, `left_out` | The names of `never_asked_accounts` and `left_out_accounts` |
+| `years`, `more_years` | `years`, newest first, up to 8, each with `anniversary_on`, `outcome`, `due`, `currency`, `paid_on` and `provisional`; whether more follow |
+| `madhab` | `madhab_name` |
+| `gaps` | `blocker`'s message first, then the running cycle's gaps |
+
+The rest describes the running cycle, as before: `valued_on`, `currency` (the family's today), `hawl`, the net, debt and nisab figures, `accounts` (the counted lines), `more_accounts` and `sources`. A year's `currency` is its own, the one its record's amounts are in, and can differ from the top-level `currency`.
+
+`blocker` leads `gaps` because, in the case with none of the seven states, the running cycle's result is due and its own gaps are empty.
+
+The description tells the assistant to quote `days_left`, `amount_to_nisab` and `amount_so_far`; that an account in none of `accounts`, `never_asked` or `left_out` isn't counted, when the list isn't cut short or narrowed by name; and to explain a due year from `due_year.record`, since the other figures are the running cycle's. Replaced: `status` by `state`, `due` by `amount_so_far` and `due_year`, `net_minus_nisab` by `amount_to_nisab`; and the unticked accounts are no longer listed in `accounts`.

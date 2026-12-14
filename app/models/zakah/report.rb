@@ -48,10 +48,6 @@ class Zakah::Report
   def nisab = hawl.valuation_nisab
   def valued_on = hawl.complete ? hawl.anniversary_on : today
 
-  def difference_from_nisab
-    net.net.amount - nisab.threshold if comparison.status != :incomplete
-  end
-
   def hawl_history
     return unless hawl.start_breakdown
 
