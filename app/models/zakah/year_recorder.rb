@@ -158,13 +158,8 @@ class Zakah::YearRecorder
     # Waits while a visible account has no answer in the accounts form
     # (docs/adr-zakah/ADR-0011).
     def wait_for_answers
-      accounts = never_asked_accounts
+      accounts = Zakah::Report.never_asked_accounts(user)
       Stop.new(reason: :never_asked, accounts: accounts) if accounts.any?
-    end
-
-    def never_asked_accounts
-      user.accessible_accounts.visible.alphabetically
-          .where.not(id: ZakahAccountSetting.where(user: user).select(:account_id)).to_a
     end
 
     def attributes_for(status, net_wealth)
@@ -198,8 +193,8 @@ class Zakah::YearRecorder
           { name: line.account.name, accountable_type: line.account.accountable_type,
             asset_kind: kinds[line.account.id], treatment: line.treatment&.to_s, value: decimal(line.value) }
         end,
-        left_out: left_out(settings, rules),
-        never_asked: never_asked_accounts.map(&:name),
+        left_out: Zakah::Report.left_out_accounts(settings, rules).map(&:name),
+        never_asked: Zakah::Report.never_asked_accounts(user).map(&:name),
         days: { total: (status.anniversary_on - status.confirmed_start_on).to_i,
                 unchecked: unchecked_days(status, net_wealth) },
         gaps: result.gaps.map { |gap| gap_record(gap) }
@@ -211,15 +206,6 @@ class Zakah::YearRecorder
       choices = rules.custom? ? setting.custom_choices : Zakah::Madhabs::Custom.choices_of(rules.key)
       { madhab: rules.key, name: (setting.custom_madhab_name if rules.custom?), **choices.symbolize_keys,
         rate: rules.rate.value.to_s("F") }
-    end
-
-    # The unticked accounts whose ruling is "review" or needs a gold weight
-    # (journey.md D9).
-    def left_out(settings, rules)
-      settings.reject(&:included).filter_map do |setting|
-        treatment = Zakah::Classification.treatment(setting.account, setting.asset_kind, rules)
-        setting.account.name if treatment.in?(%i[review pure_gold_weight])
-      end
     end
 
     # The days after the start, through the anniversary, the walk couldn't

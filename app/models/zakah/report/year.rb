@@ -5,16 +5,40 @@
 #
 # outcome is :due, :nothing_due or :unknown; due is Money, or nil unless due;
 # record is the row's record Hash, nil when provisional; currency is the one
-# the record's amounts are in.
-Zakah::Report::Year = Data.define(:anniversary_on, :start_on, :outcome, :due, :paid_on, :record, :currency, :provisional) do
-  def self.recorded(row)
+# the record's amounts are in; created_at is when the row was written, nil
+# when provisional; headline is whether the year is in its headline time.
+Zakah::Report::Year = Data.define(:anniversary_on, :start_on, :outcome, :due, :paid_on, :record, :currency, :provisional,
+                                  :created_at, :headline) do
+  def initialize(created_at: nil, headline: false, **) = super
+
+  # headline: whether the row is in its headline time, which the reader
+  # works out (Zakah::Report).
+  def self.recorded(row, headline: false)
     new(anniversary_on: row.anniversary_on, start_on: row.start_on, outcome: row.outcome.to_sym, due: row.due,
-        paid_on: row.paid_on, record: row.record, currency: row.currency, provisional: false)
+        paid_on: row.paid_on, record: row.record, currency: row.currency, provisional: false,
+        created_at: row.created_at, headline: headline)
   end
 
   def provisional? = provisional
 
+  # In its headline time: provisional, or written less than 28 days ago
+  # (Zakah::Report::HEADLINE_DAYS). Whether it leads also needs it due and unpaid
+  # (Zakah::Report#headline_year).
+  def headline? = headline
+
   def paid? = paid_on.present?
+
+  # The madhab's name, the number of accounts counted and the names of the
+  # accounts left out, as its record holds them; nil without a record.
+  def madhab_name
+    rules = record&.dig("rules") or return
+
+    Zakah::Report.madhab_name(rules["madhab"], rules["name"])
+  end
+
+  def counted_accounts_count = record&.dig("accounts")&.size
+
+  def left_out_accounts = record&.dig("left_out")
 
   # :paid, or the outcome, for the history's pill.
   def status = paid? ? :paid : outcome

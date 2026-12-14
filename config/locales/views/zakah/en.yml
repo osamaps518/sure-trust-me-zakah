@@ -80,6 +80,7 @@ en:
       view_account: View account
     gaps:
       before_history: "%{account}: its balance history starts on %{date}, and not from a recorded zero, so the days before are unknown."
+      earlier_year_unknown: The year due %{date} isn't worked out yet, so later years wait for it.
       hawl_day_unknown: Your wealth could not be compared with nisab on %{date}.
       hawl_history_limit: The history checked starts on %{date}.
       hawl_start_unconfirmed: Confirm your hawl start date to finish the estimate.

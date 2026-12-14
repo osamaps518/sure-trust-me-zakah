@@ -1,7 +1,38 @@
 # The Zakah page and assistant use the same valuation from the hawl walk.
 # The report reads and never writes a zakah table (project.md D4).
 class Zakah::Report
+  # The card's states, in the order the first that applies wins (journey.md D1).
+  STATES = %i[year_due setup reset start_found incomplete below_nisab hawl_running].freeze
+  # How long a recorded due year leads the card, in days of the family's time
+  # zone from the day its row was written (docs/adr-zakah/ADR-0015).
+  HEADLINE_DAYS = 28
+
   attr_reader :user, :today, :setting, :rules, :prices, :hawl, :net, :comparison, :result
+
+  # The name of a madhab by its key, or for "custom" the user's own rules'
+  # name, "My rules" when it has none.
+  def self.madhab_name(key, custom_name)
+    return I18n.t("zakah.madhabs.names.#{key}") unless key == Zakah::Madhab::CUSTOM
+
+    custom_name.presence || I18n.t("zakah.madhabs.default_custom_name")
+  end
+
+  # The visible accounts the user can open that have no answer in the
+  # accounts form: never asked about (docs/adr-zakah/ADR-0011).
+  def self.never_asked_accounts(user)
+    user.accessible_accounts.visible.alphabetically
+        .where.not(id: ZakahAccountSetting.where(user: user).select(:account_id)).to_a
+  end
+
+  # The accounts of the given ZakahAccountSettings that are unticked and
+  # whose ruling under rules is "review" or needs a gold weight: left out
+  # (journey.md D9).
+  def self.left_out_accounts(settings, rules)
+    settings.reject(&:included).filter_map do |setting|
+      treatment = Zakah::Classification.treatment(setting.account, setting.asset_kind, rules)
+      setting.account if treatment.in?(%i[review pure_gold_weight])
+    end
+  end
 
   def initialize(user, today: Date.current, import_prices: false)
     @user = user
@@ -31,9 +62,85 @@ class Zakah::Report
   # rows, and above them the oldest completed year with no row, worked out on
   # the read, unless a row is unknown (project.md D6). The rows are read once,
   # and the running cycle walks from the same read.
-  def years = @years ||= [ provisional_year, *rows.map { |row| Year.recorded(row) } ].compact
+  def years
+    @years ||= [ provisional_year, *rows.map { |row| Year.recorded(row, headline: headline_time?(row)) } ].compact
+  end
 
   def calendar = @calendar ||= Zakah::Calendar.for(rules.hawl.value.fetch(:calendar))
+
+  # The one state the card leads with: the first of STATES that applies
+  # (docs/adr-zakah/ADR-0014). A due running cycle with no year to lead with,
+  # which happens only while a row is unknown, is :incomplete
+  # (docs/design-zakah/the-card.md).
+  def state
+    @state ||= if headline_year then :year_due
+    elsif breakdown.total_gaps.include?(Zakah::NetWealth::NO_ACCOUNTS_CHOSEN) then :setup
+    elsif hawl.reset then :reset
+    elsif hawl.found_start_on && hawl.confirmed_start_on.nil? then :start_found
+    elsif result.status.in?(%i[incomplete due]) then :incomplete
+    elsif result.status == :below_nisab then :below_nisab
+    else :hawl_running
+    end
+  end
+
+  # The year the card leads with: the newest unpaid due year in its headline
+  # time (docs/adr-zakah/ADR-0015). Nil when none is.
+  def headline_year
+    return @headline_year if defined?(@headline_year)
+
+    @headline_year = years.find { |year| year.headline? && year.outcome == :due && !year.paid? }
+  end
+
+  # Days until the anniversary, in :hawl_running; else nil.
+  def days_left = ((hawl.anniversary_on - today).to_i if state == :hawl_running)
+
+  # The nisab minus the net, as Money, in :below_nisab; else nil.
+  def amount_to_nisab = (nisab.threshold - net.net.amount if state == :below_nisab)
+
+  # The running cycle's net times the rate, in :hawl_running while the net is
+  # at or above nisab; else nil. Not final until the anniversary.
+  def amount_so_far
+    return unless state == :hawl_running && comparison.status == :at_or_above_nisab
+
+    Zakah::Calculator.due_amount(net.net.amount, rules)
+  end
+
+  # In :incomplete, the Zakah::Gaps that block the result, in order; else
+  # empty. A day the walk couldn't compare is left out when it is today, so
+  # its cause leads. In the case with no year to lead with, the one gap is
+  # :earlier_year_unknown, on the oldest unknown row's anniversary.
+  def blockers
+    return [] unless state == :incomplete
+    return [ Zakah::Gap.new(reason: :earlier_year_unknown, on: oldest_unknown_row.anniversary_on) ] if result.status == :due
+
+    result.gaps.reject { |gap| gap.reason == :hawl_day_unknown && gap.on == today }
+  end
+
+  def blocker = blockers.first
+
+  # How many families the headline year's amount could feed, priced on its
+  # anniversary (Zakah::FamilyFood); nil outside :year_due.
+  def family_food
+    return @family_food if defined?(@family_food)
+
+    @family_food = headline_year && Zakah::FamilyFood.for(headline_year.due, on: headline_year.anniversary_on)
+  end
+
+  # From today's answers: the madhab's name; how many accounts are ticked,
+  # debts and exempt ones included; the accounts never asked about; and the
+  # accounts left out. A recorded Year gives the first, second and last from
+  # its record.
+  def madhab_name = self.class.madhab_name(rules.key, setting.custom_madhab_name)
+
+  def counted_accounts_count = breakdown.lines.size
+
+  def never_asked_accounts = @never_asked_accounts ||= self.class.never_asked_accounts(user)
+
+  def left_out_accounts
+    @left_out_accounts ||= self.class.left_out_accounts(
+      ZakahAccountSetting.accessible_for(user).visible.merge(Account.alphabetically).preload(account: :accountable), rules
+    )
+  end
 
   # Whether a visit could change what Zakah::YearRecorder finds: a completed
   # year has no row, or an unknown row is older than the newest zakah answer.
@@ -42,7 +149,7 @@ class Zakah::Report
   # (docs/design-zakah/completed-years.md). Queues and claims nothing.
   def needs_recording?
     return false unless provisional_year || unknown_row_behind_answers?
-    return false if never_asked_accounts?
+    return false if never_asked_accounts.any?
 
     prices = first_year_to_record&.then { |range| Zakah::PriceHistory.new(@net_wealth, today: today).range_status(range) }
     !(prices&.importing || prices&.retry_at)
@@ -56,20 +163,26 @@ class Zakah::Report
       answered_at.present? && rows.any? { |row| row.outcome_unknown? && row.updated_at < answered_at }
     end
 
-    def never_asked_accounts?
-      user.accessible_accounts.visible.where.not(id: ZakahAccountSetting.where(user: user).select(:account_id)).exists?
-    end
-
     # The dates of the year the recorder walks first: the oldest unknown row,
     # else the provisional year. Nil when the start of that year isn't known.
     def first_year_to_record
-      row = rows.select(&:outcome_unknown?).last
+      row = oldest_unknown_row
       return provisional_year&.then { |year| year.start_on..year.anniversary_on } unless row
 
       start_on = row.start_on || Zakah::Hawl.new(user, net_wealth: @net_wealth, saved_before: row.anniversary_on,
                                                        saved_years: rows).saved_start_on
       start_on..row.anniversary_on if start_on && start_on < row.anniversary_on
     end
+
+    # Whether a row is in its headline time: written less than HEADLINE_DAYS
+    # days ago, counted in days of the family's time zone as today is. A row
+    # saved before the record existed (no start_on) never is.
+    def headline_time?(row)
+      written_on = row.created_at.in_time_zone(user.family.resolved_time_zone).to_date
+      row.start_on.present? && today < written_on + HEADLINE_DAYS
+    end
+
+    def oldest_unknown_row = rows.select(&:outcome_unknown?).last
 
     def newest_unknown_row = rows.first&.outcome_unknown? ? rows.first : nil
 
@@ -81,7 +194,7 @@ class Zakah::Report
 
       Year.new(anniversary_on: hawl.anniversary_on, start_on: hawl.confirmed_start_on,
                outcome: Zakah::YearRecorder::OUTCOMES.fetch(result.status).to_sym, due: result.due, paid_on: nil,
-               record: nil, currency: user.family.primary_currency_code, provisional: true)
+               record: nil, currency: user.family.primary_currency_code, provisional: true, created_at: nil, headline: true)
     end
 
     # While the newest row is unknown, the running cycle stays on that year,
