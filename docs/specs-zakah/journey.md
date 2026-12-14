@@ -1140,7 +1140,7 @@ Each sub-issue:
   - Give a missing price an action (Contracts).
   - Touch another account's answers when one is left out.
 - **Files:**
-  - `app/helpers/zakah_helper.rb` (change): "Leave it out" for `needs_review` and `needs_gold_weight`, in place of "View account"; the debts form for `missing_debt_offset`; the start-date form for `hawl_history_limit` and `hawl_day_unknown` (Contracts, The blocker's way out).
+  - `app/helpers/zakah_helper.rb` (change): "Leave it out" for `needs_review` and `needs_gold_weight`, in place of "View account"; the debts form for `missing_debt_offset`; the start-date form for `hawl_history_limit`, `hawl_day_unknown`, `missing_anniversary` and `outside_calendar_range` (Contracts, The blocker's way out).
   - `app/views/zakah/_gaps.html.erb`, `app/views/zakah/_summary.html.erb` (change): an action that posts is drawn as a button, in the step and as `incomplete`'s action on the card.
   - `app/controllers/zakah/accounts_controller.rb`, `app/controllers/zakah/debts_controller.rb` (change): each saves its answers holding the lock on the user's `zakah_settings` row, created first if missing (Contracts, `needs_recording?`). Leave it out goes through the first.
   - `config/locales/views/zakah/en.yml` (change): the action's label. The two messages' new words are 2.4's.
