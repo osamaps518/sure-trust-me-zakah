@@ -140,6 +140,28 @@ class ZakahTest < ApplicationSystemTestCase
     end
   end
 
+  test "choosing Hanafi in Start from checks its three choices, and saving stores Hanafi" do
+    enable_zakah
+    sign_in @user
+    visit zakah_path
+
+    click_link I18n.t("zakah.madhabs.edit_custom")
+    within("dialog[open]") do
+      assert_text "Your madhab"
+      assert_checked_field "zakah_setting[custom_rules][hawl_break]", with: "any_day", visible: :all
+      find("#start_from_trigger").click
+      find("[role=option][data-value=hanafi]").click
+
+      assert_checked_field "zakah_setting[custom_rules][worn_jewelry]", with: "counted", visible: :all
+      assert_checked_field "zakah_setting[custom_rules][debt_method]", with: "full", visible: :all
+      assert_checked_field "zakah_setting[custom_rules][hawl_break]", with: "at_ends", visible: :all
+      click_button I18n.t("zakah.save")
+    end
+
+    assert_text "Madhab saved."
+    assert_equal "hanafi", @user.reload.zakah_setting.madhab
+  end
+
   test "the debts step and form link straight to account selection and creation" do
     enable_zakah
     @user.family.accounts.update_all(status: "disabled")

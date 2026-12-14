@@ -116,7 +116,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "[data-controller=zakah-disclosures] > header" do
       assert_select "a", count: 1
-      assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_custom_madhab_path, text: "Choose my madhab"
+      assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_madhab_path, text: "Choose my madhab"
       assert_select "form", count: 0
     end
     assert_select "[data-zakah-rule-note]", count: 0

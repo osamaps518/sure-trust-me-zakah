@@ -18,33 +18,6 @@ en:
       trading: Shares held for trading
       unknown: Mixed, or not sure
       worn_jewelry: Jewelry that is worn
-    custom_madhabs:
-      edit:
-        description: Choose a view for each rule the madhabs differ on here. The app applies the same rulings to everything else.
-        name: Name
-        option: "%{option} (%{holders})"
-        options:
-          debt_method:
-            full: Deducted in full
-            none: Not deducted
-            surplus_first: Deducted after surplus assets
-          hawl_break:
-            any_day: The hawl breaks
-            at_ends: The hawl continues unless all the wealth is gone
-          worn_jewelry:
-            counted: Counted
-            exempt: Not counted
-        rules:
-          debt_method: Debts you owe
-          hawl_break: Wealth drops below nisab during the hawl
-          worn_jewelry: Jewelry that is worn
-        start_from: Start from
-        start_from_placeholder: Choose a madhab
-        talfiq_note: Mixing views is allowed only for a real need, not to pick the easiest view each time.
-        talfiq_source: Dar al-Ifta research 2393
-        title: Your own rules
-      update:
-        saved: Your rules are saved.
     dates:
       both: "%{gregorian} (%{hijri})"
       hijri: "%{day} %{month} %{year} AH"
@@ -130,6 +103,30 @@ en:
       warning: Review
     madhabs:
       default_custom_name: My rules
+      edit:
+        description: Choose a view for each rule the madhabs differ on here. The app applies the same rulings to everything else.
+        name: Name for your own rules
+        option: "%{option} (%{holders})"
+        options:
+          debt_method:
+            full: Deducted in full
+            none: Not deducted
+            surplus_first: Deducted after surplus assets
+          hawl_break:
+            any_day: The hawl breaks
+            at_ends: The hawl continues unless all the wealth is gone
+          worn_jewelry:
+            counted: Counted
+            exempt: Not counted
+        rules:
+          debt_method: Debts you owe
+          hawl_break: Wealth drops below nisab during the hawl
+          worn_jewelry: Jewelry that is worn
+        start_from: Start from
+        start_from_placeholder: Choose a madhab
+        talfiq_note: Mixing views is allowed only for a real need, not to pick the easiest view each time.
+        talfiq_source: Dar al-Ifta research 2393
+        title: Your madhab
       edit_custom: Choose my madhab
       names:
         hanafi: Hanafi
@@ -137,7 +134,7 @@ en:
         maliki: Maliki
         shafii: Shafi'i
       update:
-        invalid: That madhab isn't one the app offers.
+        rules_saved: Your rules are saved.
         saved: Madhab saved.
     not_enabled: Turn on Zakah in Settings → Preferences to see this page.
     payments:

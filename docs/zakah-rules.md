@@ -93,7 +93,7 @@ A day the app can't value can't start a hawl. The app proposes a start only afte
 
 ### Madhabs
 
-The user picks a madhab with **Choose my madhab**. Maliki is the default. The four schools differ here on three rules; everything else is shared and cites Islamweb.
+The user picks a madhab with **Choose my madhab**, which opens one dialog: **Start from** fills the three choices below with a madhab's view, and the choices stay editable. Saved, three choices equal to a madhab's follow that madhab; any others are the user's own rules. Maliki is the default, and the app doesn't record whether the user chose it. The four schools differ here on three rules; everything else is shared and cites Islamweb.
 
 | Rule | Hanafi | Maliki | Shafi'i | Hanbali |
 |---|---|---|---|---|
@@ -105,7 +105,7 @@ Sources: jewelry en/82925 (Hanafi), ar/208903 and en/516292 (the others). Debts 
 
 Each step whose rule differs from the Maliki default shows one line naming the view and its sources.
 
-**Your own rules.** A user can save their own rules: a name and one choice for each of the three rules. Each option is a view one of the madhabs holds and keeps that madhab's sources; "Start from" fills the choices from a madhab. The rate, nisab and calendar can't be changed. The form notes that mixing views (talfiq) is allowed only for a real need, not to pick the easiest view each time (Dar al-Ifta research 2393).
+**Your own rules.** Choices that match no madhab are saved as the user's own rules, with an optional name ("My rules" when left empty). Each option is a view one of the madhabs holds and keeps that madhab's sources. The rate, nisab and calendar can't be changed. The form notes that mixing views (talfiq) is allowed only for a real need, not to pick the easiest view each time (Dar al-Ifta research 2393).
 
 ### Families estimate
 

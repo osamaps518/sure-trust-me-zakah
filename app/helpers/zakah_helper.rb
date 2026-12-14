@@ -149,8 +149,6 @@ module ZakahHelper
 
   def zakah_madhab_name(key) = t("zakah.madhabs.names.#{key}")
 
-  def zakah_custom_madhab_name(setting) = setting.custom_madhab_name || t("zakah.madhabs.default_custom_name")
-
   # One line under a card when the rules followed differ from the default
   # madhab's on a rule (worn_jewelry, debt_method or hawl_break): what the rule
   # is, whose view it is, and its sources.
@@ -166,7 +164,7 @@ module ZakahHelper
   # An option of the custom rules form, naming the madhabs that hold it.
   def zakah_custom_option_label(rule, option)
     holders = Zakah::Madhabs::Custom::OPTIONS.fetch(rule).fetch(option).map { |key| zakah_madhab_name(key) }.to_sentence
-    t("zakah.custom_madhabs.edit.option", option: t("zakah.custom_madhabs.edit.options.#{rule}.#{option}"), holders: holders)
+    t("zakah.madhabs.edit.option", option: t("zakah.madhabs.edit.options.#{rule}.#{option}"), holders: holders)
   end
 
   # What "Start from" fills in for each madhab.
