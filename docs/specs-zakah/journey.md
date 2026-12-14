@@ -1,8 +1,8 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 1 approved by the owner on 2026-12-13, with its issues created (#35 and its sub-issues #36 to #41). Step 4, Batch 4's criteria, agreed on 2026-12-13. Batch 4 reviewed on 2026-12-13, batch only, and approved the same day under its own Approval line, with its issues created (#44 and its sub-issues #45 to #47). Batch 5 added by the owner on 2026-12-13, as a stub. Batch 2 split into sub-issues on 2026-12-13, and the split's choices agreed the same day. Step 4, Batch 2's criteria, drafted on 2026-12-13 and agreed on 2026-12-14, with the eleven points they settled written in Contracts. Batch 2 reviewed on 2026-12-14, design and batch, and approved by the owner the same day with what the review changed, with its issues created (#57 and its sub-issues #58 to #64). Step 4, Batch 3's criteria, agreed on 2026-12-14. Batch 3 reviewed on 2026-12-14, design and batch. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 1 approved by the owner on 2026-12-13, with its issues created (#35 and its sub-issues #36 to #41). Step 4, Batch 4's criteria, agreed on 2026-12-13. Batch 4 reviewed on 2026-12-13, batch only, and approved the same day under its own Approval line, with its issues created (#44 and its sub-issues #45 to #47). Batch 5 added by the owner on 2026-12-13, as a stub. Batch 2 split into sub-issues on 2026-12-13, and the split's choices agreed the same day. Step 4, Batch 2's criteria, drafted on 2026-12-13 and agreed on 2026-12-14, with the eleven points they settled written in Contracts. Batch 2 reviewed on 2026-12-14, design and batch, and approved by the owner the same day with what the review changed, with its issues created (#57 and its sub-issues #58 to #64). Step 4, Batch 3's criteria, agreed on 2026-12-14. Batch 3 reviewed on 2026-12-14, design and batch, and approved by the owner the same day with what the review changed, with its issues created (#65 and its sub-issues #66 to #70). Line numbers were read at `c62d1dd3f`.
 
-The design was reviewed with Batch 1 on 2026-12-13 at `3ba0f89ec`, and the owner agreed the review's changes the same day; the reports, and how each finding was settled, are in the owner's `audits/2026-12-13-journey-batch-1-*.md`. It was reviewed again with Batch 2 on 2026-12-14 at `69f172c6c`, because Batch 2's split and criteria had written into D1 and Contracts since, and the owner agreed the review's changes the same day; those reports, and how each finding was settled, are in the owner's `audits/2026-12-14-journey-batch-2-*.md`. It was reviewed a third time with Batch 3 on 2026-12-14 at `35ea67fba`, because D12 and Batch 3's criteria had written into Design, Decisions, Contracts and Failure modes since. The owner decided its two open findings the same day; those reports, and how each finding was settled, are in the owner's `audits/2026-12-14-journey-batch-3-*.md`.
+The design was reviewed with Batch 1 on 2026-12-13 at `3ba0f89ec`, and the owner agreed the review's changes the same day; the reports, and how each finding was settled, are in the owner's `audits/2026-12-13-journey-batch-1-*.md`. It was reviewed again with Batch 2 on 2026-12-14 at `69f172c6c`, because Batch 2's split and criteria had written into D1 and Contracts since, and the owner agreed the review's changes the same day; those reports, and how each finding was settled, are in the owner's `audits/2026-12-14-journey-batch-2-*.md`. It was reviewed a third time with Batch 3 on 2026-12-14 at `35ea67fba`, because D12 and Batch 3's criteria had written into Design, Decisions, Contracts and Failure modes since. The owner decided its two open findings the same day, and agreed the review's other changes with his approval; those reports, and how each finding was settled, are in the owner's `audits/2026-12-14-journey-batch-3-*.md`.
 
 ## Problem
 
@@ -1217,8 +1217,8 @@ Each sub-issue:
 
 ### Batch 3: A recorded year can be corrected
 
-- **Status:** Reviewed
-- **Parent issue:** created at approval
+- **Status:** Approved
+- **Parent issue:** #65
 - **Planned at:** `dc5a4ec22` (`main`, with Batches 1 and 4 merged; the spec branch changes no app code)
 - **Order:** built once Batch 2's PR is merged, on its code (Sequence). 3.1, 3.2, 3.3, 3.4 and 3.5, in turn. 3.2 and 3.3 don't need each other, but every sub-issue adds to `docs/design-zakah/completed-years.md`, and 3.1, 3.3 and 3.4 all change the recorder and its test file.
 
@@ -1394,7 +1394,7 @@ Each sub-issue:
 
 **Size.** 3.1 has nine criteria, the most in the batch; 1.4 had ten and 2.1 nine. Its preview and its apply could be two sub-issues. It is left as one, because the apply is the preview worked out again and compared; the spec review's Readiness judges it.
 
-#### 3.1 Recalculate in the recorder: the preview, and saving it
+#### 3.1 Recalculate in the recorder: the preview, and saving it (#66)
 
 - **Needs:** none
 - **Reserves:** ADR-0018.
@@ -1423,7 +1423,7 @@ Each sub-issue:
 - **Records:** ADR-0018 for D6. The design doc gains the preview and the apply.
 - **Check:** `test/models/zakah/year_recorder_test.rb`.
 
-#### 3.2 The Recalculate dialog
+#### 3.2 The Recalculate dialog (#67)
 
 - **Needs:** 3.1
 - **Reserves:** none
@@ -1450,7 +1450,7 @@ Each sub-issue:
 - **Records:** the design doc gains the routes, the dialog and the history's button; the card's design doc, `earlier_year_unknown`'s way out.
 - **Check:** the five test files named above, `test/i18n_test.rb` and `test/architecture/zakah_seams_test.rb`.
 
-#### 3.3 A start confirmed after a year that can't be worked out
+#### 3.3 A start confirmed after a year that can't be worked out (#68)
 
 - **Needs:** none. It comes after 3.2 because it changes `report.rb` and the recorder.
 - **Reserves:** ADR-0019.
@@ -1473,7 +1473,7 @@ Each sub-issue:
 - **Records:** ADR-0019 for D12. The design doc's "Nothing follows an unknown year" and "It stops" say the rule as built.
 - **Check:** the two test files named above, `test/controllers/zakah_controller_test.rb` and `test/controllers/zakah/payments_controller_test.rb`.
 
-#### 3.4 The recorder's three answers to a new start
+#### 3.4 The recorder's three answers to a new start (#69)
 
 - **Needs:** 3.1 (the changes, their digest and saving them), 3.3
 - **Reserves:** ADR-0020.
@@ -1501,7 +1501,7 @@ Each sub-issue:
 - **Records:** ADR-0020 for D7. The design doc gains the three entry points and the two new stops.
 - **Check:** `test/models/zakah/year_recorder_test.rb`.
 
-#### 3.5 The start-date form asks what a date means
+#### 3.5 The start-date form asks what a date means (#70)
 
 - **Needs:** 3.4, and 3.2: AC110 opens its dialog, and the correction shows its preview rows.
 - **Reserves:** none
