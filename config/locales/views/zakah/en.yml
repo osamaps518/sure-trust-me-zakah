@@ -4,10 +4,14 @@ en:
     ask:
       exempt_account: "Why isn't %{account} counted in my zakah?"
       gap: "%{message} How does this affect my zakah estimate, and what can I do about it?"
+      hawl_running: What happens when my hawl ends?
       label: "Ask the assistant: %{question}"
       nisab: How is my nisab calculated, and how close am I to reaching it?
-      result: Do I owe zakah, and when is it due?
+      reset: Why did my hawl start again?
       review_account: "Why does %{account} need review for my zakah?"
+      setup: How do I set up my zakah?
+      start_found: What does reaching nisab on this date mean for my zakah?
+      year_due: How was my zakah for the year due %{date} worked out?
     asset_kinds:
       for_resale: Land bought to resell
       long_term_fixed: Long-term shares in a company whose assets are fixed
@@ -63,8 +67,8 @@ en:
       missing_debt_offset: "%{account}: say whether it meets a personal need or is surplus."
       missing_fx_rate: "%{account}: no exchange rate for %{date}."
       missing_metal_quote: "%{metal} price unavailable for this date."
-      needs_gold_weight: "%{account} is valued by its pure gold weight. You can't enter that weight yet, so the estimate stays incomplete while this account is ticked."
-      needs_review: "%{account} has no settled ruling in this madhab yet. The estimate stays incomplete while this account is ticked."
+      needs_gold_weight: "%{account} is valued by its pure gold weight, which you can't enter yet."
+      needs_review: "%{account} has no settled ruling in this madhab yet."
       negative_cash: "%{account}: on %{date} its holdings are worth more than the account, so its cash is unknown."
       no_accounts_chosen: You haven't chosen your accounts yet.
       no_balance_history: "%{account} has no balance history yet."
@@ -156,7 +160,6 @@ en:
       title: Zakah
     result:
       below_nisab: Below nisab on the hawl anniversary of %{date}.
-      below_today: Below nisab today. No zakah is due for the current hawl.
       rate_of_net: "%{rate} of the net zakatable wealth held that day."
       valued_on: Valued on %{date}
     rule_notes:
@@ -175,29 +178,50 @@ en:
     show:
       title: Zakah
     summary:
-      completed_and_valued_on: Hawl completed and valued on %{date}.
+      below_nisab:
+        headline_html: "%{amount} below nisab"
+        pill: Below nisab
+        text: Your hawl starts the day your net zakatable wealth reaches %{nisab}.
       first_year_only: This estimate covers only the first lunar year from your confirmed start date.
-      hawl_complete: Hawl complete
-      hawl_found: Found hawl start %{date}.
       hawl_progress: "%{elapsed} of %{days} days elapsed"
-      hawl_reset: Your hawl reset on %{date} when your wealth fell below nisab.
+      hawl_running:
+        headline:
+          one: 1 day left
+          other: "%{count} days left"
+        pill: Hawl running
+        so_far_html: "Your hawl ends on %{date}. So far: %{amount}, an estimate until that day."
+        text: Your hawl ends on %{date}.
+      incomplete:
+        more: "%{count} more to review"
+        pill: Estimate incomplete
       net_wealth: Net zakatable wealth
       nisab: Nisab
       nisab_basis: "(%{metal})"
-      no_zakah_due: No zakah due
-      review_hawl_date: Review the date to confirm
-      review_items:
-        one: Review 1 item
-        other: Review %{count} items
-      status:
-        below_nisab: Below nisab
-        due: Zakah due
-        hawl_pending: Hawl pending
-        incomplete: Estimate incomplete
+      reset:
+        below_today: A new hawl starts when your wealth reaches nisab again.
+        found: It reached nisab again on %{date}.
+        headline: Your hawl started again
+        not_found: The day it reached nisab again can't be found.
+        pill: Hawl reset
+        text: On %{date} your net zakatable wealth fell to %{net}, below the nisab of %{nisab}, so the year that began on %{start} no longer counts.
+      setup:
+        accounts: Choose the accounts that hold your wealth.
+        change_madhab: Change it if you follow another madhab.
+        choose_accounts: Choose accounts
+        headline: Three steps to your first estimate
+        madhab: Your numbers follow %{madhab}.
+        pill: Getting started
+        start: Confirm the day your wealth first reached nisab.
+      start_found:
+        headline: You reached nisab on %{date}
+        other_date: Use another date
+        pill: Nisab reached
       title: Zakah estimate
-      unknown: "—"
       wealth_at_nisab: Net zakatable wealth reaches nisab
       wealth_below_nisab: Net zakatable wealth is below nisab
+      year_due:
+        pill: Zakah due
+        text: Due since %{date}.
     summary_explanation:
       below: On %{date}, your net zakatable wealth was below the nisab, so no zakah is due.
       deducted: Minus debts deducted

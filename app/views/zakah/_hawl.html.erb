@@ -64,10 +64,6 @@
   <% end %>
   <% awaiting_confirmation = hawl.found_start_on && !hawl.confirmed_start_on %>
   <div class="flex flex-wrap items-center gap-2">
-    <% if awaiting_confirmation %>
-      <%= render DS::Button.new(text: t("zakah.hawl.confirm_found"), href: zakah_hawl_path, method: :patch, id: "zakah-hawl-confirm",
-                                params: { zakah_setting: { hawl_start_on: hawl.found_start_on.iso8601 } }) %>
-    <% end %>
     <%= render DS::Link.new(text: t(awaiting_confirmation ? "zakah.hawl.choose_other_date" : "zakah.hawl.open_form"),
                             href: edit_zakah_hawl_path, variant: :secondary, frame: :modal) %>
   </div>

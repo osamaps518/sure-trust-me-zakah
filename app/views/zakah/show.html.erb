@@ -9,9 +9,7 @@
     <%= render DS::Link.new(text: t("zakah.madhabs.edit_custom"), href: edit_zakah_madhab_path, variant: :secondary, frame: :modal) %>
   </header>
 
-  <%= render "zakah/summary", result: @report.result, breakdown: @report.breakdown, net_figures: @report.net, net: @report.net.net.amount,
-                              nisab: @report.nisab, hawl: @report.hawl, rules: @report.rules, today: @report.today, gap_groups: gap_groups,
-                              preparing_prices: @report.prices.importing %>
+  <%= render "zakah/summary", report: @report %>
 
   <ol class="space-y-4">
     <% steps = {

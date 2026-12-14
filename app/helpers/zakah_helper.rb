@@ -52,10 +52,6 @@ module ZakahHelper
     end
   end
 
-  def zakah_gap_count(groups) = groups.values.sum { |group| group.fetch(:owned).size }
-
-  def zakah_first_gap_step(groups) = STEP_ORDER.find { |step| groups.fetch(step).fetch(:owned).any? }
-
   def zakah_gap_action(gap)
     case gap.reason
     when :missing_asset_kind, :unclassified_asset
@@ -192,9 +188,28 @@ module ZakahHelper
 
   def zakah_hijri_date(hijri) = hijri.formatted
 
-  # How many families the zakah due could feed; nil unless zakah is due.
-  def zakah_family_food(result)
-    Zakah::FamilyFood.for(result.due, on: result.anniversary_on) if result.status == :due
+  # The figures behind the card (Zakah::Report): the headline year's own, from
+  # its record, once it has one; else the running cycle's. A Hash of total,
+  # deducted, net and nisab (Money, nil when unknown) and basis (:gold, :silver
+  # or nil), with eligible_debt and surplus_applied when debts are deducted
+  # after surplus assets. A record keeps no eligible debt, so a recorded year
+  # has neither (docs/design-zakah/the-card.md).
+  def zakah_card_figures(report)
+    year = report.headline_year
+    if (record = year&.record.presence)
+      figures = record.fetch("figures", {})
+      return { total: year.money(figures["zakatable_total"]), deducted: year.money(figures["debt_deducted"]),
+               net: year.money(figures["net"]), nisab: year.money(record.dig("nisab", "threshold")),
+               basis: record.dig("nisab", "metal")&.to_sym }
+    end
+
+    breakdown = report.breakdown
+    net = report.net
+    figures = { total: breakdown.zakatable_total, deducted: net.deductible.amount, net: net.net.amount,
+                nisab: report.nisab.threshold, basis: report.nisab.basis }
+    return figures unless zakah_surplus_first?(report.rules) && breakdown.owed_lines.any?
+
+    figures.merge(eligible_debt: breakdown.eligible_debt, surplus_applied: net.surplus_applied.amount)
   end
 
   private

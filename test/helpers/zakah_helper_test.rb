@@ -66,8 +66,6 @@ class ZakahHelperTest < ActionView::TestCase
     assert_equal [ :assets ], groups.dig(:total, :inherited)
     assert_equal [ :assets ], groups.dig(:debts, :inherited)
     assert_equal [ :assets ], groups.dig(:hawl, :inherited)
-    assert_equal 2, zakah_gap_count(groups)
-    assert_equal :assets, zakah_first_gap_step(groups)
   end
 
   test "an exempt asset's unanswered offset belongs to debts" do
@@ -79,7 +77,6 @@ class ZakahHelperTest < ActionView::TestCase
     assert_equal [ :debts ], groups.dig(:assets, :inherited)
     assert_equal [ offset ], groups.dig(:debts, :owned)
     assert_empty groups.dig(:debts, :blocking)
-    assert_equal :debts, zakah_first_gap_step(groups)
     assert_equal "zakah-step-debts", zakah_step_anchor(:debts)
   end
 
@@ -92,12 +89,10 @@ class ZakahHelperTest < ActionView::TestCase
     assert_equal [ gold, silver ], groups.dig(:nisab, :owned)
     assert_equal [ unknown_day ], groups.dig(:hawl, :owned)
     assert_equal [ :nisab ], groups.dig(:hawl, :inherited)
-    assert_equal 3, zakah_gap_count(groups)
 
     preparing = gap_groups(nisab: [ gold, silver ], hawl: [ unknown_day, gold, silver ], preparing_prices: true)
 
-    assert_equal 0, zakah_gap_count(preparing)
-    assert_nil zakah_first_gap_step(preparing)
+    assert_empty preparing.values.flat_map { |group| group.fetch(:owned) }
     assert_empty preparing.dig(:hawl, :inherited)
 
     account_gap = Zakah::Gap.new(reason: :no_accounts_chosen)
@@ -105,7 +100,6 @@ class ZakahHelperTest < ActionView::TestCase
 
     assert_equal [ unknown_day ], with_other_gap.dig(:hawl, :owned)
     assert_equal [ account_gap ], with_other_gap.dig(:assets, :owned)
-    assert_equal 2, zakah_gap_count(with_other_gap)
   end
 
   test "figure gaps and defensive result gaps are assigned to the relevant steps" do
@@ -121,7 +115,6 @@ class ZakahHelperTest < ActionView::TestCase
     assert_equal [ threshold ], groups.dig(:nisab, :owned)
     assert_equal [ calendar ], groups.dig(:hawl, :owned)
     assert_equal [ :total ], groups.dig(:nisab, :inherited)
-    assert_equal :total, zakah_first_gap_step(groups)
   end
 
   test "the wealth bar displays zero, equality and a threshold marker below the fill" do

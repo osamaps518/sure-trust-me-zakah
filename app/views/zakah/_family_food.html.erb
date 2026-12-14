@@ -1,5 +1,5 @@
-<%# locals: (result:) %>
-<% if (food = zakah_family_food(result)) %>
+<%# locals: (food:) %>
+<% if food %>
   <div class="relative col-span-2 row-start-2 mb-2 flex max-w-full items-start gap-2 justify-self-start rounded-2xl border border-success/20 bg-success/10 px-3 py-2 shadow-xs sm:col-span-1 sm:col-start-2 sm:row-start-1 sm:mb-0 sm:max-w-72 sm:justify-self-end" data-zakah-family-food>
     <%= icon "hand-heart", size: "sm", color: "success", class: "mt-0.5" %>
     <p class="text-sm leading-snug text-secondary" data-zakah-family-food-text>

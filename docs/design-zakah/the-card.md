@@ -54,6 +54,30 @@ The recorder writes the same two lists into a year's record, from the same two m
 
 A recorded `Zakah::Report::Year` gives three of these from its own record: `madhab_name`, `counted_accounts_count` (its `accounts` lines) and `left_out_accounts` (the names in `left_out`). They are the answers the year was worked out under, which today's may no longer be. A year with no record gives nil.
 
+## What the card shows
+
+`app/views/zakah/_summary.html.erb` takes the report and nothing else, and names its state in `data-zakah-summary`. Each state has a pill, a headline, a line under it and its actions; the words are under `zakah.summary` in `config/locales/views/zakah/en.yml`.
+
+| State | Headline | Under it | Actions |
+|---|---|---|---|
+| `setup` | Three steps to your first estimate | The three steps; the first names `madhab_name` and links to the madhab dialog | Choose accounts |
+| `below_nisab` | `amount_to_nisab` below nisab | When the hawl starts; for a completed hawl not recorded yet, that it was below nisab on its anniversary | |
+| `start_found` | The date found | Its anniversary | Confirm this date; Use another date |
+| `hawl_running` | `days_left` | When the hawl ends, and `amount_so_far` when there is one | |
+| `year_due` | The headline year's amount | Since when it is due, and the rate | Mark as paid, for that year |
+| `reset` | Your hawl started again | The drop, then: the date found again; or below nisab today; or that the date can't be found, with "Above nisab since at least" when known | Confirm this date when a date was found; the start-date form when none can be |
+| `incomplete` | `blocker`'s message | "N more to review", the rest of `blockers`, as text | `zakah_gap_action` for the blocker |
+
+Confirm this date sends `PATCH /zakah/hawl` with the date found and `meaning` `new_hawl`. It is on the card only: the hawl step keeps the date found, its anniversary and the link to the start-date form, and has no button of its own, so the card's rules for Confirm are written once.
+
+While prices import and the blocker is a missing metal price, the card shows the preparing pill and message instead, with no action and no count. The state is still `incomplete`.
+
+The ask button beside the pill asks the state's question, under `zakah.ask`. In `year_due` it names the headline year's anniversary; in `incomplete` it quotes the blocker's message.
+
+Under the headline, in every state but `setup`: the net and the nisab (with the nisab's ask button), the bar, and "Valued on" (not in `year_due`, nor while below nisab today). The ring shows only in `hawl_running`. The "How this amount was calculated" popover shows in `year_due`, and "Why no zakah is due" in `below_nisab` or `reset` when the running result is below nisab; never in `incomplete`, whose running result can be due while the card says it can't be worked out yet. The families estimate is `family_food`.
+
+In `year_due` with a recorded headline year, the net, nisab, bar and popover are the year's, from its record (`zakah_card_figures`). The record keeps no eligible debt, so that popover has no debt-and-surplus rows. A provisional year was worked out from the running cycle, so it shows the running cycle's figures.
+
 ## The assistant's tool
 
 `get_zakah` (`app/models/assistant/function/get_zakah.rb`) reads the report and works nothing out of its own (`project.md` D4), so it names the same state as the card. A field that is nil is left out.
