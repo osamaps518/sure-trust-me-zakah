@@ -142,6 +142,17 @@ class Zakah::Report
     years.find { |year| year.anniversary_on == on } if on
   end
 
+  # The meaning the card's Confirm this date sends with the date found:
+  # :correct when that date is on or before the latest recorded anniversary,
+  # else :new_hawl; nil when no date is found
+  # (docs/design-zakah/completed-years.md).
+  def confirm_meaning
+    found_on = hawl.found_start_on or return
+    latest = rows.first
+
+    latest && found_on <= latest.anniversary_on ? :correct : :new_hawl
+  end
+
   # How many families the headline year's amount could feed, priced on its
   # anniversary (Zakah::FamilyFood); nil outside :year_due.
   def family_food

@@ -822,6 +822,15 @@ class Zakah::YearRecorderTest < ActiveSupport::TestCase
     assert_equal Date.new(2026, 6, 1), @user.zakah_setting.reload.hawl_start_on
   end
 
+  test "the latest anniversary is the start already paid would store, and saves nothing" do
+    seed_example_g
+
+    assert_no_changes -> { @user.zakah_setting.reload.attributes } do
+      assert_equal Date.new(2026, 4, 19), Zakah::YearRecorder.new(@user).latest_anniversary(Date.new(2022, 6, 1))
+    end
+    assert_equal Date.new(2026, 6, 1), Zakah::YearRecorder.new(@user).latest_anniversary(Date.new(2026, 6, 1))
+  end
+
   test "already paid: a start on or before the latest recorded anniversary is refused" do
     seed_example_a
     year = record_pending.years.sole

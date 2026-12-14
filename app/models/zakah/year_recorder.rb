@@ -144,6 +144,23 @@ class Zakah::YearRecorder
     end
   end
 
+  # The start "I already paid those years" would store for date: its latest
+  # anniversary on or before today in the family's time zone, or date itself
+  # when it has none yet. The start-date form shows it before anything is
+  # saved (docs/design-zakah/completed-years.md). Saves nothing and takes no
+  # lock.
+  def latest_anniversary(date)
+    in_family_zone do
+      net_wealth = Zakah::NetWealth.new(user)
+      start_on = date
+      while (next_on = Zakah::Hawl.new(user, net_wealth: net_wealth, start_on: start_on).saved_anniversary_on) &&
+            next_on <= today
+        start_on = next_on
+      end
+      start_on
+    end
+  end
+
   # "I already paid those years": saves the date's latest anniversary on or
   # before today, or the date itself when it has none yet, as the user's
   # confirmed start. Writes no row and waits for nothing
@@ -369,18 +386,6 @@ class Zakah::YearRecorder
         user.reload
         yield setting
       end
-    end
-
-    # The latest anniversary of date on or before today, or date itself when
-    # it has none yet.
-    def latest_anniversary(date)
-      net_wealth = Zakah::NetWealth.new(user)
-      start_on = date
-      while (next_on = Zakah::Hawl.new(user, net_wealth: net_wealth, start_on: start_on).saved_anniversary_on) &&
-            next_on <= today
-        start_on = next_on
-      end
-      start_on
     end
 
     # The Stop :start_before_recorded, with the latest recorded year, when

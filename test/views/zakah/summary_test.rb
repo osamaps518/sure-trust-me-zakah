@@ -161,6 +161,21 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_asks "Why did my hawl start again?"
   end
 
+  test "reset after an unknown year: Confirm corrects the date, as the date found is before that year's anniversary" do
+    seed_example_a
+    create_balance(account: accounts(:depository), date: Date.new(2025, 10, 1), balance: 100)
+    create_balance(account: accounts(:depository), date: Date.new(2025, 10, 31), balance: 10_000)
+    ZakahYear.create!(user: @user, anniversary_on: HAWL_ANNIVERSARY_ON, start_on: HAWL_START_ON, outcome: "unknown")
+
+    render_summary
+
+    assert_select "[data-zakah-summary=reset] [data-zakah-actions]" do
+      assert_select "form[action=?] button", zakah_hawl_path, text: "Confirm this date"
+      assert_select "form input[name='zakah_setting[hawl_start_on]'][value='2025-10-31']"
+      assert_select "form input[name='meaning'][value='correct']"
+    end
+  end
+
   test "a reset with an account never asked about says so first, with Review accounts and no Confirm until it is answered" do
     seed_example_j
     savings = Account.create!(family: @user.family, owner: @user, name: "New savings", balance: 0, currency: "USD",

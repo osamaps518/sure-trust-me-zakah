@@ -119,7 +119,7 @@
             <%= render DS::Link.new(text: t("zakah.summary_answers.review_accounts"), href: edit_zakah_accounts_path, frame: :modal) %>
           <% elsif hawl.found_start_on %>
             <%= render DS::Button.new(text: t("zakah.hawl.confirm_found"), href: zakah_hawl_path, method: :patch,
-                                      params: { zakah_setting: { hawl_start_on: hawl.found_start_on.iso8601 }, meaning: "new_hawl" }) %>
+                                      params: { zakah_setting: { hawl_start_on: hawl.found_start_on.iso8601 }, meaning: report.confirm_meaning }) %>
           <% end %>
           <% if state == :start_found %>
             <%= render DS::Link.new(text: t(".start_found.other_date"), href: edit_zakah_hawl_path, variant: :secondary, frame: :modal) %>

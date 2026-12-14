@@ -447,7 +447,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
       assert_select "[data-zakah-valued-on]", text: "Valued on 17.06.2026"
     end
 
-    patch zakah_hawl_path, params: { zakah_setting: { hawl_start_on: "2025-06-26" } }
+    patch zakah_hawl_path, params: { zakah_setting: { hawl_start_on: "2025-06-26" }, meaning: "new_hawl" }
     follow_redirect!
 
     # The confirmed hawl is already complete. The page saves no year, so the

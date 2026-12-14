@@ -37,10 +37,11 @@ class ZakahTest < ApplicationSystemTestCase
     assert_selector "header + section[data-zakah-summary=setup] + ol"
   end
 
-  test "confirming a found hawl, editing the date, and seeing a reset from balance history" do
+  test "confirming a found hawl, starting a new hawl through the question, and seeing a reset from balance history" do
     travel_to_family_day(@user, HAWL_TODAY)
     @user.family.update!(date_format: "%d.%m.%Y")
     account = seed_anniversary_example(@user)
+    answer_other_accounts
     enable_zakah
     sign_in @user
     visit zakah_path
@@ -71,31 +72,49 @@ class ZakahTest < ApplicationSystemTestCase
     within("[data-zakah-step=hawl]") { click_link I18n.t("zakah.hawl.open_form") }
     within("dialog[open]") do
       field = find("input[type=date][name='zakah_setting[hawl_start_on]']")
-      execute_script("arguments[0].value = arguments[1]", field, HAWL_ANNIVERSARY_ON.iso8601)
-      assert_equal HAWL_ANNIVERSARY_ON.iso8601, field.value
+      execute_script("arguments[0].value = arguments[1]", field, HAWL_TODAY.iso8601)
+      assert_equal HAWL_TODAY.iso8601, field.value
       click_button "Save"
     end
-    within("[data-zakah-summary=hawl_running]") do
-      assert_selector "[data-zakah-text]", text: /\AYour hawl ends on 06\.06\.2027 \(1 Muharram 1449 AH\)\./
-      assert_text "Valued on 17.06.2026"
+    within("dialog[open]") do
+      assert_selector "fieldset legend", text: "What does this date mean for the zakah years that have already ended?"
+      assert_equal %w[already_paid correct new_hawl], all("input[type=radio][name=meaning]", visible: :all).map(&:value)
+      find("label[data-zakah-meaning=new_hawl]").click
+      click_button "Save"
     end
+    assert_no_selector "dialog[open]"
+    within("[data-zakah-history] [data-zakah-year][data-zakah-anniversary='2026-06-16']") do
+      assert_selector "p.tabular-nums", text: "$500.00"
+      assert_text "Due"
+      assert_no_text I18n.t("zakah.history.not_recorded")
+    end
+    assert_equal HAWL_TODAY, @user.reload.zakah_setting.hawl_start_on
     open_step("hawl")
     assert_selector "[data-zakah-step=hawl] [data-zakah-hawl=anniversary]",
-                    text: "Hawl completes on 06.06.2027 (1 Muharram 1449 AH)."
+                    text: "Hawl completes on 07.06.2027 (2 Muharram 1449 AH)."
 
-    account.balances.find_by!(date: HAWL_TODAY, currency: account.currency).destroy!
-    create_balance(account: account, date: HAWL_TODAY, balance: 400)
+    within("[data-zakah-history] [data-zakah-year][data-zakah-anniversary='2026-06-16']") { click_link "Recalculate" }
+    within("dialog[open]") do
+      assert_selector "h2", text: "Recalculate with your answers today"
+      assert_text "Nothing changes."
+      assert_no_button "Save these results"
+      click_button I18n.t("shared.cancel")
+    end
+    assert_no_selector "dialog[open]"
+    within("[data-zakah-history] [data-zakah-year][data-zakah-anniversary='2026-06-16']") do
+      assert_selector "p.tabular-nums", text: "$500.00"
+      assert_text "Due"
+    end
+
+    travel_to_family_day(@user, HAWL_TODAY + 1)
+    seed_metal_quotes(HAWL_TODAY + 1)
+    create_balance(account: account, date: HAWL_TODAY + 1, balance: 400)
     visit zakah_path
 
     open_step("hawl")
     within("[data-zakah-step=hawl] [data-zakah-hawl=reset]") do
-      assert_text "Your start date of 16.06.2026 no longer counts."
-      assert_text "On 17.06.2026, your net wealth was $400.00, below the nisab of $595.00."
-    end
-    within("[data-zakah-summary=reset]") do
-      assert_selector "[data-zakah-headline]", text: "Your hawl started again"
-      assert_text "A new hawl starts when your wealth reaches nisab again."
-      assert_no_selector "[data-zakah-valued-on]"
+      assert_text "Your start date of 17.06.2026 no longer counts."
+      assert_text "On 18.06.2026, your net wealth was $400.00, below the nisab of $595.00."
     end
   end
 

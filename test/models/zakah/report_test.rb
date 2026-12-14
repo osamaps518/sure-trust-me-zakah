@@ -719,6 +719,38 @@ class Zakah::ReportTest < ActiveSupport::TestCase
     end
   end
 
+  test "Confirm starts a new hawl from a date found after every recorded anniversary, and corrects one on or before" do
+    seed_example_a(confirm: false)
+    assert_equal HAWL_START_ON, read_report.hawl.found_start_on
+    assert_equal :new_hawl, read_report.confirm_meaning
+
+    confirm_start
+    create_balance(account: accounts(:depository), date: Date.new(2025, 10, 1), balance: 100)
+    create_balance(account: accounts(:depository), date: Date.new(2025, 10, 31), balance: 10_000)
+    ZakahYear.create!(user: @user, anniversary_on: HAWL_ANNIVERSARY_ON, start_on: HAWL_START_ON, outcome: "unknown")
+
+    report = read_report
+    assert_equal [ :reset, Date.new(2025, 10, 31) ], [ report.state, report.hawl.found_start_on ]
+    assert_equal :correct, report.confirm_meaning
+  end
+
+  test "Confirm corrects a start cleared with a year on record" do
+    seed_example_a
+    record_on(HAWL_TODAY)
+    @user.zakah_years.sole.mark_paid(on: HAWL_TODAY)
+    @user.zakah_setting.update!(hawl_start_on: nil, hawl_confirmed_at: nil)
+
+    report = read_report
+    assert_equal HAWL_START_ON, report.hawl.found_start_on
+    assert_equal :correct, report.confirm_meaning
+  end
+
+  test "Confirm has no meaning when no date is found" do
+    seed_example_i
+
+    assert_nil read_report.confirm_meaning
+  end
+
   private
     # Records what is pending on the given day, then comes back to today.
     def record_on(day)

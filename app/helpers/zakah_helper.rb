@@ -100,13 +100,14 @@ module ZakahHelper
     t("zakah.gaps.#{gap["reason"]}", account: gap["account"], metal: metal, date: gap["on"] && format_date(Date.iso8601(gap["on"])))
   end
 
-  # What Recalculate's preview (Zakah::YearRecorder::Preview) shows: :lines
-  # when a year's outcome or amount changes, or a year is removed;
-  # :same_results when only a start or a record differs; :nothing_changes
-  # when Save would write nothing (docs/design-zakah/completed-years.md).
+  # What a preview (Zakah::YearRecorder::Preview), Recalculate's or a
+  # corrected start's, shows: :lines when a year's outcome or amount
+  # changes, or a year is removed or added; :same_results when only a start
+  # or a record differs; :nothing_changes when Save would write nothing but
+  # a corrected start (docs/design-zakah/completed-years.md).
   def zakah_recalculation_kind(preview)
     changes = preview.changes
-    if changes.any? { |change| change.removal || change.before.outcome != change.after.outcome || change.before.due != change.after.due }
+    if changes.any? { |change| change.removal || change.before.nil? || change.before.outcome != change.after.outcome || change.before.due != change.after.due }
       :lines
     elsif changes.any? { |change| change.before != change.after || change.record_differs }
       :same_results
@@ -115,12 +116,15 @@ module ZakahHelper
     end
   end
 
-  # A line of a preview: a year before and after, or why it is removed.
-  # Dates are in the family's format, without the Hijri date.
+  # A line of a preview: a year before and after, a year a corrected start
+  # adds, or why a year is removed. Dates are in the family's format,
+  # without the Hijri date.
   def zakah_recalculation_line(change)
     date = format_date(change.anniversary_on)
     if (removal = change.removal)
       t("zakah.recalculations.lines.removed.#{removal.reason}", date: date, on: format_date(removal.on))
+    elsif change.before.nil?
+      t("zakah.recalculations.lines.added", date: date, after: zakah_outcome_label(change.after))
     else
       t("zakah.recalculations.lines.change", date: date, before: zakah_outcome_label(change.before),
                                              after: zakah_outcome_label(change.after))
