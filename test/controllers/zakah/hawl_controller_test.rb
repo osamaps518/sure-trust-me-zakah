@@ -205,8 +205,11 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
 
   test "example G as a new user: a truthful old date, already paid, starts at its latest anniversary" do
     seed_example_g(confirm: false)
+    ZakahSetting.where(user: @user).delete_all
+    @user.reload
 
     assert_asks "2022-06-01"
+    assert_not ZakahSetting.exists?(user: @user)
     assert_select "[data-zakah-meaning=already_paid]",
                   text: /Your zakah year starts on 2026-04-19, its latest anniversary\. Nothing earlier is recorded\./
     assert_select "[data-zakah-meaning=correct]", text: /See which years change before anything is saved\./
@@ -216,7 +219,7 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
 
     assert_redirected_to zakah_path
     assert_equal "Your zakah year starts on 2026-04-19.", flash[:notice]
-    setting = @user.zakah_setting.reload
+    setting = @user.reload.zakah_setting
     assert_equal [ Date.new(2026, 4, 19), Time.current ], [ setting.hawl_start_on, setting.hawl_confirmed_at ]
 
     assert_no_enqueued_jobs(only: Zakah::RecordYearsJob) { get zakah_path }
@@ -228,8 +231,12 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
     seed_example_g
     Zakah::YearRecorder.new(@user).record_pending
     get zakah_path
-    assert_select "[data-zakah-history] [data-zakah-year=unknown][data-zakah-anniversary='2023-05-22'] [data-zakah-year-reason-line]",
-                  text: /Fixed this in Sure\?\s+Recalculate/
+    reason_line = "[data-zakah-history] [data-zakah-year=unknown][data-zakah-anniversary='2023-05-22'] [data-zakah-year-reason-line]"
+    assert_select reason_line, text: /Fixed this in Sure\?\s+Recalculate/
+
+    get css_select("#{reason_line} a").sole["href"]
+    assert_select "[data-zakah-recalculation-message]", text: "Nothing changes."
+    assert_select "button[type=submit]", text: "Save these results", count: 0
 
     patch zakah_hawl_path, params: { zakah_setting: { hawl_start_on: "2022-06-01" }, meaning: "already_paid" }
 
@@ -441,11 +448,83 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a date with no meaning, or an empty one, is checked again under the lock after another request ends a year" do
+    seed_example_a(confirm: false)
+    setting = @user.zakah_setting
+    create_or_find = ZakahSetting.method(:create_or_find_by!)
+    other_request = lambda do |*args, **attributes|
+      ZakahSetting.find(setting.id).confirm_hawl_start(HAWL_START_ON) unless setting.reload.hawl_start_on
+      create_or_find.call(*args, **attributes)
+    end
+
+    [ "2026-06-10", "" ].each do |date|
+      setting.update!(hawl_start_on: nil, hawl_confirmed_at: nil)
+
+      ZakahSetting.stub(:create_or_find_by!, other_request) do
+        patch zakah_hawl_path, params: { zakah_setting: { hawl_start_on: date } }
+      end
+
+      assert_response :unprocessable_entity
+      if date.present?
+        assert_select "fieldset legend", text: "What does this date mean for the zakah years that have already ended?"
+      else
+        assert_select "[role=alert], dialog", text: /A zakah year has already ended, so your start date can't be removed\./
+      end
+      assert_equal HAWL_START_ON, setting.reload.hawl_start_on
+      assert setting.hawl_confirmed_at
+    end
+  end
+
+  test "Save these results saves only the correction shown: another answer, or an empty date, shows the form again" do
+    seed_example_a
+    correct("2025-06-26")
+    assert_lines "2026-06-16: new, $500.00"
+    assert_select "input[type=date][name='zakah_setting[hawl_start_on]'][value='2025-06-26'][readonly]"
+    assert_select "input[type=radio][name=meaning][disabled]", count: 3
+    assert_select "input[type=hidden][name=meaning][value=correct]"
+
+    assert_no_changes -> { saved_state } do
+      patch zakah_hawl_path, params: { zakah_setting: { hawl_start_on: "2025-06-26" }, meaning: "already_paid",
+                                       preview_digest: shown_digest }
+    end
+    assert_response :unprocessable_entity
+    assert_select "input[type=radio][name=meaning][value=already_paid][checked]"
+
+    travel_and_sign_in(Date.new(2026, 6, 15))
+    correct("2025-06-26")
+    digest = shown_digest
+    assert_no_changes -> { saved_state } do
+      patch zakah_hawl_path, params: { zakah_setting: { hawl_start_on: "" }, meaning: "correct", preview_digest: digest }
+    end
+    assert_response :unprocessable_entity
+
+    correct("2025-06-26", digest: digest)
+    assert_redirected_to zakah_path
+    assert_equal "Hawl start date corrected.", flash[:notice]
+  end
+
+  test "a correction lists each row it replaces, and says no row changes only when none does" do
+    seed_example_a(Date.new(2026, 7, 20))
+    travel_and_sign_in(HAWL_TODAY)
+    Zakah::YearRecorder.new(@user).record_pending
+    travel_and_sign_in(Date.new(2026, 7, 20))
+
+    correct("2025-06-26")
+
+    assert_lines "2026-06-16: $500.00 → $500.00"
+    assert_select "[data-zakah-recalculation-message]", count: 0
+
+    correct("2026-06-17")
+
+    assert_lines
+    assert_select "[data-zakah-recalculation-message]", text: "No recorded year changes. The start still does."
+  end
+
   private
     # Patches date with no meaning: nothing is saved, and the form shows
     # again with the question, its three answers and the date.
     def assert_asks(date)
-      assert_no_changes -> { [ @user.zakah_setting.reload.attributes, ZakahYear.pluck(:id, :updated_at) ] } do
+      assert_no_changes -> { [ ZakahSetting.where(user: @user).map(&:attributes), ZakahYear.pluck(:id, :updated_at) ] } do
         patch zakah_hawl_path, params: { zakah_setting: { hawl_start_on: date } }
       end
 
@@ -509,13 +588,9 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
     def seed_example_g(confirm: true)
       seed_example_a(confirm: false)
       Balance.delete_all
-      seed_checking_balances_again(Date.new(2026, 3, 19) => 10_000)
+      create_balance(account: accounts(:depository), date: Date.new(2026, 3, 19), balance: 10_000)
       seed_metal_quotes(Date.new(2022, 5, 27), Date.new(2023, 5, 22))
       @user.zakah_setting.update!(hawl_start_on: Date.new(2022, 6, 1), hawl_confirmed_at: Time.current) if confirm
-    end
-
-    def seed_checking_balances_again(balances)
-      balances.each { |date, balance| create_balance(account: accounts(:depository), date: date, balance: balance) }
     end
 
     def assert_leaves_frame(alert)

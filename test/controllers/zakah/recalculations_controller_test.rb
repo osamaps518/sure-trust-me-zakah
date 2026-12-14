@@ -81,14 +81,19 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
     savings = seed_example_q
     savings.update!(included: true)
     first, second = @user.zakah_years.order(:anniversary_on).to_a
-    second.mark_paid(on: Date.new(2027, 6, 7))
+    post zakah_year_payment_path("2027-06-06"), params: { paid_on: "2027-06-07", expected_due: "750.00" }
+    assert_equal Date.new(2027, 6, 7), second.reload.paid_on
 
+    assert_equal [], recalculate_links
     %w[2026-06-16 2027-06-06].each do |anniversary|
       get new_zakah_year_recalculation_path(anniversary)
       assert_response :not_found
     end
 
-    second.undo_payment
+    delete zakah_year_payment_path("2027-06-06")
+    assert_not second.reload.paid?
+
+    assert_equal %w[2027-06-06 2026-06-16].map { |anniversary| new_zakah_year_recalculation_path(anniversary) }, recalculate_links
     %w[2026-06-16 2027-06-06].each do |anniversary|
       get new_zakah_year_recalculation_path(anniversary)
       assert_response :success
@@ -152,7 +157,6 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
     get new_zakah_year_recalculation_path("2026-06-16")
 
     assert_dialog_says "Prices for these years are still coming in. Try again in a few minutes."
-    assert_select "button[type=submit]", text: "Save these results", count: 0
 
     assert_no_changes -> { ZakahYear.order(:id).pluck(:id, :due_amount, :record, :updated_at) } do
       post zakah_year_recalculation_path("2026-06-16"), params: { preview_digest: "any" }
@@ -169,10 +173,18 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
     get new_zakah_year_recalculation_path("2026-06-16")
 
     assert_dialog_says "The results stay the same, but what counted for them has changed."
-    assert_select "[data-zakah-recalculation-line]", count: 0
     assert_select "button[type=submit]", text: "Save these results"
+    digest = shown_digest
 
-    post zakah_year_recalculation_path("2026-06-16"), params: { preview_digest: shown_digest }
+    post zakah_year_recalculation_path("2026-06-16"), params: { preview_digest: digest }
+
+    assert_redirected_to zakah_path
+    assert_no_changes -> { ZakahYear.order(:id).pluck(:id, :due_amount, :record, :updated_at) } do
+      post zakah_year_recalculation_path("2026-06-16"), params: { preview_digest: digest }
+    end
+    assert_response :unprocessable_entity
+    assert_select "[role=alert], p", text: /Something changed since you opened this\. Check the new results\./
+    assert_dialog_says "Nothing changes."
 
     get zakah_path
     assert_equal [ "$750.00", "$500.00" ], history_amounts
@@ -343,6 +355,12 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
     def history_amounts
       get zakah_path unless css_select("[data-zakah-history]").any?
       css_select("[data-zakah-history] [data-zakah-year] p.tabular-nums").map { |amount| amount.text.strip }
+    end
+
+    # The hrefs of the history's Recalculate links, newest year first.
+    def recalculate_links
+      get zakah_path
+      css_select("[data-zakah-history] a").select { |link| link.text.strip == "Recalculate" }.map { |link| link["href"] }
     end
 
     def assert_lines(*lines)

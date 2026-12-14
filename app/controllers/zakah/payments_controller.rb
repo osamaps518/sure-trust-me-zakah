@@ -11,20 +11,27 @@ class Zakah::PaymentsController < ApplicationController
   end
 
   # Records the year first if it has no row (Zakah::YearRecorder), then marks
-  # it paid on paid_on, only while its amount is still expected_due.
+  # it paid on paid_on, only while its amount is still expected_due. The
+  # row's outcome is read again under its lock, so a recalculation saved in
+  # between is seen: a row now with nothing due, or removed, is not found,
+  # and one now unknown can't be paid.
   def create
     paid_on, expected_due = payment
     year = Zakah::YearRecorder.new(Current.user).record_for_payment(@year.anniversary_on)
-    raise ActiveRecord::RecordNotFound if year.nil? || (year.is_a?(ZakahYear) && year.outcome_nothing_due?)
-    return redirect_to(zakah_path, alert: cant_be_worked_out(year)) unless year.is_a?(ZakahYear) && year.outcome_due?
+    raise ActiveRecord::RecordNotFound if year.nil?
+    return redirect_to(zakah_path, alert: cant_be_worked_out(year)) if year.is_a?(Zakah::YearRecorder::Stop)
 
     @alert = year.with_lock do
+      raise ActiveRecord::RecordNotFound if year.outcome_nothing_due?
+      next unless year.outcome_due?
+
       if year.due_amount != expected_due
         t(".amount_changed", amount: helpers.format_money(year.due))
       elsif !year.mark_paid(on: paid_on)
         t(".future_date")
       end
     end
+    return redirect_to(zakah_path, alert: cant_be_worked_out(year)) unless year.outcome_due?
     return redirect_to(zakah_path, notice: t(".marked")) unless @alert
 
     @year = year

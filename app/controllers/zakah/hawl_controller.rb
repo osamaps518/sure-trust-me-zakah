@@ -13,24 +13,24 @@ class Zakah::HawlController < ApplicationController
   # year, or any date once a year is recorded or has ended under the
   # current start, is saved only with its meaning, through
   # Zakah::YearRecorder; with none, the form asks for it. An empty date
-  # removes the start only while no zakah year has ended
+  # removes the start only while no zakah year has ended. A date saved or
+  # removed with no meaning is checked again under the lock on the user's
+  # setting row. With preview_digest, only the correction of a date is
+  # saved; any other answer, or an empty date, shows the form again. A
+  # refusal or a question creates no setting row
   # (docs/design-zakah/completed-years.md).
   def update
-    start_on = hawl_params.fetch(:hawl_start_on)
-    year_ended?
-    @setting = zakah_setting!
-    @setting.hawl_start_on = start_on
+    @setting = ZakahSetting.new(user_id: Current.user.id, hawl_start_on: hawl_params.fetch(:hawl_start_on))
     return render_form if @setting.invalid?
 
     start_on = @setting.hawl_start_on
-    return remove_start unless start_on
-
     @meaning = params[:meaning].presence_in(MEANINGS)
-    @latest_anniversary = recorder.latest_anniversary(start_on)
+    @latest_anniversary = recorder.latest_anniversary(start_on) if start_on
+    return render_form if params[:preview_digest].present? && !(start_on && @meaning == "correct")
+    return remove_start unless start_on
     return answer(start_on) if @meaning
-    return render_form if @latest_anniversary != start_on || year_ended?
+    return render_form if @latest_anniversary != start_on || year_ended? || !saved_start?(start_on)
 
-    @setting.confirm_hawl_start(start_on)
     redirect_to zakah_path, notice: t(".saved")
   end
 
@@ -42,8 +42,7 @@ class Zakah::HawlController < ApplicationController
     def recorder = @recorder ||= Zakah::YearRecorder.new(Current.user)
 
     # Whether a zakah year has ended: one is recorded, or one has ended
-    # under the current start and has no row yet. Settled before the date
-    # sent is assigned to the setting, which the report would read.
+    # under the current start and has no row yet.
     def year_ended?
       return @year_ended if defined?(@year_ended)
 
@@ -52,11 +51,24 @@ class Zakah::HawlController < ApplicationController
 
     def removable? = !year_ended?
 
+    # Saves start_on as the user's confirmed start, or removes the start when
+    # it is nil, holding the lock the recorder takes on the user's setting
+    # row (created first if missing), unless the report read again under
+    # that lock has a zakah year that has ended. Returns whether it saved.
+    def saved_start?(start_on)
+      ZakahSetting.transaction do
+        setting = zakah_setting!
+        setting.with_lock do
+          @year_ended = Zakah::Report.new(Current.user.reload).years.any?
+          !@year_ended && setting.confirm_hawl_start(start_on)
+        end
+      end
+    end
+
     def remove_start
-      @cant_remove = year_ended?
+      @cant_remove = year_ended? || !saved_start?(nil)
       return render_form if @cant_remove
 
-      @setting.confirm_hawl_start(nil)
       redirect_to zakah_path, notice: t(".removed")
     end
 

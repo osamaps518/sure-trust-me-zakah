@@ -692,7 +692,10 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
                                                                                start_cash_balance: 1000)
     get zakah_path
     result = Assistant::Function::GetZakah.new(@user).call
+    report = Zakah::Report.new(@user)
 
+    assert_equal [ [ :nisab_on_lost_anniversary, HAWL_ANNIVERSARY_ON + 1 ] ], report.blockers.map { |gap| [ gap.reason, gap.on ] }
+    assert_nil report.amount_to_nisab
     assert_select "[data-zakah-summary=incomplete]" do
       assert_select "[data-zakah-headline]",
                     text: "Your last hawl year ended today with nothing due. A new start can be found from 17.06.2026."

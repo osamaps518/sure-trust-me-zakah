@@ -34,11 +34,12 @@ class Zakah::YearRecorder
   # One year a recalculation or a corrected start affects: its Outcome
   # before (nil for a year a corrected start adds, with no row), and after
   # (nil when the year is removed, with removal saying why). record_differs:
-  # the record worked out now isn't the one stored.
+  # the record, or the currency, worked out now isn't the one stored.
   Change = Data.define(:anniversary_on, :year_id, :before, :after, :removal, :record_differs)
 
   # changes: oldest first. digest: of the changes and of what applying them
-  # would write, a corrected start's start included.
+  # would write; for a corrected start, of its start too, and of the start
+  # stored when it was worked out, with its confirmation.
   Preview = Data.define(:changes, :digest)
 
   OUTCOMES = { due: "due", below_nisab: "nothing_due", incomplete: "unknown" }.freeze
@@ -117,13 +118,16 @@ class Zakah::YearRecorder
   # row on or after start_on is a change: walked again to the same
   # anniversary, or removed (:start_corrected, on: start_on); each year with
   # no row is added, with no before. Writes nothing. Returns the Preview,
-  # whose digest covers start_on too; or a Stop: :paid_year_in_the_way with
-  # the oldest paid year on or after start_on, :prices_importing while the
-  # years' prices import, or :never_asked.
+  # whose digest covers start_on too, and the start stored now with its
+  # confirmation; or a Stop: :paid_year_in_the_way with the oldest paid year
+  # on or after start_on, :prices_importing while the years' prices import,
+  # or :never_asked.
   def preview_correction(start_on)
     in_family_zone do
-      steps = locked { correction(start_on) }
-      steps.is_a?(Array) ? preview_of(steps, start_on: start_on) : steps
+      locked do |setting|
+        steps = correction(start_on)
+        steps.is_a?(Array) ? preview_of(steps, start: correcting(setting, start_on)) : steps
+      end
     end
   end
 
@@ -139,7 +143,7 @@ class Zakah::YearRecorder
       locked do |setting|
         user.zakah_years.lock.load
         steps = correction(start_on)
-        applied(steps, digest, start_on: start_on) { save_correction(setting, start_on, steps) }
+        applied(steps, digest, start: correcting(setting, start_on)) { save_correction(setting, start_on, steps) }
       end
     end
   end
@@ -274,7 +278,8 @@ class Zakah::YearRecorder
     def recalculated(year, attributes)
       before = outcome_of(year)
       after = attributes ? outcome_of(ZakahYear.new(attributes)) : before
-      record_differs = attributes.present? && attributes.fetch(:record).as_json != year.record
+      record_differs = attributes.present? &&
+                       (attributes.fetch(:record).as_json != year.record || attributes.fetch(:currency) != year.currency)
       Step.new(year: year, attributes: attributes,
                change: Change.new(anniversary_on: year.anniversary_on, year_id: year.id, before: before, after: after,
                                   removal: nil, record_differs: record_differs))
@@ -282,29 +287,34 @@ class Zakah::YearRecorder
 
     def outcome_of(year) = Outcome.new(outcome: year.outcome.to_sym, due: year.due, start_on: year.start_on)
 
-    def preview_of(steps, start_on: nil)
-      Preview.new(changes: steps.map(&:change), digest: digest(steps, start_on))
+    def preview_of(steps, start: nil)
+      Preview.new(changes: steps.map(&:change), digest: digest(steps, start))
     end
 
-    # Of a corrected start's start_on, of each change's row, before and
-    # after, each amount with its currency, and of the record applying it
-    # would write.
-    def digest(steps, start_on)
+    # What a correction's digest covers of the start: start_on, and the start
+    # stored on the locked setting with its confirmation, so a preview is
+    # stale once another request saves a start (docs/adr-zakah/ADR-0020).
+    def correcting(setting, start_on) = [ start_on, setting.hawl_start_on, setting.hawl_confirmed_at ]
+
+    # Of a corrected start's start (correcting), of each change's row, before
+    # and after, each amount with its currency, whether its record differs,
+    # and of the record and currency applying it would write.
+    def digest(steps, start)
       side = ->(outcome) { outcome && [ outcome.outcome, outcome.due&.amount&.to_s, outcome.due&.currency&.iso_code, outcome.start_on ] }
-      Digest::SHA256.hexdigest([ start_on, steps.map do |step|
+      Digest::SHA256.hexdigest([ start, steps.map do |step|
         change = step.change
         [ change.year_id, change.anniversary_on, side.(change.before), side.(change.after), change.removal&.to_h,
-          step.attributes&.fetch(:record) ]
+          change.record_differs, step.attributes&.fetch(:record), step.attributes&.fetch(:currency) ]
       end ].to_json)
     end
 
     # What an apply answers for steps worked out again under the locks: them,
     # when they are a Stop or nil; their new Preview when its digest isn't
     # digest; else true, once the block has saved them.
-    def applied(steps, digest, start_on: nil)
+    def applied(steps, digest, start: nil)
       return steps unless steps.is_a?(Array)
 
-      preview = preview_of(steps, start_on: start_on)
+      preview = preview_of(steps, start: start)
       return preview unless preview.digest == digest
 
       yield
@@ -503,13 +513,12 @@ class Zakah::YearRecorder
       walked = walk(walk_options, **options)
       return walked unless walked.is_a?(Walk)
 
-      status = walked.status
-      attributes_for(status, walked.net_wealth) if status.complete && status.confirmed_start_on == walked.start_on
+      attributes_for(walked.status, walked.net_wealth) if walked.status.complete
     end
 
-    # A year's walk: its start, the walk's Zakah::Hawl::Status today, and the
-    # net wealth it was valued with.
-    Walk = Data.define(:start_on, :status, :net_wealth)
+    # A year's walk: the walk's Zakah::Hawl::Status today, and the net wealth
+    # it was valued with.
+    Walk = Data.define(:status, :net_wealth)
     private_constant :Walk
 
     # Walks the year Zakah::Hawl.new gives with walk_options, once it has
@@ -527,7 +536,7 @@ class Zakah::YearRecorder
       return if (anniversary_on && ends_on != anniversary_on) || (before && ends_on >= before)
 
       stop = wait_for_prices(net_wealth, start_on..ends_on, requested: requested) || (wait_for_answers if answers)
-      stop || Walk.new(start_on: start_on, status: hawl.status(today), net_wealth: net_wealth)
+      stop || Walk.new(status: hawl.status(today), net_wealth: net_wealth)
     end
 
     # Imports the year's prices if any day has none, and waits while any day

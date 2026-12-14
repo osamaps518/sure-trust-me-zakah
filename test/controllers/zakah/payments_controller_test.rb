@@ -252,6 +252,32 @@ class Zakah::PaymentsControllerTest < ActionDispatch::IntegrationTest
     assert_not unknown.reload.paid?
   end
 
+  test "a year recalculated after it is found for payment, before its lock, is checked again under the lock" do
+    year = create_year("due", due_amount: 500)
+    found = ZakahYear.find(year.id)
+    outcome = nil
+    Zakah::YearRecorder.any_instance.stubs(:record_for_payment).with do
+      ZakahYear.where(id: year.id).update_all(outcome: outcome, due_amount: nil)
+      true
+    end.returns(found)
+
+    %w[nothing_due unknown].each do |recalculated|
+      outcome = recalculated
+      ZakahYear.where(id: year.id).update_all(outcome: "due", due_amount: 500)
+      found.reload
+
+      post zakah_year_payment_path("2026-06-16"), params: { paid_on: "2026-06-17", expected_due: "500.00" }
+
+      if recalculated == "nothing_due"
+        assert_response :not_found
+      else
+        assert_redirected_to zakah_path
+        assert_equal "This year can't be worked out yet, so it can't be marked as paid.", flash[:alert]
+      end
+      assert_nil year.reload.paid_on
+    end
+  end
+
   test "paying a year not recorded yet records it, and marks it only at the amount the dialog showed" do
     seed_example_a
 

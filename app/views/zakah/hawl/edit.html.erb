@@ -13,7 +13,8 @@
         <%= render DS::Alert.new(message: t(".#{@stop.reason}", date: format_date(@stop.year.anniversary_on)), variant: :error) %>
       <% end %>
 
-      <%= f.date_field :hawl_start_on, label: t(".start_on"), max: Date.current, help_text: (t(".hint") if @removable) %>
+      <%= f.date_field :hawl_start_on, label: t(".start_on"), max: Date.current, help_text: (t(".hint") if @removable),
+                                       readonly: @preview.present? %>
 
       <% if @latest_anniversary %>
         <% descriptions = {
@@ -26,7 +27,7 @@
           <legend class="text-sm font-medium text-primary mb-2"><%= t(".question") %></legend>
           <% descriptions.each do |meaning, description| %>
             <label class="flex items-start gap-3 p-3 border border-secondary rounded-lg cursor-pointer hover:bg-surface-inset transition-colors" data-zakah-meaning="<%= meaning %>">
-              <%= radio_button_tag :meaning, meaning, @meaning == meaning, class: "form-radio mt-0.5" %>
+              <%= radio_button_tag :meaning, meaning, @meaning == meaning, class: "form-radio mt-0.5", disabled: @preview.present? %>
               <div class="flex-1 text-sm">
                 <div class="font-medium text-primary"><%= t(".meanings.#{meaning}.label") %></div>
                 <div class="text-xs text-secondary"><%= description %></div>
@@ -37,13 +38,10 @@
       <% end %>
 
       <% if @preview %>
+        <%= hidden_field_tag :meaning, @meaning %>
         <%= hidden_field_tag :preview_digest, @preview.digest %>
-        <% if zakah_recalculation_kind(@preview) == :lines %>
-          <ul class="space-y-1 text-sm text-primary">
-            <% @preview.changes.each do |change| %>
-              <li class="tabular-nums privacy-sensitive" data-zakah-recalculation-line><%= zakah_recalculation_line(change) %></li>
-            <% end %>
-          </ul>
+        <% if @preview.changes.any? %>
+          <%= render "zakah/recalculations/lines", changes: @preview.changes %>
         <% else %>
           <p class="text-sm text-secondary" data-zakah-recalculation-message><%= t(".no_rows_change") %></p>
         <% end %>

@@ -10,11 +10,7 @@
 
       <% case kind %>
       <% when :lines %>
-        <ul class="space-y-1 text-sm text-primary">
-          <% @preview.changes.each do |change| %>
-            <li class="tabular-nums privacy-sensitive" data-zakah-recalculation-line><%= zakah_recalculation_line(change) %></li>
-          <% end %>
-        </ul>
+        <%= render "zakah/recalculations/lines", changes: @preview.changes %>
       <% when :same_results, :nothing_changes %>
         <p class="text-sm text-secondary" data-zakah-recalculation-message><%= t(".#{kind}") %></p>
       <% else %>

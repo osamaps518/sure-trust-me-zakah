@@ -44,6 +44,7 @@ class Zakah::HistoryViewTest < ActionView::TestCase
     assert_select "[data-zakah-year=due]" do
       assert_select "span", text: "Not recorded yet"
       assert_select "a", text: "Mark as paid"
+      assert_select "a", text: "Recalculate", count: 0
       assert_select "[data-zakah-record], [data-zakah-no-record], [data-zakah-unchecked-days]", count: 0
     end
   end

@@ -100,14 +100,13 @@ module ZakahHelper
     t("zakah.gaps.#{gap["reason"]}", account: gap["account"], metal: metal, date: gap["on"] && format_date(Date.iso8601(gap["on"])))
   end
 
-  # What a preview (Zakah::YearRecorder::Preview), Recalculate's or a
-  # corrected start's, shows: :lines when a year's outcome or amount
-  # changes, or a year is removed or added; :same_results when only a start
-  # or a record differs; :nothing_changes when Save would write nothing but
-  # a corrected start (docs/design-zakah/completed-years.md).
+  # What Recalculate's preview (Zakah::YearRecorder::Preview) shows: :lines
+  # when a year's outcome or amount changes, or a year is removed;
+  # :same_results when only a start or a record differs; :nothing_changes
+  # when Save would write nothing (docs/design-zakah/completed-years.md).
   def zakah_recalculation_kind(preview)
     changes = preview.changes
-    if changes.any? { |change| change.removal || change.before.nil? || change.before.outcome != change.after.outcome || change.before.due != change.after.due }
+    if changes.any? { |change| change.removal || change.before.outcome != change.after.outcome || change.before.due != change.after.due }
       :lines
     elsif changes.any? { |change| change.before != change.after || change.record_differs }
       :same_results

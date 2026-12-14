@@ -644,8 +644,7 @@ class Zakah::YearRecorderTest < ActiveSupport::TestCase
   test "example V: a recalculation waits for prices only while their import runs" do
     seed_example_a
     record_pending
-    euros = seed_account("Euro savings", { Date.new(2025, 6, 20) => 0, Date.new(2026, 1, 10) => 1000 }, currency: "EUR")
-    ZakahAccountSetting.create!(user: @user, account: euros, included: true)
+    seed_euro_savings
 
     year_of_euros = ->(args) do
       args.second.any? do |request|
@@ -1034,6 +1033,45 @@ class Zakah::YearRecorderTest < ActiveSupport::TestCase
       answer = apply_correction(Date.new(2026, 6, 18), preview.digest)
     end
     assert_equal preview_correction(Date.new(2026, 6, 18)).digest, answer.digest
+
+    assert_equal [], start_new_hawl(Date.new(2026, 6, 18))
+    assert_no_changes -> { [ ZakahYear.pluck(:id, :updated_at), @user.zakah_setting.reload.attributes ] } do
+      answer = apply_correction(Date.new(2026, 6, 17), preview.digest)
+    end
+    assert_instance_of Zakah::YearRecorder::Preview, answer
+    assert_equal Date.new(2026, 6, 18), @user.zakah_setting.reload.hawl_start_on
+
+    fresh = preview_correction(Date.new(2026, 6, 17))
+    assert_equal true, apply_correction(Date.new(2026, 6, 17), fresh.digest)
+    travel 1.hour
+    assert_no_changes -> { @user.zakah_setting.reload.hawl_confirmed_at } do
+      assert_instance_of Zakah::YearRecorder::Preview, apply_correction(Date.new(2026, 6, 17), fresh.digest)
+    end
+  end
+
+  test "example C: a currency changed at the same values changes a year with no amount, for Recalculate and a correction" do
+    seed_example_c(Date.new(2026, 6, 25))
+    year = record_pending.years.sole
+    assert year.outcome_nothing_due?
+    recalculation = preview_recalculation
+    correction = preview_correction(HAWL_START_ON)
+    @user.family.update!(currency: "EUR")
+    ExchangeRate.insert_all!((HAWL_START_ON - 10..Date.new(2026, 6, 25)).flat_map do |date|
+      [ { from_currency: "USD", to_currency: "EUR", date: date, rate: 1 },
+        { from_currency: "XAU", to_currency: "EUR", date: date, rate: Zakah::MetalPrice::TROY_OUNCE_GRAMS * 100 },
+        { from_currency: "XAG", to_currency: "EUR", date: date, rate: Zakah::MetalPrice::TROY_OUNCE_GRAMS } ]
+    end)
+
+    answers = nil
+    assert_no_changes -> { ZakahYear.pluck(:id, :currency, :record, :updated_at) } do
+      answers = [ apply_recalculation(recalculation.digest), apply_correction(HAWL_START_ON, correction.digest) ]
+    end
+    assert_equal [ Zakah::YearRecorder::Preview ] * 2, answers.map(&:class)
+
+    fresh = preview_recalculation
+    assert fresh.changes.sole.record_differs
+    assert_equal true, apply_recalculation(fresh.digest)
+    assert_equal "EUR", year.reload.currency
   end
 
   test "example D: a new hawl or a correction that needs a year waits for the account never asked about" do
@@ -1048,7 +1086,10 @@ class Zakah::YearRecorderTest < ActiveSupport::TestCase
     assert_equal [ :never_asked, [ savings ] ], [ stop.reason, stop.accounts ]
 
     assert_equal [], start_new_hawl(Date.new(2026, 6, 10))
-    @user.zakah_setting.update!(hawl_start_on: HAWL_START_ON)
+    setting = @user.zakah_setting.reload
+    assert_equal [ Date.new(2026, 6, 10), Time.current ], [ setting.hawl_start_on, setting.hawl_confirmed_at ]
+    assert_equal 0, ZakahYear.count
+    setting.update!(hawl_start_on: HAWL_START_ON)
 
     travel_to_family_day(@user, Date.new(2026, 7, 1))
     assert_equal :never_asked, preview_correction(Date.new(2025, 7, 10)).reason

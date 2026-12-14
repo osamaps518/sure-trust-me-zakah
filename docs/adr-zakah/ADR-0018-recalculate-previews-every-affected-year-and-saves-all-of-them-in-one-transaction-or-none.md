@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-14 (Journey's D6, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). The recorder's preview and its save were built in PR #TBD, for [issue 66](https://github.com/osamaps518/sure-trust-me-zakah/issues/66), and are in [Completed years](../design-zakah/completed-years.md). The dialog comes later in Journey's Batch 3.
+Accepted, 2026-12-14 (Journey's D6, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). The recorder's preview and its save were built in PR #TBD, for [issue 66](https://github.com/osamaps518/sure-trust-me-zakah/issues/66), and are in [Completed years](../design-zakah/completed-years.md). The dialog ships in the same batch, for [issue 67](https://github.com/osamaps518/sure-trust-me-zakah/issues/67).
 
 ## Context
 
@@ -14,7 +14,7 @@ A recorded year can be wrong once the user fixes something: an account they forg
 
 - **The preview lists every affected year before anything changes:** the year asked for, and each unpaid year that follows from it, oldest first. A year follows from the one before it when its `start_on` is that year's anniversary, or when it has none (saved before the record existed).
 - **Each year is walked from its own row's `start_on`,** with the user's answers as they are now, and not chained in memory. A row with no `start_on` is walked with `saved_before:`, and stays as it is if that walk doesn't end on its anniversary.
-- **A year whose hawl broke is removed, and so is every year after a year that breaks, or comes out with nothing due or unknown.** Each removed year says why: the day the hawl broke, or the earlier year.
+- **A year whose hawl broke is removed, and so is every year that follows from a year that breaks, or comes out with nothing due or unknown.** Only those years can be removed: a year that doesn't follow, counted from a start the user confirmed later, isn't in the preview. Each removed year says why: the day the hawl broke, or the earlier year.
 - **Each year that stays says whether the record worked out now differs from the one stored,** so Save can be offered when only what counted has changed.
 - **Saving works the preview out again under the locks** on the user's `zakah_settings` row and their year rows, and saves only if its digest is the one the user saw: every row updated in place, keeping its `created_at`, and every removed row deleted, in one transaction. Otherwise nothing is saved and the new preview is the answer.
 - **It waits for accounts never asked about, and for prices only while their import runs:** it is the user's own request, as Mark paid is (ADR-0010, ADR-0011).
