@@ -105,12 +105,29 @@ Recalculate works a recorded year out again with the user's answers as they are 
 
 **The save.** `Zakah::YearRecorder.new(user).apply_recalculation(anniversary_on, digest)` locks the user's year rows (`SELECT ... FOR UPDATE`) and works the preview out again. With the same digest it saves every change in one transaction and answers true: a row whose outcome, amount, start or record differs is updated in place, keeping its id and `created_at`, and a removed row is deleted. With another digest it saves nothing and answers the new preview. It answers nil or a `Stop` as the preview does. Mark paid holds only the year's own row lock, so a payment committed during the save is waited for and then found.
 
+**The dialog.** `Zakah::RecalculationsController` (`app/controllers/zakah/recalculations_controller.rb`, #TBD) shows the recorder's answer and works nothing out. It finds the year among the report's years by the anniversary in the path, and answers 404 unless Recalculate is offered on it (`recalculable?`, below): a provisional year, a paid one, one with a paid year after it, any other date, another user's year. A year a first tab's save removed is not found in a second.
+
+| Route | |
+|---|---|
+| `GET /zakah/years/:anniversary_on/recalculation/new` | The preview, in the modal frame, titled "Recalculate with your answers today" |
+| `POST /zakah/years/:anniversary_on/recalculation` | `preview_digest`. Saved: back to the page with "Recalculated years saved." Another digest: 422, the new preview under "Something changed since you opened this. Check the new results." A wait: 422, the dialog with the wait's words |
+
+What the dialog shows (`app/views/zakah/recalculations/new.html.erb`, `ZakahHelper#zakah_recalculation_kind`):
+
+- **Lines,** when any year's outcome or amount changes, or a year is removed: one per change, "%{date}: %{before} → %{after}", where a side is the amount for a due year and the history's status otherwise (Nothing due; Not worked out yet). A removed year reads "%{date}: removed, because the hawl broke on %{on}", "because nothing was due on %{prior}" or "because %{prior} can't be worked out yet". A year that stays the same keeps its line, both sides equal. Dates are in the family's format, without the Hijri date. With Save these results.
+- **"The results stay the same, but what counted for them has changed."**, with Save and no line, when only a start or a record differs.
+- **"Nothing changes."**, with no Save, when the save would write nothing.
+- **The waits,** with no Save: "Choose for these accounts first: %{names}." with Review accounts, or "Prices for these years are still coming in. Try again in a few minutes."
+
+The route's line in `config/routes.rb` doesn't mention zakah, so the file stays at its pinned three lines (`test/architecture/zakah_seams_test.rb`).
+
 ## The report's years
 
 `Zakah::Report#years` (`app/models/zakah/report.rb`) lists the completed years newest first, each a `Zakah::Report::Year` (`app/models/zakah/report/year.rb`): `anniversary_on`, `start_on`, `outcome` (`:due`, `:nothing_due` or `:unknown`), `due`, `paid_on`, `record`, `provisional?` and `status`. The report writes nothing (`project.md` D4, #50).
 
 - **The recorded rows,** and above them the oldest completed year with no row, worked out on the read and marked provisional. It is the running cycle's year once that has completed from a confirmed start, since the walk starts after the latest row. A provisional year has no record.
 - **Nothing follows an unknown year.** While any row is `unknown`, no provisional year is listed. Rows saved before the record existed that sit after an unknown one are listed as they are. While the newest row is `unknown`, the running cycle stays on that year: it is walked from the row's `start_on`, or, with none, as the latest year saved before it, as the recorder walks it again. So `hawl` is that year's, not a new one from its anniversary.
+- **Whether Recalculate is offered.** Each year's `recalculable?` is true for a recorded row that is unpaid with no paid year after it, whatever its outcome; false for a provisional year. The history's button, the dialog's 404 and the card's way out all read it, so they follow one rule (#TBD).
 - **One read of the rows.** The rows are read once, and the running cycle walks from that read (`Zakah::Hawl.new(user, saved_years:)`), so a year the job records during the read shows as provisional or as recorded, never as neither. The read takes no lock.
 
 `needs_recording?` says whether a visit could change what the recorder finds. It is true when a completed year has no row, or an unknown row's `updated_at` is older than the newest `updated_at` among the user's `zakah_settings` and `zakah_account_settings` rows; and false while a visible account has no answer, or while the prices of the year the recorder walks first (the oldest unknown row, else the provisional year) are importing or waiting to retry (`Zakah::PriceHistory#range_status`). It queues and claims nothing.
@@ -130,7 +147,8 @@ Recalculate works a recorded year out again with the user's answers as they are 
 - **Paid on** its date, a row saved before the record existed included.
 - **What counted,** a disclosure with the record: the madhab (or the user's own rules' name), the nisab, the net, and each account's name and value, as copied when the year was recorded. A row with an empty record says "No record of what counted for this year."
 - **Unchecked days:** "265 of 355 days couldn't be checked.", only when there are some.
-- **Why a year is unknown:** an `unknown` row shows its record's first gap's message, the same words Mark paid's error ends with (`ZakahHelper#zakah_record_reason`). A row with an empty record shows none.
+- **Why a year is unknown:** an `unknown` row shows its record's first gap's message, the same words Mark paid's error ends with (`ZakahHelper#zakah_record_reason`). A row with an empty record shows none. Where Recalculate is offered, the reason is followed by "Fixed this in Sure? Recalculate".
+- **Recalculate** on each year it is offered on (`recalculable?`), opening `/zakah/years/2026-06-16/recalculation/new` in the modal frame: beside the status, or after an unknown year's reason (#TBD).
 
 ## Paying a year
 
@@ -156,7 +174,7 @@ The amount check and the mark hold a row lock on the year, so two requests can't
 `Zakah::Hawl` (`app/models/zakah/hawl.rb`) starts the next cycle from the latest saved year's anniversary, or from the user's confirmed start if that is later. A `nothing_due` year starts no cycle: its anniversary is lost, and a new hawl starts when wealth next reaches nisab (`project.md` D6, #50).
 
 - While the latest `nothing_due` year is on or after that start, the walk has no confirmed start and reports no reset. `zakah_settings` keeps the user's date and its confirmation: the walk works this out from the row, so removing the row brings the old start back.
-- The finder looks only at days after that anniversary, as if the anniversary were a break. It proposes the first day at or above nisab after it, never the anniversary or a day before it. With no such day, wealth is below nisab today, unless the anniversary is today and today's wealth can't be compared with nisab: then the walk gives that comparison's gaps, and the estimate is incomplete.
+- The finder looks only at days after that anniversary, as if the anniversary were a break. It proposes the first day at or above nisab after it, never the anniversary or a day before it. With no such day, wealth is below nisab today, unless the anniversary is today. Then today's comparison decides: below nisab, it is below nisab today; can't be compared, the walk gives that comparison's gaps; at or above nisab (a deposit synced, or an account ticked, after the year was recorded), the walk finds no start and gives one gap, `nisab_on_lost_anniversary`, dated the next day, the first a start can be found on. The estimate is then incomplete, and the card offers Recalculate on that year, which values the day as it is now (The card, #TBD).
 - A start the user confirms after that anniversary is walked as usual.
 
 ## Known limits

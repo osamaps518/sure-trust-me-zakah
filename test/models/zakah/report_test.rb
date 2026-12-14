@@ -422,6 +422,48 @@ class Zakah::ReportTest < ActiveSupport::TestCase
     assert_equal [ [ HAWL_ANNIVERSARY_ON, false ], [ HAWL_START_ON, false ] ], listed_years
   end
 
+  test "each year says whether Recalculate is offered on it: unpaid, recorded and with no paid year after it" do
+    seed_example_a(today: Date.new(2027, 6, 7))
+    travel_to_family_day(@user, HAWL_TODAY)
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, false ] ], recalculable_years
+
+    travel_to_family_day(@user, Date.new(2027, 6, 7))
+    first, second = Zakah::YearRecorder.new(@user).record_pending.years
+
+    assert_equal [ [ Date.new(2027, 6, 6), true ], [ HAWL_ANNIVERSARY_ON, true ] ], recalculable_years
+
+    second.mark_paid(on: Date.new(2027, 6, 7))
+
+    assert_equal [ [ Date.new(2027, 6, 6), false ], [ HAWL_ANNIVERSARY_ON, false ] ], recalculable_years
+
+    second.undo_payment
+    first.mark_paid(on: HAWL_TODAY)
+
+    assert_equal [ [ Date.new(2027, 6, 6), true ], [ HAWL_ANNIVERSARY_ON, false ] ], recalculable_years
+  end
+
+  test "Recalculate is offered on a year with nothing due, and on example G's unknown year" do
+    seed_example_c(HAWL_TODAY)
+    record_on(HAWL_TODAY)
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, true ] ], recalculable_years
+
+    [ ZakahYear, ZakahSetting, ZakahAccountSetting, ExchangeRate ].each(&:delete_all)
+    seed_example_g
+    Zakah::YearRecorder.new(@user).record_pending
+
+    assert_equal [ [ Date.new(2023, 5, 22), true ] ], recalculable_years
+  end
+
+  test "Recalculate isn't offered on an unknown row saved before this round with a paid year after it" do
+    seed_example_a(today: Date.new(2027, 6, 7))
+    @user.zakah_years.create!(anniversary_on: HAWL_START_ON, outcome: "unknown")
+    save_due_year(@user, HAWL_ANNIVERSARY_ON, 500).update!(paid_on: HAWL_TODAY)
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, false ], [ HAWL_START_ON, false ] ], recalculable_years
+  end
+
   test "the reason that leads an incomplete card, and how many follow it" do
     seed_example_l(confirm: false)
 
@@ -642,6 +684,8 @@ class Zakah::ReportTest < ActiveSupport::TestCase
     end
 
     def listed_years = Zakah::Report.new(@user).years.map { |year| [ year.anniversary_on, year.provisional? ] }
+
+    def recalculable_years = Zakah::Report.new(@user).years.map { |year| [ year.anniversary_on, year.recalculable? ] }
 
     # Every visible account but Checking Account answered in the accounts form.
     def answer_other_accounts

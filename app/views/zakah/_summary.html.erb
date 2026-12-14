@@ -130,7 +130,7 @@
           <%= render DS::Link.new(text: t("zakah.history.mark_paid"), href: new_zakah_year_payment_path(year.anniversary_on.iso8601),
                                   frame: :modal, icon: "check") %>
         <% when :incomplete %>
-          <% if !preparing && (action = zakah_gap_action(blocker)) %>
+          <% if !preparing && (action = zakah_gap_action(blocker, year: report.blocker_year)) %>
             <%= render(action[:method] ? DS::Button.new(variant: :secondary, **action) : DS::Link.new(variant: :secondary, **action)) %>
           <% end %>
         <% end %>

@@ -149,13 +149,18 @@ class Zakah::Hawl
     # of a year saved with nothing due ends the walk as a break does, so the
     # start is never that day or one before it. When that anniversary is today
     # there is no day to walk: today's comparison still gives its gaps when it
-    # is incomplete, and is otherwise below nisab today.
+    # is incomplete, is below nisab today when below, and at or above nisab
+    # gives the gap nisab_on_lost_anniversary, dated the next day, the first a
+    # start can be found on (docs/design-zakah/completed-years.md).
     def discover_start(first, today, breakdowns, thresholds)
       below_today = { found_start_on: nil, below_nisab_today: true, gaps: [] }
       lost_on = lost_anniversary_on if lost_anniversary_on && lost_anniversary_on >= first - 1
       if lost_on == today
         _, comparison = comparison_on(today, breakdowns, thresholds)
-        return below_today unless comparison.status == :incomplete
+        case comparison.status
+        when :below_nisab then return below_today
+        when :at_or_above_nisab then return { gaps: [ Zakah::Gap.new(reason: :nisab_on_lost_anniversary, on: today + 1) ] }
+        end
 
         return { gaps: [ Zakah::Gap.new(reason: :hawl_day_unknown, on: today), *comparison.gaps ].uniq }
       end

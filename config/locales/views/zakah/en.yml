@@ -71,6 +71,7 @@ en:
       needs_gold_weight: "%{account} is valued by its pure gold weight, which you can't enter yet."
       needs_review: "%{account} has no settled ruling in this madhab yet."
       negative_cash: "%{account}: on %{date} its holdings are worth more than the account, so its cash is unknown."
+      nisab_on_lost_anniversary: Your last hawl year ended today with nothing due. A new start can be found from %{date}.
       no_accounts_chosen: You haven't chosen your accounts yet.
       no_balance_history: "%{account} has no balance history yet."
       outside_calendar_range: A date is outside the range of the Hijri calendar the app knows.
@@ -79,8 +80,10 @@ en:
     history:
       description: Each completed hawl year, so you can record when you pay it.
       due_on: Due %{date}
+      fixed_in_sure: Fixed this in Sure?
       mark_paid: Mark as paid
       not_recorded: Not recorded yet
+      recalculate: Recalculate
       record:
         madhab: Madhab
         net: Net zakatable wealth
@@ -160,6 +163,23 @@ en:
       description: Show a Zakah page in the sidebar, under Portfolio.
       open_page: Open the Zakah page
       title: Zakah
+    recalculations:
+      create:
+        changed: Something changed since you opened this. Check the new results.
+        saved: Recalculated years saved.
+      lines:
+        change: "%{date}: %{before} → %{after}"
+        removed:
+          hawl_broke: "%{date}: removed, because the hawl broke on %{on}"
+          nothing_due: "%{date}: removed, because nothing was due on %{on}"
+          unknown: "%{date}: removed, because %{on} can't be worked out yet"
+      new:
+        never_asked: "Choose for these accounts first: %{names}."
+        nothing_changes: Nothing changes.
+        prices_importing: Prices for these years are still coming in. Try again in a few minutes.
+        same_results: The results stay the same, but what counted for them has changed.
+        submit: Save these results
+        title: Recalculate with your answers today
     result:
       below_nisab: Below nisab on the hawl anniversary of %{date}.
       rate_of_net: "%{rate} of the net zakatable wealth held that day."

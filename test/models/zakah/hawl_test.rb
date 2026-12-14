@@ -354,6 +354,29 @@ class Zakah::HawlTest < ActiveSupport::TestCase
     assert_equal [ gap(:hawl_start_unconfirmed, HAWL_ANNIVERSARY_ON + 1) ], status.gaps
   end
 
+  test "on the anniversary of a year with nothing due, wealth back at nisab finds no start and says so, dated the next day" do
+    seed_nothing_due_example(HAWL_ANNIVERSARY_ON)
+    record_year(:nothing_due)
+
+    status = Zakah::Hawl.new(@user.reload).status(HAWL_ANNIVERSARY_ON)
+
+    assert status.below_nisab_today
+    assert_empty status.gaps
+
+    accounts(:depository).balances.find_by!(date: HAWL_ANNIVERSARY_ON).update!(balance: 1000, cash_balance: 1000,
+                                                                               start_cash_balance: 1000)
+
+    status = Zakah::Hawl.new(@user.reload).status(HAWL_ANNIVERSARY_ON)
+
+    assert_nil status.found_start_on
+    assert_not status.below_nisab_today
+    assert_equal [ gap(:nisab_on_lost_anniversary, HAWL_ANNIVERSARY_ON + 1) ], status.gaps
+
+    status = Zakah::Hawl.new(@user.reload).status(HAWL_ANNIVERSARY_ON + 1)
+
+    assert_equal HAWL_ANNIVERSARY_ON + 1, status.found_start_on
+  end
+
   test "a start confirmed after a year with nothing due is walked to its own anniversary" do
     today = Date.new(2026, 6, 25)
     setting = seed_nothing_due_example(today, HAWL_ANNIVERSARY_ON + 4 => 1000)

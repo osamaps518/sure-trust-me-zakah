@@ -55,9 +55,17 @@ class Zakah::Report
   # The completed years as Zakah::Report::Year, newest first: the recorded
   # rows, and above them the oldest completed year with no row, worked out on
   # the read, unless a row is unknown (project.md D6). The rows are read once,
-  # and the running cycle walks from the same read.
+  # and the running cycle walks from the same read. Recalculate is offered on
+  # each row with no paid year from it on.
   def years
-    @years ||= [ provisional_year, *rows.map { |row| Year.recorded(row, headline: headline_time?(row)) } ].compact
+    @years ||= begin
+      paid_from = false
+      recorded = rows.map do |row|
+        paid_from ||= row.paid?
+        Year.recorded(row, headline: headline_time?(row), recalculable: !paid_from)
+      end
+      [ provisional_year, *recorded ].compact
+    end
   end
 
   def calendar = @calendar ||= Zakah::Calendar.for(rules.hawl.value.fetch(:calendar))
@@ -111,6 +119,18 @@ class Zakah::Report
   end
 
   def blocker = blockers.first
+
+  # The year in years the blocker names, whose Recalculate may be its way
+  # out: the unknown year later years wait for, or the year that ended the
+  # day before nisab was reached on its lost anniversary. Nil for any other
+  # blocker (docs/design-zakah/the-card.md).
+  def blocker_year
+    on = case blocker&.reason
+    when :earlier_year_unknown then blocker.on
+    when :nisab_on_lost_anniversary then blocker.on - 1
+    end
+    years.find { |year| year.anniversary_on == on } if on
+  end
 
   # How many families the headline year's amount could feed, priced on its
   # anniversary (Zakah::FamilyFood); nil outside :year_due.

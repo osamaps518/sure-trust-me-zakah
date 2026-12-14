@@ -107,7 +107,61 @@ class Zakah::HistoryViewTest < ActionView::TestCase
     end
   end
 
+  test "each year Recalculate is offered on has it, in the modal frame, and no other year has it" do
+    @user.zakah_years.create!(anniversary_on: Date.new(2024, 7, 7), outcome: "due", due_amount: 250, currency: "USD",
+                              paid_on: Date.new(2024, 7, 8))
+    @user.zakah_years.create!(anniversary_on: Date.new(2025, 6, 26), outcome: "nothing_due", currency: "USD")
+    @user.zakah_years.create!(anniversary_on: HAWL_ANNIVERSARY_ON, outcome: "due", due_amount: 500, currency: "USD")
+
+    render_history(*Zakah::Report.new(@user).years)
+
+    [ "2025-06-26", "2026-06-16" ].each do |anniversary|
+      assert_select "[data-zakah-anniversary='#{anniversary}'] a[href=?][data-turbo-frame=modal]",
+                    new_zakah_year_recalculation_path(anniversary), text: "Recalculate", count: 1
+    end
+    assert_select "[data-zakah-anniversary='2024-07-07'] a", text: "Recalculate", count: 0
+  end
+
+  test "example G: an unknown year's reason, then Fixed this in Sure? and Recalculate" do
+    @user.zakah_years.create!(anniversary_on: Date.new(2023, 5, 22), start_on: Date.new(2022, 6, 1), outcome: "unknown",
+                              currency: "USD", record: unknown_record)
+
+    render_history(*Zakah::Report.new(@user).years)
+
+    assert_select "[data-zakah-anniversary='2023-05-22']" do
+      assert_select "[data-zakah-year-reason-line]" do |lines|
+        assert_equal "Checking Account: its balance history starts on 19.03.2026, and not from a recorded zero, " \
+                     "so the days before are unknown. Fixed this in Sure? Recalculate", lines.first.text.squish
+      end
+      assert_select "[data-zakah-year-reason-line] a[href=?][data-turbo-frame=modal]", new_zakah_year_recalculation_path("2023-05-22"),
+                    text: "Recalculate"
+      assert_select "a", text: "Recalculate", count: 1
+    end
+  end
+
+  test "an unknown year with a paid year after it shows its reason alone, and one with no record neither" do
+    travel_to_family_day(@user, Date.new(2027, 4, 10))
+    @user.zakah_years.create!(anniversary_on: Date.new(2023, 5, 22), start_on: Date.new(2022, 6, 1), outcome: "unknown",
+                              currency: "USD", record: unknown_record)
+    @user.zakah_years.create!(anniversary_on: HAWL_START_ON, outcome: "unknown", currency: "USD")
+    @user.zakah_years.create!(anniversary_on: Date.new(2027, 4, 9), start_on: Date.new(2026, 4, 19), outcome: "due",
+                              due_amount: 250, currency: "USD", paid_on: Date.new(2027, 4, 10))
+
+    render_history(*Zakah::Report.new(@user).years)
+
+    assert_select "[data-zakah-anniversary='2023-05-22'] [data-zakah-year-reason-line]" do |lines|
+      assert_equal "Checking Account: its balance history starts on 19.03.2026, and not from a recorded zero, " \
+                   "so the days before are unknown.", lines.first.text.squish
+    end
+    assert_select "[data-zakah-anniversary='2025-06-26'] [data-zakah-year-reason]", count: 0
+    assert_select "a", text: "Recalculate", count: 0
+  end
+
   private
+    def unknown_record
+      { "gaps" => [ { "reason" => "before_history", "account" => "Checking Account", "metal" => nil, "on" => "2026-03-19" } ] }
+    end
+
     def recorded(outcome, on: HAWL_ANNIVERSARY_ON, due_amount: nil, record: {}, paid_on: nil)
       row = @user.zakah_years.create!(anniversary_on: on, outcome: outcome, due_amount: due_amount, currency: "USD", record: record,
                                       paid_on: paid_on)

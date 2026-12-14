@@ -515,6 +515,7 @@ Rails.application.routes.draw do
       resource :madhab, only: %i[edit update]
       resources :years, only: [], param: :anniversary_on do
         resource :payment, only: %i[new create destroy]
+        resource :recalculation, only: %i[new create]
       end
     end
   end
