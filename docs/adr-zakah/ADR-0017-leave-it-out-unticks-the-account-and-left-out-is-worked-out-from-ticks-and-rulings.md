@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-13 (Journey's D9, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). Built in PR #TBD: "Left out" for [issue 58](https://github.com/osamaps518/sure-trust-me-zakah/issues/58) and [issue 62](https://github.com/osamaps518/sure-trust-me-zakah/issues/62), "Leave it out" for [issue 63](https://github.com/osamaps518/sure-trust-me-zakah/issues/63). How the card shows both: [The card](../design-zakah/the-card.md). Builds on [ADR-0004](ADR-0004-a-value-the-app-cant-know-makes-the-estimate-incomplete-never-zero.md), which makes such an account block the estimate, and [ADR-0005](ADR-0005-the-user-ticks-their-accounts-each-at-100-percent-for-the-current-user-only.md), which makes ticking the one way an account counts.
+Accepted, 2026-12-13 (Journey's D9, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). Built in PR #71: "Left out" for [issue 58](https://github.com/osamaps518/sure-trust-me-zakah/issues/58) and [issue 62](https://github.com/osamaps518/sure-trust-me-zakah/issues/62), "Leave it out" for [issue 63](https://github.com/osamaps518/sure-trust-me-zakah/issues/63). How the card shows both: [The card](../design-zakah/the-card.md). Builds on [ADR-0004](ADR-0004-a-value-the-app-cant-know-makes-the-estimate-incomplete-never-zero.md), which makes such an account block the estimate, and [ADR-0005](ADR-0005-the-user-ticks-their-accounts-each-at-100-percent-for-the-current-user-only.md), which makes ticking the one way an account counts.
 
 ## Context
 

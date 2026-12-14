@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-13 (Journey's D8, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). Built in PR #TBD: the dialog and what it stores for [issue 59](https://github.com/osamaps518/sure-trust-me-zakah/issues/59), and the card's madhab line, with Change, for [issue 62](https://github.com/osamaps518/sure-trust-me-zakah/issues/62). Refines [ADR-0003](ADR-0003-rulings-come-from-a-madhab-with-closed-options-the-default-is-maliki-and-the-user-picks-one-of-four-or-their-own-rules.md), which says what the user can pick; this one says how. How to use it: [Madhabs](../zakah-rules.md#madhabs).
+Accepted, 2026-12-13 (Journey's D8, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). Built in PR #71: the dialog and what it stores for [issue 59](https://github.com/osamaps518/sure-trust-me-zakah/issues/59), and the card's madhab line, with Change, for [issue 62](https://github.com/osamaps518/sure-trust-me-zakah/issues/62). Refines [ADR-0003](ADR-0003-rulings-come-from-a-madhab-with-closed-options-the-default-is-maliki-and-the-user-picks-one-of-four-or-their-own-rules.md), which says what the user can pick; this one says how. How to use it: [Madhabs](../zakah-rules.md#madhabs).
 
 ## Context
 

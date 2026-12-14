@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-13 (Journey's D2, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). The queueing was built in PR #50, for [issue 40](https://github.com/osamaps518/sure-trust-me-zakah/issues/40), and is in [Completed years](../design-zakah/completed-years.md). The 28 days were built in PR #TBD, for [issue 58](https://github.com/osamaps518/sure-trust-me-zakah/issues/58), and are in [The card](../design-zakah/the-card.md).
+Accepted, 2026-12-13 (Journey's D2, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). The queueing was built in PR #50, for [issue 40](https://github.com/osamaps518/sure-trust-me-zakah/issues/40), and is in [Completed years](../design-zakah/completed-years.md). The 28 days were built in PR #71, for [issue 58](https://github.com/osamaps518/sure-trust-me-zakah/issues/58), and are in [The card](../design-zakah/the-card.md).
 
 ## Context
 
