@@ -165,7 +165,8 @@ These are copies, not links: an account deleted later keeps its line.
 - **The payment routes name a year by its anniversary,** so they work for a provisional year (`config/routes.rb:517-519` takes a row id today).
 - **Mark paid** opens a dialog asking for the date paid, today by default and never in the future. For a year with no row it records the year first. If the recorded amount differs from the one the dialog showed, the dialog shows again with the new amount.
 - **Undo** asks first (`DS::Button`'s `confirm:`, `app/components/DS/button.rb:8`, `:29`).
-- **Recalculate** is offered on an unpaid recorded year with no paid year after it. It previews every affected year: that year and each unpaid year after it, each walked from the row before it with the user's answers as they are now (`Zakah::Hawl.new(user, saved_before:)`, `app/models/zakah/hawl.rb:43-48`). Each is walked from its own row's `start_on`, not with `saved_before:` alone: that walk takes the later of the user's stored start and the row before (`app/models/zakah/hawl.rb:57`), so once the stored start has moved past a year (a new start confirmed after a year with nothing due, or "Start a new hawl") it would walk the newer cycle. A row saved before this round has no `start_on`: it is walked with `saved_before:`, and if that walk doesn't end on the row's anniversary the row is left as it is. Each year shows its old and new result. If a year breaks or comes out with nothing due, the preview shows the years after it as removed. The same when it comes out unknown: nothing is worked out past an unknown year (`project.md` D6), so the unpaid years after it are shown as removed, and the job records them again once that year has its outcome. On confirm the recorder works it out again under the lock. If anything differs from what the preview showed, the preview shows again. Otherwise every change is saved in one transaction.
+- **Recalculate** is offered on an unpaid recorded year with no paid year after it. It previews every affected year: that year and each unpaid year that follows from it, each walked from the row before it with the user's answers as they are now (`Zakah::Hawl.new(user, saved_before:)`, `app/models/zakah/hawl.rb:43-48`). Each is walked from its own row's `start_on`, not with `saved_before:` alone: that walk takes the later of the user's stored start and the row before (`app/models/zakah/hawl.rb:57`), so once the stored start has moved past a year (a new start confirmed after a year with nothing due, or "Start a new hawl") it would walk the newer cycle. A row saved before this round has no `start_on`: it is walked with `saved_before:`, and if that walk doesn't end on the row's anniversary the row is left as it is. Each year shows its old and new result. If a year breaks or comes out with nothing due, the preview shows the years after it as removed. The same when it comes out unknown: nothing is worked out past an unknown year (`project.md` D6), so the unpaid years after it are shown as removed, and the job records them again once that year has its outcome. On confirm the recorder works it out again under the lock. If anything differs from what the preview showed, the preview shows again. Otherwise every change is saved in one transaction.
+- **The years that follow from a year.** A year follows from the one before it when its `start_on` is that year's anniversary. A row with no `start_on`, saved before this round, counts as following. A row counted from a start the user confirmed later (D12) doesn't follow: it is not in the preview and is never removed by it. Whether Recalculate is offered doesn't depend on this: not while any later year is paid.
 
 ### The start-date form
 
@@ -176,6 +177,8 @@ The field asks for the start of the current zakah year. When the date implies a 
 - **"Start a new hawl":** the years already completed under the old start are recorded first, in the request. Then the new date is saved.
 
 Under "I already paid those years" and "Start a new hawl", a start on or before the latest recorded anniversary is refused, and the form names that anniversary; "Correct my original date" is the way to an earlier one. Today such a date is saved and then ignored (`app/models/zakah/hawl.rb:57`). If the recorder can't settle a year the answer needs, because prices are importing or accounts were never asked about, nothing is saved. The form then says why, and when to try again or which accounts to review.
+
+An empty date removes the start only while no zakah year has ended: no year is on record and none has completed under the current start. Otherwise it saves nothing, and the form says the start can't be removed (Batch 3, choice 2).
 
 ### The card and what it links to
 
@@ -329,7 +332,7 @@ Journey's own decisions. The project's are cited as `project.md` D1 to D6, and J
 - **Rejected:** "Correct my original date" also removing the unpaid rows before a later new date. The stored start stays the user's first date while the rows chain forward (`app/models/zakah/hawl.rb:58-61`), so every row since that first date would be in the correction's way, and one paid year among them refuses it until that payment is undone.
 - **Rejected:** a known limit in the design doc. It is the dead end Problem's point 7 names, and "How we'll know it worked" says it can't be reproduced after the build.
 - **Cost:** it changes what Batch 1 built in three places (`app/models/zakah/report.rb:80`, `:89-94`; `app/models/zakah/year_recorder.rb:121-122`) and their tests. The unknown year stays in the history for good, with no amount.
-- **Confirmed by:** AC106 from the user's side; AC125 to AC128 for the report and the recorder; AC118 and AC129 for the years that follow from a year (P17, proposed).
+- **Confirmed by:** AC106 from the user's side; AC125 to AC128 for the report and the recorder; AC118 and AC129 for the years that follow from a year (P17).
 - **Revisit when:** a year's figure comes to depend on the year before it, as deducting an earlier year's unpaid zakah would make it (Non-goals).
 - **Built:** -
 
@@ -504,7 +507,10 @@ In every state, `setup` included, each unpaid due year that isn't the headline h
 | Its errors | The date paid can't be after today. / This year's amount is now %{amount}. Check it, then mark it as paid. / This year can't be worked out yet, so it can't be marked as paid. %{reason} |
 | Undo's confirm | Title: Undo this payment? Body: The year due %{date} will show as unpaid again. Button: Undo payment |
 | Recalculate | Button: Recalculate. Preview title: Recalculate with your answers today. A year: %{date}: %{before} → %{after}. A removed year: %{date}: removed, because the hawl broke on %{on}, or: removed, because nothing was due on %{prior}, or: removed, because %{prior} can't be worked out yet. Nothing changes: Nothing changes. Button: Save these results |
+| A preview's lines, Recalculate's and a corrected start's | Dates are in the family's date format, without the Hijri date, as the Mark paid dialog's are. %{before} and %{after} are the amount for a due year, and the history's status for the others: Nothing due; Not worked out yet. A year that stays the same, listed beside one that changes, has its line with both sides equal. A year a corrected start adds: %{date}: new, %{after}. A row a corrected start replaces: %{date}: removed, because your zakah years now count from %{start} |
+| Recalculate's waits, in place of the preview and with no Save | Prices for these years are still coming in. Try again in a few minutes. / Choose for these accounts first: %{names}. **Review accounts** |
 | Preview out of date | Something changed since you opened this. Check the new results. |
+| Notice after Recalculate saves | Recalculated years saved. |
 | History statuses (`zakah.history.status`) | Due; Paid on %{date}; Nothing due; Not worked out yet. A provisional year adds: Not recorded yet |
 | An unknown year that Recalculate is offered on | %{reason} Fixed this in Sure? **Recalculate** |
 | History record | What counted (a disclosure with the record). No record: No record of what counted for this year. Unchecked days: %{count} of %{total} days couldn't be checked. |
@@ -517,14 +523,18 @@ Under `zakah.hawl.edit` (`config/locales/views/zakah/hawl/en.yml`):
 |---|---|
 | Field | Start of your current zakah year |
 | Description | The day your current hawl began. Zakah is due one Hijri year later. |
-| The question | This date means a zakah year has already ended. Which is it? |
-| I already paid those years | Your zakah year starts on %{date}, its latest anniversary. Nothing earlier is recorded. |
+| The question | What does this date mean for the zakah years that have already ended? |
+| I already paid those years | Your zakah year starts on %{date}, its latest anniversary. Nothing earlier is recorded. Where the date has no anniversary yet: Your zakah year starts on %{date}. Nothing earlier is recorded. |
 | Correct my original date | See which years change before anything is saved. |
 | Start a new hawl | Your recorded years stay as they are. |
+| The correction's preview | The lines of Recalculate's preview (Paying and correcting), and its button: Save these results. Where no row changes: No recorded year changes. The start still does |
 | Refused: before a recorded year | Choose a date after %{date}, your latest recorded anniversary, or choose "Correct my original date". |
 | Refused: a paid year in the way | The year due %{date} is marked as paid. Undo that payment before you correct the date. |
-| Waiting for prices | Prices for these years are still coming in. Try again after %{time}. Your date hasn't changed. |
+| Waiting for prices | Prices for these years are still coming in. Try again in a few minutes. Your date hasn't changed. (The form waits only while an import runs, when `Zakah::PriceHistory::Status` has no `retry_at`, `app/models/zakah/price_history.rb:139-147`; the import's pending mark lasts 15 minutes at most, `:5`.) |
 | Waiting for answers | Choose for these accounts first: %{names}. Your date hasn't changed. **Review accounts** |
+| Hint, shown only while the start can be removed | Leave it empty to remove your date. |
+| An empty date once a zakah year has ended | A zakah year has already ended, so your start date can't be removed. Choose a date. |
+| Notices | A date saved with no question, and "Start a new hawl": Hawl start date saved. "I already paid those years": Your zakah year starts on %{date}. "Correct my original date": Hawl start date corrected. An emptied date: Hawl start date removed. |
 
 ### Elsewhere
 
@@ -554,7 +564,7 @@ What always holds:
 | How often the job runs | One per user at a time (normally: a second can follow a job that waited more than 15 minutes in the queue, and finds nothing to do), and only when `needs_recording?` is true; never on a timer. For each completed year it runs at most twice while prices come in normally: once to ask for the import, once to record. While a row stays `unknown`, once more per change to the zakah answers (and, like a year with no row, not while its prices are importing or an account was never asked about). While prices stay missing after an import, at most once per 6 hours of visits (next row). |
 | A year's import has run and some days still have no price | The job doesn't record the year. `needs_recording?` treats the wait before the next import (`RETRY_AFTER`, 6 hours, `app/models/zakah/price_history.rb:7`, `:37-38`) as pending, so a visit queues the job again only after it. The user's own requests (Mark paid, Recalculate, the start-date form) record anyway, counting those days as unchecked, as days with no balance history already are (D4). While an import is running, all of them wait. Without this, a year whose prices the provider can't give is never recorded and can never be paid, and the job is queued on every visit. |
 | An `unknown` row saved before this round, with a paid year after it | The old rollover saved incomplete years and walked on from them (`app/models/zakah/report.rb:21-25`, `:94`), so a paid year can follow one. Recalculate isn't offered on it, because a paid year follows, so only a change to the zakah answers re-checks it (`needs_recording?`'s second condition). Accepted. |
-| The job re-checks an `unknown` row | It changes the row only when the walk now gives an outcome it may set: `due` with its amount, or `nothing_due` when no row follows. A broken hawl, or `nothing_due` with a row after it, leaves the row `unknown` and touches its `updated_at`. Where Recalculate is offered, its preview shows the break and what it removes. The re-check walks the year from the row's own `start_on`. A row saved before this round has none and is walked with `saved_before:`; if that walk doesn't end on the row's anniversary, because the user's start has moved since, the row stays `unknown` and is touched. |
+| The job re-checks an `unknown` row | It changes the row only when the walk now gives an outcome it may set: `due` with its amount, or `nothing_due` when no row follows from it (Design, "Paying, undoing, recalculating"). A broken hawl, or `nothing_due` with a row that follows from it, leaves the row `unknown` and touches its `updated_at`. Where Recalculate is offered, its preview shows the break and what it removes. The re-check walks the year from the row's own `start_on`. A row saved before this round has none and is walked with `saved_before:`; if that walk doesn't end on the row's anniversary, because the user's start has moved since, the row stays `unknown` and is touched. |
 | The start is changed while a completed year has no row yet | Batch 3's form asks first (D7). Until Batch 3 is merged the form is today's and the year is dropped (Batches, Batch 1). |
 | A year is recorded between an exchange-rate import and the balance rebuild that import starts | It holds the balance from before the rebuild. Accepted (D4, Cost): Recalculate corrects an unpaid year. |
 | A request needs the lock while the job holds it | It waits. The job takes the lock one year at a time, so a request waits for one year's walk at most. |
@@ -904,9 +914,12 @@ A new user reaches it in two steps: an old date with "Correct my original date" 
 **The choices this split made,** where the design is silent. Each stands unless the owner says otherwise.
 
 1. **Confirm sends "Start a new hawl".** The page's Confirm button patches the found date with no `meaning` (`app/views/zakah/_hawl.html.erb:68-69`), and D7's question would apply to it often: after a year with nothing due there are years on record, and a start found more than a Hijri year back implies a completed one (the finder looks back a calendar year, `app/models/zakah/price_history.rb:19`; the system test's own case, `test/system/zakah_test.rb:59`). The button sends `meaning: new_hawl`, the one of the three answers that fits a date the app found: after a reset or a lost anniversary the found date is later than every recorded year (`app/models/zakah/hawl.rb:151-163`), and on a first visit there is no old start to record from. The form itself still asks: a date sent with no `meaning` where the question applies saves nothing and shows the form with the question.
-2. **An empty date still clears the start** (`app/views/zakah/hawl/edit.html.erb:9`, the hint "Leave it empty to remove your date."; Contracts don't mention it). It goes through "Start a new hawl" with no date: the years completed under the old start are recorded first, then the start is cleared, and if they can't be settled nothing is saved. Not picked: dropping the clearing, which today's users of the found date lean on; or asking the question for an empty date, where two of the three answers mean nothing.
+2. **An empty date clears the start only while no zakah year has ended** (P18, agreed by the owner on 2026-12-14; `app/views/zakah/hawl/edit.html.erb:9`, the hint "Leave it empty to remove your date."). While no year is on record and none has completed under the current start, an empty date removes the start and its confirmation. Otherwise it saves nothing, the form says "A zakah year has already ended, so your start date can't be removed. Choose a date.", and the hint isn't shown.
+   - The split first had an empty date go through "Start a new hawl" with no date: the years completed under the old start recorded, then the start cleared. The criteria's run showed where that ends. With the year on record and no start confirmed, the page finds that year's own start (Example A: 2025-06-26) and offers Confirm. Confirm sends "Start a new hawl" (choice 1), which is refused, because that date is before 2026-06-16. Choice 1 took a found date to be later than every recorded year, and it isn't once the start is cleared.
+   - Not picked: keeping that, with a Confirm that is refused each time; keeping the finder from proposing a date before a recorded year, which changes the walk Batch 1 built; or asking the question for an empty date, where two of the three answers mean nothing.
+   - The cost: once a year has ended, the user can't ask the app to find the start again. They type a date.
 3. **"Start a new hawl" records the old start's years that ended before the new date,** not every year that has ended by today. A new hawl dated inside what would have been a later year says that year never completed. Recording it would be wrong, and the new date would then be refused as "on or before the latest recorded anniversary".
-4. **Recalculate waits for accounts never asked about,** as the job does: D5 exempts only Mark paid. It waits for prices only while their import runs (Failure modes, "the user's own requests"). The dialog's words for both waits are missing (below).
+4. **Recalculate waits for accounts never asked about,** as the job does: D5 exempts only Mark paid. It waits for prices only while their import runs (Failure modes, "the user's own requests"). The dialog's words for both waits are P14's (Contracts, Paying and correcting).
 5. **The report's year says whether Recalculate is offered on it,** beyond the fields Contracts list for `Zakah::Report::Year`, so the history's button and the route's 404 follow one rule.
 6. **Records.** ADR-0018 for D6, ADR-0019 for D12, ADR-0020 for D7. Everything goes into `docs/design-zakah/completed-years.md`; no second design doc.
 
@@ -918,9 +931,9 @@ A new user reaches it in two steps: an old date with "Correct my original date" 
 - A year a corrected start adds: "%{date}: %{before} → %{after}" has no "before" for a year that had no row.
 - What the page says after each save. Today there is one notice, "Hawl start date saved." (`config/locales/views/zakah/hawl/en.yml:32`).
 
-These five are P12 to P16 under Criteria, proposed and not agreed yet.
+These five are P12 to P16 under Criteria. P12, P14, P15 and P16 are agreed and written in Contracts. P13, what the dialog offers when nothing changes, is still open.
 
-**Also left to it, from D12:** which rows count as "the years after" an `unknown` year once a later confirmed start has rows of its own. Recalculate removes the unpaid years after a year that comes out unknown (Design, "Paying, undoing, recalculating"; 3.1), and the job's re-check sets `nothing_due` only when no row follows (Failure modes). Both were written when every later row chained from that year. Under D12 a row that follows a later confirmed start doesn't chain from it, so as written Recalculate on the unknown year would show that row as removed. Not settled here: the owner's, when the criteria are written. It is P17 under Criteria, proposed and not agreed yet.
+**Also left to it, from D12:** which rows count as "the years after" an `unknown` year once a later confirmed start has rows of its own. Recalculate removes the unpaid years after a year that comes out unknown (Design, "Paying, undoing, recalculating"; 3.1), and the job's re-check sets `nothing_due` only when no row follows (Failure modes). Both were written when every later row chained from that year. Under D12 a row that follows a later confirmed start doesn't chain from it, so as first written Recalculate on the unknown year would have shown that row as removed. Settled as P17, agreed by the owner on 2026-12-14: a year follows from the one before it when its `start_on` is that year's anniversary (Design, "Paying, undoing, recalculating"). The re-check setting `nothing_due` when no row follows from the year is safe: a year with nothing due withdraws only the start of the year that follows from it.
 
 **Shared with Batch 2,** beyond the Sequence line's two locale files and `config/routes.rb`. Batch 2's split is PR #55, read at `27753f497`; the second of the two batches to merge rebases.
 
@@ -932,7 +945,7 @@ This batch changes no number of `project.md` D3's test: its one line in a file o
 
 #### Criteria
 
-Drafted on 2026-12-14 and not agreed yet. The batch's status stays Split until the owner agrees to the eleven batch criteria and answers the seven points the draft proposes (P12 to P18, below). The criteria are written as if each point were agreed as recommended.
+Drafted on 2026-12-14. The owner agreed the same day to the eleven batch criteria, as what he would try, and to six of the seven points the draft proposed (below). P13 is still open, so the batch's status stays Split. The criteria that say what the dialog shows when nothing changes (AC100, AC103, AC106, AC110 and AC119) are written as if P13 were agreed as drafted, and change with his answer.
 
 The values were run through the walk and the recorder as they are on `main` (the owner's `journey-design/assumptions/batch3_criteria_examples_test.rb` and `batch3-criteria-examples-output.txt`: 14 runs, no errors). Nothing of this batch is built, so each year was worked out the way its preview will be: one walk from a given start, valued as the recorder values a year.
 
@@ -953,39 +966,31 @@ The values were run through the walk and the recorder as they are on `main` (the
 - "On or before the latest recorded anniversary" includes that anniversary itself. "Start a new hawl" records the old start's years that ended before the new date (choice 3), so a new hawl dated on an anniversary records nothing for the year that would have ended that day. Had it been recorded, the new date would be refused.
 - `needs_recording?` waits on the provisional year's prices, not an earlier unknown row's (D12), when there is a provisional year. With none, the unknown row's own prices are still the ones it waits on, or a visit would queue the job every time.
 
-**The seven points the draft proposes.** Each is a value or a behaviour the criteria need and no decision, contract or failure mode settles. The first five are the words Contracts don't give (above, "Left to its criteria pass"), P17 is D12's open point, and P18 was found by the run. Once the owner answers, each is written in the section it belongs to and this list becomes an index, as Batch 2's did. Batch 2 has P1 to P11.
+**Six of the seven points the draft proposed are agreed** (the owner, 2026-12-14, each as recommended), and written where they belong. The criteria name them by number. Batch 2 has P1 to P11.
 
-- **P12, the preview's lines.**
-  - Dates in the Recalculate dialog and in the form's preview are in the family's date format, without the Hijri date, as the Mark paid dialog's are.
-  - `%{before}` and `%{after}` are the amount for a due year, and the history's status for the others: "Nothing due", "Not worked out yet".
-  - A year that stays the same, listed beside one that changes, has its line with both sides equal: "2026-06-16: $500.00 → $500.00". Leaving it out would hide that it was worked out again.
-  - A year a corrected start adds: "%{date}: new, %{after}".
-  - A row a corrected start replaces: "%{date}: removed, because your zakah years now count from %{start}". Contracts' three reasons for a removed year are all Recalculate's.
-  - The form's preview has the same lines and the same button, "Save these results". Where no row changes it says "No recorded year changes."; the start still does.
-- **P13, "Nothing changes."** It stands in place of the lines when no year's outcome or amount changes. Save these results is still offered, and saves what the preview worked out: each row's start and record as they come out today.
-  - Why: Contracts already have the apply save every affected row "with their start and record". A row saved before this round gains its record this way though its amount stays (Failure modes), and an unknown year's line shows today's reason, not the one from the day it was recorded.
-  - Not picked: no button when nothing changes. The record would then stay as it was when the same amount is reached through other accounts, and a year saved before this round would need a rule of its own.
-  - The cost: a save button under "Nothing changes."
-- **P14, the waits.**
-  - The Recalculate dialog, in place of the preview and with no Save: "Prices for these years are still coming in. Try again in a few minutes." and "Choose for these accounts first: %{names}." with **Review accounts**.
-  - The form's "Try again after %{time}" becomes "Try again in a few minutes." These requests wait for prices only while an import runs (Failure modes), and a running import has no retry time (`app/models/zakah/year_recorder.rb:11-13`, `:154`), so there is never a time to print. An import's pending mark lasts 15 minutes at most (`app/models/zakah/price_history.rb:5`).
-- **P15, the question.** One wording for all three cases: "What does this date mean for the zakah years that have already ended?" It replaces "This date means a zakah year has already ended. Which is it?", which is false when the date implies no year and the question is asked because years are on record, or because one has completed under the current start. Where the date has no anniversary yet, "I already paid those years" says "Your zakah year starts on %{date}. Nothing earlier is recorded.", without "its latest anniversary".
-- **P16, the notices.**
-  - A date saved with no question, and "Start a new hawl": "Hawl start date saved.", today's.
-  - "I already paid those years": "Your zakah year starts on %{date}.", since the date stored isn't the one typed.
-  - "Correct my original date": "Hawl start date corrected."
-  - An emptied date: "Hawl start date removed." Today it says saved.
-  - Recalculate: "Recalculated years saved."
-- **P17, the years after a year** (D12's open point, above). A year follows from the one before it when its `start_on` is that year's anniversary. A row with no `start_on`, saved before this round, counts as following.
-  - Recalculate previews, changes and removes the year asked for and the unpaid years that follow from it, one after the other. A row counted from a start the user confirmed later is not in the preview and is never removed by it.
-  - The job's re-check sets `nothing_due` when no row follows from the year. That is safe: a year with nothing due withdraws only the start of the year that follows from it.
-  - Whether Recalculate is offered doesn't change: not while any later year is paid.
-- **P18, an empty date.** This would replace choice 2 of the split.
-  - Found by the run: after choice 2's clearing, the year under the old start is on record and no start is confirmed. The page then finds that year's own start (Example A: 2025-06-26) and offers Confirm. Confirm sends "Start a new hawl" (choice 1), which is refused, because that date is before 2026-06-16. Choice 1 took a found date to be later than every recorded year, and it isn't once the start is cleared.
-  - Proposed: the start can be removed only while no zakah year has ended, so no year is on record and none has completed under the current start. Otherwise an empty date saves nothing, and the form says "A zakah year has already ended, so your start date can't be removed. Choose a date." The hint "Leave it empty to remove your date." shows only while it can be removed.
-  - With it, 3.4's "With no date" and 3.5's "An empty date goes through" lines go, and choice 2 is rewritten.
-  - Not picked: leaving choice 2, with a Confirm that is refused each time; or keeping the finder from proposing a date before a recorded year, which changes the walk Batch 1 built.
-  - The cost: once a year has ended, the user can't ask the app to find the start again. They type a date.
+- **P12**, the preview's lines: Contracts, Paying and correcting (a preview's lines) and The start-date form (the correction's preview). A year that stays the same keeps its line because leaving it out would hide that it was worked out again.
+- **P14**, the waits: Contracts, Paying and correcting (Recalculate's waits) and The start-date form (waiting for prices).
+- **P15**, the question, one wording for all three cases: Contracts, The start-date form. The old one was false when the date implies no year (above, "Left to its criteria pass").
+- **P16**, the notices: Contracts, Paying and correcting (after Recalculate saves) and The start-date form (notices).
+- **P17**, the years that follow from a year: Design, "Paying, undoing, recalculating"; Failure modes, the job's re-check; above, "Also left to it, from D12".
+- **P18**, an empty date: Design, "The start-date form"; Contracts, The start-date form; choice 2 of the split, with what was not picked and the cost.
+
+**P13 is still open: what the Recalculate dialog offers when nothing changes.** The owner asked for it to be made clear before he decides (2026-12-14).
+
+- **As drafted.** "Nothing changes." stands in place of the lines when no year's outcome or amount changes, and Save these results is still offered. Save writes what the preview worked out: each row's start and record as they come out today (3.1, the apply).
+- **What a run showed** (the owner's `journey-design/assumptions/batch3_p13_record_compare_test.rb` and `batch3-p13-record-compare-output.txt`: 3 runs, no errors). Example B with both years recorded.
+  - Nothing touched: each year's stored record equals the one worked out again. Save would write nothing new.
+  - An account holding 0, with a history from 2026-01-10, ticked: outcome, amount and start are equal for both years, and both records differ. Each gains the account, and the first year's unchecked days go from 0 to 197 of 355.
+  - Checking Account renamed in Sure: outcome, amount and start are equal, and both records differ by the name.
+- **So the draft has two faults.** Where nothing was touched, the button saves nothing. Where the record differs, "Nothing changes." is false: after Save the year says "197 of 355 days couldn't be checked."
+- **Proposed in its place, not agreed:** the dialog goes by what Save would write.
+  - Every row's outcome, amount, start and record are as stored: "Nothing changes.", with no Save.
+  - No outcome or amount changes, and a start or a record does: "The results stay the same, but what counted for them has changed.", with Save these results. A year saved before this round gains its start and record this way (Failure modes), and an unknown year its reason as it is today.
+  - Otherwise the lines, with Save these results.
+  - The cost: the preview compares each row's record with the one worked out again, and each change says whether its record differs (3.1); one more sentence in Contracts; AC100, AC103, AC106, AC110 and AC119 change, and 3.1 gains a criterion. The comparison held in the run for Example B's two years; a record with gaps or a second currency wasn't run.
+- **Not picked: the draft as it is.** Nothing more to build, and both faults stay.
+- **Not picked: the words alone.** "No year's result changes. Saving updates what counted.", with Save always offered. No comparison to build, but where nothing was touched it still offers a save that does nothing.
+- **Not picked: no Save unless an outcome or amount changes.** The record would stay as it was though the user asked for the year to be worked out again, and an unknown year would go on showing a reason the user has since fixed: the reason is read from the record (Contracts, The year's row), and the job's re-check doesn't write it (Failure modes).
 
 The whole batch, from the user's side:
 
@@ -1067,7 +1072,7 @@ Each sub-issue:
 - **Files:**
   - `app/models/zakah/year_recorder.rb` (change): "Preview a recalculation" and "Apply that change, with the digest" (Contracts).
     - **The preview,** for the recorded year that ends on a given date. It answers nothing for a year Recalculate isn't offered on: no row, paid, or a paid year after it (the route's 404).
-    - One change for that year and for each unpaid year after it, oldest first: its anniversary, and before and after its outcome, amount and start, or that it is removed. A removed year says why: the day the hawl broke, or the earlier year that came out with nothing due or unknown (the words under "Paying and correcting").
+    - One change for that year and for each unpaid year that follows from it (Design, "The years that follow from a year"), oldest first: its anniversary, and before and after its outcome, amount and start, or that it is removed. A removed year says why: the day the hawl broke, or the earlier year that came out with nothing due or unknown (the words under "Paying and correcting").
     - Each year is walked from its own row's `start_on` with the user's answers as they are now. A row with no `start_on` is walked with `saved_before:`, and is left as it is if that walk doesn't end on its anniversary (Design).
     - The year asked for is removed when its hawl broke, and stays with its new outcome otherwise. Once a year breaks, or comes out with nothing due or unknown, the years after it are removed.
     - It stops with `:prices_importing` or `:never_asked`, as Contracts give them, and then previews nothing.
@@ -1119,7 +1124,7 @@ Each sub-issue:
   - Loosen the rule for a row on or after the stored start, or while the start isn't confirmed. Example G as Batch 1 records it (AC28, AC32), and the row saved before this round with a paid year after it, stay as they are.
 - **Files:**
   - `app/models/zakah/report.rb` (change): an `unknown` row whose anniversary is before the user's confirmed stored start doesn't keep the running cycle on its year, doesn't hide the provisional year, and isn't the year `needs_recording?` waits on.
-  - `app/models/zakah/year_recorder.rb` (change): such a row doesn't stop the recording of the years that follow the stored start.
+  - `app/models/zakah/year_recorder.rb` (change): such a row doesn't stop the recording of the years that follow the stored start. The job's re-check sets `nothing_due` when no row follows from the year (`#settles?`, `:109-115`, which today looks for any later row; Design, "The years that follow from a year").
   - `test/models/zakah/report_test.rb`, `test/models/zakah/year_recorder_test.rb` (change)
   - `docs/adr-zakah/ADR-0019-*.md` (create); `docs/design-zakah/completed-years.md` (change)
 - **Criteria:** AC125 to AC129
@@ -1144,7 +1149,7 @@ Each sub-issue:
 - **Files:**
   - `app/models/zakah/year_recorder.rb` (change): the entry points the form calls (Contracts).
     - **Preview a corrected start, and apply it.** The years from the new date, each walked from the anniversary of the one before while that one is due, with the user's answers as they are now. The changes are 3.1's: an unpaid row on or after the new date changes or is removed, and a year with no row is added. A paid year on or after the new date refuses it with `:paid_year_in_the_way`. Apply, with the digest: those rows are replaced, as new rows with a new `created_at` (D2, Cost), and the new start is saved as confirmed, in the one transaction.
-    - **Start a new hawl.** The years under the old start that ended before the new date are recorded first (choice 3), then the new start is saved as confirmed. With no date, every year completed under the old start is recorded and the start is cleared (choice 2). A start on or before the latest recorded anniversary is refused with `:start_before_recorded`, and nothing is saved.
+    - **Start a new hawl.** The years under the old start that ended before the new date are recorded first (choice 3), then the new start is saved as confirmed. A start on or before the latest recorded anniversary is refused with `:start_before_recorded`, and nothing is saved.
     - **Already paid.** The start is set to the date's latest anniversary on or before today, the date itself when it has none yet, and confirmed. No row is written. `:start_before_recorded` as above.
     - Each stops with `:prices_importing` or `:never_asked` when a year it needs can't be settled, and then saves nothing.
   - `test/models/zakah/year_recorder_test.rb` (change)
@@ -1173,9 +1178,9 @@ Each sub-issue:
     - Where it applies and no `meaning` came, nothing is saved and the form is shown with the question.
     - `already_paid` and `new_hawl` save, or show the form with the refusal or the wait.
     - `correct` shows the preview. Sent again with `preview_digest`, it saves, or shows the new preview with "Something changed since you opened this. Check the new results."
-    - An empty date goes through "Start a new hawl" (choice 2).
+    - An empty date removes the start and its confirmation while no year is on record and none has completed under the current start. Otherwise nothing is saved and the form says the start can't be removed (choice 2).
     - A malformed or future date is refused as today.
-  - `app/views/zakah/hawl/edit.html.erb`, `config/locales/views/zakah/hawl/en.yml` (change): the field and its description, the question with its three answers, the correction's preview, the two refusals and the two waits (Contracts, The start-date form).
+  - `app/views/zakah/hawl/edit.html.erb`, `config/locales/views/zakah/hawl/en.yml` (change): the field and its description, the question with its three answers, the correction's preview, the two refusals, the two waits, the notices, and the hint and the refusal for an empty date (Contracts, The start-date form).
   - `app/views/zakah/_hawl.html.erb` (change): Confirm sends `meaning: new_hawl` (choice 1). Once Batch 2 is merged the button is the card's, in `app/views/zakah/_summary.html.erb` (Shared with Batch 2).
   - `test/controllers/zakah/hawl_controller_test.rb`, `test/views/zakah/hawl_test.rb`, `test/system/zakah_test.rb` (change)
   - `docs/design-zakah/completed-years.md` (change)
