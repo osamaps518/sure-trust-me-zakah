@@ -1,8 +1,8 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 1 approved by the owner on 2026-12-13, with its issues created (#35 and its sub-issues #36 to #41). Step 4, Batch 4's criteria, agreed on 2026-12-13. Batch 4 reviewed on 2026-12-13, batch only, and approved the same day under its own Approval line, with its issues created (#44 and its sub-issues #45 to #47). Batch 5 added by the owner on 2026-12-13, as a stub. Batch 2 split into sub-issues on 2026-12-13, and the split's choices agreed the same day. Step 4, Batch 2's criteria, drafted on 2026-12-13 and agreed on 2026-12-14, with the eleven points they settled written in Contracts. Batch 2 reviewed on 2026-12-14, design and batch; what the review changed waits for the owner with the batch's approval. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 1 approved by the owner on 2026-12-13, with its issues created (#35 and its sub-issues #36 to #41). Step 4, Batch 4's criteria, agreed on 2026-12-13. Batch 4 reviewed on 2026-12-13, batch only, and approved the same day under its own Approval line, with its issues created (#44 and its sub-issues #45 to #47). Batch 5 added by the owner on 2026-12-13, as a stub. Batch 2 split into sub-issues on 2026-12-13, and the split's choices agreed the same day. Step 4, Batch 2's criteria, drafted on 2026-12-13 and agreed on 2026-12-14, with the eleven points they settled written in Contracts. Batch 2 reviewed on 2026-12-14, design and batch, and approved by the owner the same day with what the review changed, with its issues created (#57 and its sub-issues #58 to #64). Line numbers were read at `c62d1dd3f`.
 
-The design was reviewed with Batch 1 on 2026-12-13 at `3ba0f89ec`, and the owner agreed the review's changes the same day; the reports, and how each finding was settled, are in the owner's `audits/2026-12-13-journey-batch-1-*.md`. It was reviewed again with Batch 2 on 2026-12-14 at `69f172c6c`, because Batch 2's split and criteria had written into D1 and Contracts since; those reports, and how each finding was settled, are in the owner's `audits/2026-12-14-journey-batch-2-*.md`.
+The design was reviewed with Batch 1 on 2026-12-13 at `3ba0f89ec`, and the owner agreed the review's changes the same day; the reports, and how each finding was settled, are in the owner's `audits/2026-12-13-journey-batch-1-*.md`. It was reviewed again with Batch 2 on 2026-12-14 at `69f172c6c`, because Batch 2's split and criteria had written into D1 and Contracts since, and the owner agreed the review's changes the same day; those reports, and how each finding was settled, are in the owner's `audits/2026-12-14-journey-batch-2-*.md`.
 
 ## Problem
 
@@ -876,8 +876,8 @@ Each sub-issue:
 
 ### Batch 2: The card leads with each state's answer
 
-- **Status:** Reviewed
-- **Parent issue:** created at approval
+- **Status:** Approved
+- **Parent issue:** #57
 - **Planned at:** `dc5a4ec22` (`main`, with Batches 1 and 4 merged; the spec branch changes no app code)
 - **Order:** 2.1 first. Then 2.2 and 2.3 in parallel: 2.3 needs 2.1, 2.2 shares `config/locales/views/zakah/en.yml` with 2.1, and the two share no file. Then 2.4, 2.5, 2.6 and 2.7, in turn: each changes the card's partial, the zakah locale file or the design doc of the one before.
 
@@ -1008,7 +1008,7 @@ Each sub-issue:
 
 **Size.** 2.1 has nine criteria, the most in the batch, as 1.4 had ten. Its state and its facts could be two sub-issues. It is left as one, because every fact is read off the same walk the state is; the spec review's Readiness judges it.
 
-#### 2.1 The report names the state and its facts (created at approval)
+#### 2.1 The report names the state and its facts (#58)
 
 - **Needs:** none
 - **Reserves:** ADR-0014, ADR-0015.
@@ -1034,7 +1034,7 @@ Each sub-issue:
 - **Records:** ADR-0014 for D1, ADR-0015 for D2 (the queueing Batch 1 built, and the 28 days). Creates `docs/design-zakah/the-card.md`: the states, their order, and each fact the report gives.
 - **Check:** `test/models/zakah/report_test.rb`, `test/models/zakah/year_recorder_test.rb`, `test/models/zakah/calculator_test.rb`.
 
-#### 2.2 One dialog chooses the madhab (created at approval)
+#### 2.2 One dialog chooses the madhab (#59)
 
 - **Needs:** 2.1, which changes the same locale file (`config/locales/views/zakah/en.yml`). Built beside 2.3, which shares no file with it.
 - **Reserves:** ADR-0016.
@@ -1062,7 +1062,7 @@ Each sub-issue:
 - **Records:** ADR-0016 for D8; the two docs above.
 - **Check:** `test/controllers/zakah/madhabs_controller_test.rb`, `test/controllers/zakah_controller_test.rb`, `test/models/zakah_setting_test.rb`, `test/architecture/zakah_seams_test.rb`, `test/system/zakah_test.rb` (selenium).
 
-#### 2.3 The assistant's tool reads the report alone (created at approval)
+#### 2.3 The assistant's tool reads the report alone (#60)
 
 - **Needs:** 2.1
 - **Reserves:** none
@@ -1081,7 +1081,7 @@ Each sub-issue:
 - **Records:** the design doc.
 - **Check:** `test/models/assistant/function/get_zakah_test.rb`, `test/models/assistant_test.rb`, `test/models/zakah/report_test.rb`.
 
-#### 2.4 The card's seven states (created at approval)
+#### 2.4 The card's seven states (#61)
 
 - **Needs:** 2.1, 2.2 (the dialog `setup`'s first step opens). Built after 2.3, which changes the same design doc.
 - **Reserves:** none
@@ -1109,7 +1109,7 @@ Each sub-issue:
 - **Records:** the design doc.
 - **Check:** `test/views/zakah/summary_test.rb`, `test/views/zakah/hawl_test.rb`, `test/controllers/zakah_controller_test.rb`, `test/helpers/zakah_helper_test.rb`, `test/system/zakah_test.rb` (selenium).
 
-#### 2.5 What every state shows: the answers behind the figure, and the other unpaid years (created at approval)
+#### 2.5 What every state shows: the answers behind the figure, and the other unpaid years (#62)
 
 - **Needs:** 2.4, and 2.3 (AC64 reads the tool; it is built before 2.4 already)
 - **Reserves:** none
@@ -1127,7 +1127,7 @@ Each sub-issue:
 - **Records:** the two design docs.
 - **Check:** `test/views/zakah/summary_test.rb`, `test/controllers/zakah_controller_test.rb`.
 
-#### 2.6 A blocker's way out, and the hawl rule in the madhab's words (created at approval)
+#### 2.6 A blocker's way out, and the hawl rule in the madhab's words (#63)
 
 - **Needs:** 2.4 (the card's `incomplete` action), 2.5 (the same partial, and AC67 reads its "Left out" line).
 - **Reserves:** ADR-0017.
@@ -1153,7 +1153,7 @@ Each sub-issue:
 - **Records:** ADR-0017 for D9; the design doc.
 - **Check:** the six test files named above, and `test/controllers/zakah/debts_controller_test.rb`, which passes with no edit.
 
-#### 2.7 Reaching the page: the phone's drawer and the Preferences link (created at approval)
+#### 2.7 Reaching the page: the phone's drawer and the Preferences link (#64)
 
 - **Needs:** 2.6 (the 390 px test reads the finished card)
 - **Reserves:** none
