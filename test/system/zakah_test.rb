@@ -5,6 +5,8 @@ class ZakahTest < ApplicationSystemTestCase
   include ZakahWalkTestHelper
 
   STEPS = %w[assets total debts nisab hawl].freeze
+  PHONE = [ 390, 844 ].freeze
+  DRAWER = "[data-app-layout-target=mobileSidebar]".freeze
 
   setup do
     @user = users(:family_admin)
@@ -183,7 +185,135 @@ class ZakahTest < ApplicationSystemTestCase
     assert_selector "turbo-frame#modal dialog[open]", text: I18n.t("accounts.new.title")
   end
 
+  test "on a phone, the drawer's first entry is Zakah, and it opens the card with the ring beside the text, no wider than the screen" do
+    seed_example_a(Date.new(2026, 6, 6))
+    sign_in_on_phone
+    open_drawer
+
+    entry = find("#{DRAWER} a", match: :first)
+    assert_equal I18n.t("layouts.application.nav.zakah"), entry.text
+    entry.click
+
+    assert_current_path zakah_path
+    assert_selector "[data-zakah-summary=hawl_running] [role=progressbar]"
+    assert_card_fits_the_phone
+  end
+
+  test "turning zakah on stays on Preferences, which then links to the page" do
+    sign_in @user
+    visit settings_preferences_path
+    assert_selector "label[for='user_zakah_enabled']"
+    assert_no_link "Open the Zakah page"
+
+    find("label[for='user_zakah_enabled']").click
+
+    assert_link "Open the Zakah page", href: zakah_path
+    assert_current_path settings_preferences_path
+    click_link "Open the Zakah page"
+
+    assert_current_path zakah_path
+    assert_selector "h1", text: I18n.t("zakah.show.title")
+  end
+
+  test "on a phone, the card with a second year's line is no wider than the screen" do
+    seed_example_a(Date.new(2027, 6, 7))
+    Zakah::YearRecorder.new(@user).record_pending
+    sign_in_on_phone
+    visit zakah_path
+
+    assert_selector "[data-zakah-summary=year_due] [data-zakah-other-year='2026-06-16']"
+    assert_card_fits_the_phone
+  end
+
+  test "on a phone, the card with the longest text, a reset with an account never asked about, is no wider than the screen" do
+    seed_example_j_moved
+    sign_in_on_phone
+    visit zakah_path
+
+    assert_selector "[data-zakah-summary=reset] [data-zakah-reset-never-asked]"
+    assert_card_fits_the_phone
+  end
+
+  test "on a phone, the drawer has no Zakah entry with zakah off, or without preview features" do
+    sign_in_on_phone
+    open_drawer
+    assert_no_selector "#{DRAWER} a[href='#{zakah_path}']"
+
+    @user.update!(preferences: @user.preferences.merge("zakah_enabled" => true, "preview_features_enabled" => false))
+    visit root_path
+    open_drawer
+    assert_no_selector "#{DRAWER} a[href='#{zakah_path}']"
+  end
+
   private
+    # Signs in, then sizes the viewport, not the window, to the phone: the window's frame takes some of its height.
+    def sign_in_on_phone
+      sign_in @user
+      page.current_window.resize_to(*PHONE)
+      viewport = page.evaluate_script("[window.innerWidth, window.innerHeight]")
+      window = page.current_window.size
+      page.current_window.resize_to(*window.zip(PHONE, viewport).map { |outer, wanted, inner| outer + wanted - inner })
+      assert_equal PHONE, page.evaluate_script("[window.innerWidth, window.innerHeight]")
+    end
+
+    def open_drawer
+      find("[data-action='app-layout#openMobileSidebar']").click
+      assert_selector "#{DRAWER} [data-testid=account-sidebar-tabs]"
+    end
+
+    # The card's right edge, what overflows inside it, and how far the document and #main scroll sideways.
+    def assert_card_fits_the_phone
+      widths = page.evaluate_script(<<~JS)
+        (() => {
+          const doc = document.documentElement, main = document.getElementById("main");
+          const card = document.querySelector("[data-zakah-summary]");
+          const rect = card.getBoundingClientRect();
+          return { screen: doc.clientWidth, card_left: rect.left, card_right: rect.right,
+                   card: card.scrollWidth - card.clientWidth, doc: doc.scrollWidth - doc.clientWidth,
+                   main: main.scrollWidth - main.clientWidth };
+        })()
+      JS
+
+      assert_operator widths["card_left"], :>=, 0, widths.inspect
+      assert_operator widths["card_right"], :<=, widths["screen"], widths.inspect
+      assert_operator widths["card"], :<=, 0, widths.inspect
+      assert_operator widths["doc"], :<=, 0, widths.inspect
+      assert_operator widths["main"], :<=, 0, widths.inspect
+    end
+
+    # Example A read on today, with its start confirmed and every other account answered.
+    def seed_example_a(today, through: today)
+      travel_to_family_day(@user, today)
+      @user.family.update!(date_format: "%Y-%m-%d")
+      seed_anniversary_example(@user, through: through)
+      answer_other_accounts
+      assert @user.create_zakah_setting!.confirm_hawl_start(HAWL_START_ON)
+      enable_zakah
+    end
+
+    # Example J-moved, read on 2025-12-01: Checking Account falls to 200 on 2025-10-01 and stays there,
+    # and the other 9,800 sits from that day in "New savings", an account never asked about.
+    def seed_example_j_moved
+      travel_to_family_day(@user, Date.new(2025, 12, 1))
+      @user.family.update!(date_format: "%Y-%m-%d")
+      seed_checking_balances(@user, HAWL_START_ON - 1 => 400, HAWL_START_ON => 10_000, Date.new(2025, 10, 1) => 200)
+      seed_metal_quotes(HAWL_START_ON - 7.months, Date.new(2025, 12, 1))
+      answer_other_accounts
+      assert @user.create_zakah_setting!.confirm_hawl_start(HAWL_START_ON)
+      savings = Account.create!(family: @user.family, owner: @user, name: "New savings", balance: 0, currency: "USD",
+                                accountable: Depository.new, status: "active")
+      { HAWL_START_ON - 1 => 0, Date.new(2025, 10, 1) => 9_800 }.each do |date, balance|
+        create_balance(account: savings, date: date, balance: balance)
+      end
+      enable_zakah
+    end
+
+    def answer_other_accounts
+      @user.accessible_accounts.visible.where.not(id: accounts(:depository).id).find_each do |account|
+        ZakahAccountSetting.create!(user: @user, account: account, included: false)
+      end
+    end
+
     def open_step(key)
       find("details#zakah-step-#{key}:not([open]) > summary").click if has_selector?("details#zakah-step-#{key}:not([open])", wait: 0)
     end

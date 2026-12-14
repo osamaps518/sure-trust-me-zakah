@@ -132,3 +132,8 @@ The rest describes the running cycle, as before: `valued_on`, `currency` (the fa
 `blocker` leads `gaps` because, in the case with none of the seven states, the running cycle's result is due and its own gaps are empty.
 
 The description tells the assistant to quote `days_left`, `amount_to_nisab` and `amount_so_far`; that an account in none of `accounts`, `never_asked` or `left_out` isn't counted, when the list isn't cut short or narrowed by name; and to explain a due year from `due_year.record`, since the other figures are the running cycle's. Replaced: `status` by `state`, `due` by `amount_so_far` and `due_year`, `net_minus_nisab` by `amount_to_nisab`; and the unticked accounts are no longer listed in `accounts`.
+
+## Reaching the page
+
+- **On a phone.** Below `lg` the sidebar is hidden, and the bottom bar, which is Sure's and already has six entries, leaves the zakah item out. So the layout draws `zakah_nav_item`, with its gate (zakah on, and preview features) and its preview dot, at the top of the account drawer that the top bar's left button opens. It is one more line in the layout, listed in [Zakah in Sure](zakah-in-sure.md). Where it sits is the owner's to judge on a phone (Journey's D10). At 390 x 844 the card is no wider than the screen with the ring, with a second year's line and with a reset's longest text (`test/system/zakah_test.rb`); the five steps and the forms aren't fitted to a phone (Journey's Non-goals).
+- **From Preferences.** Once the toggle is on, zakah's card in Preferences links to the page: "Open the Zakah page" (`app/views/settings/preferences/_zakah.html.erb`). The toggle's save is Sure's and still returns to Preferences, so a user turning several preferences on isn't taken away (Journey's D11).

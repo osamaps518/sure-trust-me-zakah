@@ -9,7 +9,7 @@ Sure can estimate the zakah due on your wealth from the accounts you already tra
 1. Go to **Settings → Preferences**.
 2. Turn on **preview features**. Zakah is a preview feature, so it stays hidden until you do.
 3. Turn on **Zakah** ("Show a Zakah page in the sidebar, under Portfolio").
-4. Click **Zakah** in the left sidebar. The page is available on desktop only.
+4. Click **Open the Zakah page**, under the toggle, or **Zakah** in the left sidebar. On a phone, open the account drawer with the button at the top left: **Zakah** is its first entry.
 
 The page has a summary card at the top, then five numbered steps: **Assets**, **Total**, **Debts**, **Nisab** and **Hawl**. Each step opens when you click it. A step that needs your attention opens by itself and shows a **"N to review"** badge.
 

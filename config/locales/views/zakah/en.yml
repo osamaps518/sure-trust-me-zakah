@@ -158,6 +158,7 @@ en:
         title: Mark %{date} as paid
     preference:
       description: Show a Zakah page in the sidebar, under Portfolio.
+      open_page: Open the Zakah page
       title: Zakah
     result:
       below_nisab: Below nisab on the hawl anniversary of %{date}.
