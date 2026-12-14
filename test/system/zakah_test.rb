@@ -118,6 +118,63 @@ class ZakahTest < ApplicationSystemTestCase
     end
   end
 
+  test "example U: the answered start-date form shows the correction's preview, then saves it" do
+    seed_example_a(Date.new(2027, 6, 7))
+    Zakah::YearRecorder.new(@user).record_pending
+    sign_in @user
+    visit zakah_path
+
+    send_start_date("2025-07-10", meaning: "correct")
+
+    assert_selector "dialog[open] [data-zakah-recalculation-line]", count: 3
+    within("dialog[open]") do
+      assert_equal [
+        "2026-06-16: removed, because your zakah years now count from 2025-07-10",
+        "2026-06-30: new, $750.00",
+        "2027-06-06: removed, because your zakah years now count from 2025-07-10"
+      ], all("[data-zakah-recalculation-line]").map { |line| line.text.squish }
+      click_button "Save these results"
+    end
+
+    assert_text "Hawl start date corrected."
+    assert_no_selector "dialog[open]"
+    assert_equal [ "2026-06-30" ], all("[data-zakah-history] [data-zakah-year]").map { |year| year["data-zakah-anniversary"] }
+    assert_selector "[data-zakah-history] [data-zakah-year=due] p.tabular-nums", text: "$750.00"
+  end
+
+  test "example A recorded: a new hawl before the recorded anniversary is refused in the open form" do
+    seed_example_a(HAWL_TODAY)
+    Zakah::YearRecorder.new(@user).record_pending
+    sign_in @user
+    visit zakah_path
+
+    send_start_date("2026-03-01", meaning: "new_hawl")
+
+    assert_selector "dialog[open]", text: "Choose a date after 2026-06-16, your latest recorded anniversary, or choose \"Correct my original date\"."
+    within("dialog[open]") { assert_checked_field "meaning", with: "new_hawl", visible: :all }
+    assert_equal HAWL_START_ON, @user.zakah_setting.reload.hawl_start_on
+  end
+
+  test "Recalculate shows each newer preview in the open dialog when its results change twice before Save" do
+    seed_example_a(HAWL_TODAY)
+    Zakah::YearRecorder.new(@user).record_pending
+    create_balance(account: accounts(:depository), date: Date.new(2025, 10, 1), balance: 100)
+    create_balance(account: accounts(:depository), date: Date.new(2025, 10, 31), balance: 10_000)
+    sign_in @user
+    visit zakah_path
+
+    within("[data-zakah-history] [data-zakah-year][data-zakah-anniversary='2026-06-16']") { click_link "Recalculate" }
+    within("dialog[open]") { assert_text "2026-06-16: removed, because the hawl broke on 2025-10-01" }
+
+    [ Date.new(2025, 9, 1), Date.new(2025, 8, 1) ].each do |drop|
+      create_balance(account: accounts(:depository), date: drop, balance: 100)
+      within("dialog[open]") { click_button "Save these results" }
+
+      assert_selector "dialog[open]", text: "2026-06-16: removed, because the hawl broke on #{drop.iso8601}"
+      within("dialog[open]") { assert_text I18n.t("zakah.recalculations.create.changed") }
+    end
+  end
+
   test "a missing kind opens its step and can be repaired in the accounts form" do
     enable_zakah
     account = accounts(:investment)
@@ -331,6 +388,19 @@ class ZakahTest < ApplicationSystemTestCase
       @user.accessible_accounts.visible.where.not(id: accounts(:depository).id).find_each do |account|
         ZakahAccountSetting.create!(user: @user, account: account, included: false)
       end
+    end
+
+    # Opens the start-date form from the hawl step, sends date, and once the
+    # form asks what it means, answers meaning and sends it again.
+    def send_start_date(date, meaning:)
+      open_step("hawl")
+      within("[data-zakah-step=hawl]") { click_link I18n.t("zakah.hawl.open_form"), match: :first }
+      within("dialog[open]") do
+        execute_script("arguments[0].value = arguments[1]", find("input[type=date][name='zakah_setting[hawl_start_on]']"), date)
+        click_button "Save"
+      end
+      within("dialog[open] fieldset") { find("label[data-zakah-meaning=#{meaning}]").click }
+      within("dialog[open]") { click_button "Save" }
     end
 
     def open_step(key)

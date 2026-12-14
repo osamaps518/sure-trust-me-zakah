@@ -122,6 +122,8 @@ What the dialog shows (`app/views/zakah/recalculations/new.html.erb`, `ZakahHelp
 - **"Nothing changes."**, with no Save, when the save would write nothing.
 - **The waits,** with no Save: "Choose for these accounts first: %{names}." with Review accounts, or "Prices for these years are still coming in. Try again in a few minutes."
 
+A 422 shows the dialog open however many times in a row it comes, as the start-date form does (Shown again, every time, under Changing the start).
+
 The route's line in `config/routes.rb` doesn't mention zakah, so the file stays at its pinned three lines (`test/architecture/zakah_seams_test.rb`).
 
 ## Changing the start
@@ -158,6 +160,8 @@ The start-date form's three answers are entry points of the recorder, under the 
 - **Why nothing was saved,** on the form again: "Choose a date after %{date}, your latest recorded anniversary, or choose "Correct my original date"."; "The year due %{date} is marked as paid. Undo that payment before you correct the date."; "Prices for these years are still coming in. Try again in a few minutes. Your date hasn't changed."; "Choose for these accounts first: %{names}. Your date hasn't changed." with Review accounts.
 - **An empty date** removes the start and its confirmation, with "Hawl start date removed.", only while the report, read again under the lock, lists no year. Otherwise nothing is saved and the form says "A zakah year has already ended, so your start date can't be removed. Choose a date." The hint "Leave it empty to remove your date." shows only while the start can be removed.
 - **The card's Confirm this date** sends the date found with `Zakah::Report#confirm_meaning`: `new_hawl`, or `correct` when that date is on or before the latest recorded anniversary (an `unknown` newest row whose walk now breaks, or a start cleared before this form with years on record). A first visit's Confirm therefore saves with no question. The question needs no JavaScript: the server shows the form again.
+
+**Shown again, every time.** The form and Recalculate's dialog post to the whole page, so a 422 replaces the page with the dialog alone. Turbo 8 renders a failed form's page as a refresh (no visit is in progress, `PageView#isPageRefresh` in turbo-rails' `turbo.js`), and the layout's `turbo_refreshes_with method: :morph` makes that a morph. The first 422 adds a new `<dialog>`, whose `DS--dialog` controller connects and opens it. A second 422 is the same page again, so idiomorph would patch that `<dialog>` in place: the server's markup has no `open`, the morph removes it, the controller doesn't connect again, and the user sees an empty page. Each render therefore gives its `<dialog>` a new id (`ZakahHelper#zakah_dialog_id`): idiomorph matches an element that has an id only to one with the same id, so it inserts the new dialog and drops the old one, and the new one opens itself. This stays in zakah's views, with no JavaScript and no change to `DS::Dialog` or the layout. While a correction's preview shows, its disabled answers lose the pointer and hover, and are dimmed.
 
 ## The report's years
 

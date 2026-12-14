@@ -130,6 +130,12 @@ module ZakahHelper
     end
   end
 
+  # An id for the <dialog> of a form that a save answered with 422 shows
+  # again: "zakah-<name>-" and eight hex digits, new on every render, so each
+  # render's dialog is a new element that opens itself
+  # (docs/design-zakah/completed-years.md).
+  def zakah_dialog_id(name) = "zakah-#{name}-#{SecureRandom.hex(4)}"
+
   def zakah_amount(money) = money ? format_money(money) : t("zakah.unknown_amount")
 
   def zakah_wealth_bar(net, threshold)

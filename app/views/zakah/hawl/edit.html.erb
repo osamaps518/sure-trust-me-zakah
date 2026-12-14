@@ -1,5 +1,5 @@
-<%# The start-date form: the date, and once a date needs it, what it means for the zakah years that have ended (docs/design-zakah/completed-years.md). %>
-<%= render DS::Dialog.new(disable_frame: !turbo_frame_request?) do |dialog| %>
+<%# The start-date form: the date, and once a date needs it, what it means for the zakah years that have ended. Its dialog has a new id on each render (docs/design-zakah/completed-years.md). %>
+<%= render DS::Dialog.new(disable_frame: !turbo_frame_request?, id: zakah_dialog_id("hawl-form")) do |dialog| %>
   <% dialog.with_header(title: t(".title"), subtitle: t(".description")) %>
   <% dialog.with_body do %>
     <%= styled_form_with model: @setting, url: zakah_hawl_path, method: :patch, data: { turbo_frame: :_top }, class: "space-y-4" do |f| %>
@@ -26,7 +26,8 @@
         <fieldset class="space-y-2">
           <legend class="text-sm font-medium text-primary mb-2"><%= t(".question") %></legend>
           <% descriptions.each do |meaning, description| %>
-            <label class="flex items-start gap-3 p-3 border border-secondary rounded-lg cursor-pointer hover:bg-surface-inset transition-colors" data-zakah-meaning="<%= meaning %>">
+            <label class="<%= class_names("flex items-start gap-3 p-3 border border-secondary rounded-lg transition-colors",
+                                          @preview ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-surface-inset") %>" data-zakah-meaning="<%= meaning %>">
               <%= radio_button_tag :meaning, meaning, @meaning == meaning, class: "form-radio mt-0.5", disabled: @preview.present? %>
               <div class="flex-1 text-sm">
                 <div class="font-medium text-primary"><%= t(".meanings.#{meaning}.label") %></div>
