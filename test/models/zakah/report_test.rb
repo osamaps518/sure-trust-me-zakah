@@ -537,6 +537,23 @@ class Zakah::ReportTest < ActiveSupport::TestCase
     assert_nil report.family_food
   end
 
+  test "a recorded year that leads queues its food-pack rate on its anniversary, in the currency it was recorded in" do
+    seed_example_a(today: Date.new(2026, 6, 25))
+    record_on(HAWL_TODAY)
+    @user.family.update!(currency: "EUR")
+    food_window = ->(args) do
+      args.second.any? { |request| request.values_at(:from, :to, :end_date) == [ "AUD", "USD", HAWL_ANNIVERSARY_ON ] }
+    end
+
+    report = nil
+    assert_enqueued_with(job: Zakah::PriceHistoryImportJob, args: food_window) do
+      report = Zakah::Report.new(@user, import_prices: true)
+    end
+
+    assert_equal :year_due, report.state
+    assert_equal HAWL_ANNIVERSARY_ON, report.headline_year.anniversary_on
+  end
+
   test "example K: a dip the Hanafi rule passes over runs on with no amount so far" do
     @user = users(:family_admin)
     today = Date.new(2026, 3, 10)

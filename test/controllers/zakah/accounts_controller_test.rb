@@ -197,7 +197,7 @@ class Zakah::AccountsControllerTest < ActionDispatch::IntegrationTest
   test "an invalid kind saves nothing" do
     set_preferences("preview_features_enabled" => true, "zakah_enabled" => true)
 
-    assert_no_difference("ZakahAccountSetting.count") do
+    assert_no_difference([ "ZakahAccountSetting.count", "ZakahSetting.count" ]) do
       patch zakah_accounts_path, params: { accounts: {
         accounts(:depository).id => { included: "1" },
         accounts(:property).id => { included: "1", asset_kind: "trading" } } }
@@ -224,7 +224,7 @@ class Zakah::AccountsControllerTest < ActionDispatch::IntegrationTest
   test "update with no accounts sent saves nothing" do
     set_preferences("preview_features_enabled" => true, "zakah_enabled" => true)
 
-    assert_no_difference("ZakahAccountSetting.count") { patch zakah_accounts_path }
+    assert_no_difference([ "ZakahAccountSetting.count", "ZakahSetting.count" ]) { patch zakah_accounts_path }
 
     assert_response :redirect
   end

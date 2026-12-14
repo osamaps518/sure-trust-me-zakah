@@ -161,15 +161,15 @@ class ZakahHelperTest < ActionView::TestCase
     anniversary = Date.new(2025, 3, 29)
     hawl = Data.define(:confirmed_start_on, :anniversary_on).new(start, anniversary)
 
-    assert_equal({ days: 354, elapsed: 0, percent: 0, complete: false }, zakah_hawl_progress(hawl, start - 1))
-    assert_equal({ days: 354, elapsed: 177, percent: 50, complete: false }, zakah_hawl_progress(hawl, start + 177))
-    assert_equal({ days: 354, elapsed: 354, percent: 100, complete: true }, zakah_hawl_progress(hawl, anniversary + 10))
+    assert_equal({ days: 354, elapsed: 0, percent: 0 }, zakah_hawl_progress(hawl, start - 1))
+    assert_equal({ days: 354, elapsed: 177, percent: 50 }, zakah_hawl_progress(hawl, start + 177))
+    assert_equal({ days: 354, elapsed: 354, percent: 100 }, zakah_hawl_progress(hawl, anniversary + 10))
     assert_nil zakah_hawl_progress(hawl.with(confirmed_start_on: nil), anniversary)
     assert_nil zakah_hawl_progress(hawl.with(anniversary_on: start), anniversary)
   end
 
   test "the rate reads as a percentage without trailing zeros" do
-    assert_equal "2.5%", zakah_rate(Zakah::Madhabs::Maliki.new)
+    assert_equal "2.5%", zakah_rate(Zakah::Madhabs::Maliki.new.rate.value)
   end
 
   test "total sections add up to the zakatable total, leaving out what it doesn't count" do

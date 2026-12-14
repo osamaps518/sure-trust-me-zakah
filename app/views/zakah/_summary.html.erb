@@ -33,7 +33,7 @@
     <%= render "zakah/family_food", food: report.family_food %>
     <% if explained %>
       <div class="col-start-2 row-start-1 sm:col-start-3">
-        <%= render "zakah/summary_explanation", figures: figures, due: year&.due, rules: report.rules,
+        <%= render "zakah/summary_explanation", figures: figures, due: year&.due,
                                               valued_on: year ? dated.(year.anniversary_on) : (hawl.complete ? dated.(hawl.anniversary_on) : format_date(report.today)) %>
       </div>
     <% end %>
@@ -73,7 +73,7 @@
                       t(".hawl_running.text", date: dated.(hawl.anniversary_on))
                     end
                   when :year_due
-                    [ t(".year_due.text", date: dated.(year.anniversary_on)), t("zakah.result.rate_of_net", rate: zakah_rate(report.rules)) ].join(" ")
+                    [ t(".year_due.text", date: dated.(year.anniversary_on)), t("zakah.result.rate_of_net", rate: zakah_rate(figures[:rate])) ].join(" ")
                   when :reset
                     drop = hawl.reset
                     ending = if hawl.found_start_on
@@ -191,7 +191,7 @@
     <% end %>
   </div>
 
-  <% other_years = report.years.select { |other| other.outcome == :due && !other.paid? && other != year } %>
+  <% other_years = report.years.select { |other| other.status == :due && other != year } %>
   <% if other_years.any? %>
     <ul class="divide-y divide-subdued border-t border-subdued" data-zakah-other-years>
       <% other_years.each do |other| %>

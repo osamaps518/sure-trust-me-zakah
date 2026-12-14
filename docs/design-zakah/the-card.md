@@ -4,7 +4,7 @@ The summary card at the top of the zakah page leads with one answer: the one for
 
 ## The states
 
-`Zakah::Report#state` is the first of these that applies (`Zakah::Report::STATES`):
+`Zakah::Report#state` is the first of these that applies, in this order:
 
 | State | When |
 |---|---|
@@ -37,7 +37,7 @@ Each is nil (or empty) outside its own state.
 | Fact | State | What |
 |---|---|---|
 | `headline_year` | `year_due` | Above |
-| `family_food` | `year_due` | How many families the headline year's amount could feed, priced on its anniversary (`Zakah::FamilyFood`) |
+| `family_food` | `year_due` | How many families the headline year's amount could feed, priced on its anniversary (`Zakah::FamilyFood`). A page read queues that day's food-pack rate in the year's own currency when it is missing, without showing prices as preparing |
 | `days_left` | `hawl_running` | The anniversary minus today |
 | `amount_so_far` | `hawl_running` | The running net times the rate (`Zakah::Calculator.due_amount`), while the net is at or above nisab. Not final until the anniversary. Never in another state: before a start is confirmed nothing is worked out (ADR-0007) |
 | `amount_to_nisab` | `below_nisab` | The nisab minus the net, as `Money` |
@@ -48,7 +48,7 @@ These hold in every state, from today's answers:
 - `madhab_name`: the madhab's name, or the user's own rules' name, "My rules" when unnamed.
 - `counted_accounts_count`: every ticked account, debts and exempt ones included.
 - `never_asked_accounts`: the visible accounts the user can open with no answer in the accounts form.
-- `left_out_accounts`: the unticked accounts whose ruling is "review", or whose kind needs a gold weight (Journey's D9, [ADR-0017](../adr-zakah/ADR-0017-leave-it-out-unticks-the-account-and-left-out-is-worked-out-from-ticks-and-rulings.md)). Worked out from the ticks and rulings, with no column. An account the user unticked for another reason is listed too.
+- `left_out_accounts`: the unticked accounts whose ruling is "review", or whose kind needs a gold weight (Journey's D9, [ADR-0017](../adr-zakah/ADR-0017-leave-it-out-unticks-the-account-and-left-out-is-worked-out-from-ticks-and-rulings.md)). Worked out from the ticks and rulings, with no column. An account the user unticked for another reason is listed too when its ruling is one of these; any other unticked account is not.
 
 The recorder writes the same two lists into a year's record, from the same two methods (`Zakah::Report.never_asked_accounts`, `Zakah::Report.left_out_accounts`).
 
@@ -87,13 +87,13 @@ While prices import and the blocker is a missing metal price, the card shows the
 
 The two forms' links also end their own steps, so the debts step and the hawl step can show the same link twice: once under the reason, once as the step's own.
 
-The accounts form and the debts form save holding the lock the year recorder takes on the user's `zakah_settings` row (created first if missing), as the madhab dialog does. An answer saved while the recorder walks a year waits for that year's row, so its `updated_at` is later than the row's and the next visit re-checks a year recorded `unknown` from the old answer (Completed years).
+The accounts form and the debts form save holding the lock the year recorder takes on the user's `zakah_settings` row (created first if missing), as the madhab dialog does. A refused save, in either form or the dialog, leaves no `zakah_settings` row behind: a row created for it is rolled back with it. An empty submission of either form redirects before creating one. An answer saved while the recorder walks a year waits for that year's row, so its `updated_at` is later than the row's and the next visit re-checks a year recorded `unknown` from the old answer (Completed years).
 
 The ask button beside the pill asks the state's question, under `zakah.ask`. In `year_due` it names the headline year's anniversary; in `incomplete` it quotes the blocker's message.
 
 Under the headline, in every state but `setup`: the net and the nisab (with the nisab's ask button), the bar, and "Valued on" (not in `year_due`, nor while below nisab today). The ring shows only in `hawl_running`. The "How this amount was calculated" popover shows in `year_due`, and "Why no zakah is due" in `below_nisab` or `reset` when the running result is below nisab; never in `incomplete`, whose running result can be due while the card says it can't be worked out yet. The families estimate is `family_food`.
 
-In `year_due` with a recorded headline year, the net, nisab, bar and popover are the year's, from its record (`zakah_card_figures`). The record keeps no eligible debt, so that popover has no debt-and-surplus rows. A provisional year was worked out from the running cycle, so it shows the running cycle's figures.
+In `year_due` with a recorded headline year, the net, nisab, bar and popover, and the rate under the headline, are the year's, from its record (`zakah_card_figures`). The record keeps no eligible debt, so that popover has no debt-and-surplus rows. A provisional year was worked out from the running cycle, so it shows the running cycle's figures.
 
 ### The answers behind the figure
 

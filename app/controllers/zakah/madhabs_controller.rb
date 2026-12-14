@@ -7,10 +7,15 @@ class Zakah::MadhabsController < ApplicationController
 
   # Saves the dialog's three choices, holding the lock the year recorder takes
   # on the setting's row. Choices equal to a madhab's store that madhab; any
-  # others store the user's own rules, with their name. See ADR-0016.
+  # others store the user's own rules, with their name. A refused save leaves
+  # no setting behind, a first one included. See ADR-0016.
   def update
-    @setting = zakah_setting!
-    saved = @setting.with_lock { @setting.update(madhab_params) }
+    saved = ZakahSetting.transaction do
+      @setting = zakah_setting!
+      raise ActiveRecord::Rollback unless @setting.with_lock { @setting.update(madhab_params) }
+
+      true
+    end
 
     if saved
       redirect_to zakah_path, notice: @setting.rules.custom? ? t(".rules_saved") : t(".saved")

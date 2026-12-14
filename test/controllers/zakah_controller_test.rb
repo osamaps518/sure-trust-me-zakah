@@ -645,6 +645,34 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ :due, "$500.00", nil ], year.values_at(:outcome, :due, :paid_on)
   end
 
+  test "an account ticked with no settled ruling on the anniversary of a year with nothing due leaves the card and the tool incomplete" do
+    enable_zakah_for_walk(HAWL_ANNIVERSARY_ON)
+    seed_checking_balances(@user, HAWL_START_ON - 1 => 400, HAWL_START_ON => 1000, HAWL_START_ON + 3 => 1200,
+                                  HAWL_ANNIVERSARY_ON => 400)
+    seed_metal_quotes(HAWL_START_ON - 7, HAWL_ANNIVERSARY_ON)
+    ZakahSetting.create!(user: @user, hawl_start_on: HAWL_START_ON, hawl_confirmed_at: Time.current, madhab: "hanafi")
+    answer_other_accounts
+    get zakah_path
+    perform_enqueued_jobs(only: Zakah::RecordYearsJob)
+    assert_equal [ HAWL_ANNIVERSARY_ON, "nothing_due" ], ZakahYear.sole.values_at(:anniversary_on, :outcome)
+
+    bitcoin = accounts(:crypto)
+    create_balance(account: bitcoin, date: Date.new(2024, 1, 1), balance: 2000)
+    ZakahAccountSetting.find_by!(user: @user, account: bitcoin).update!(included: true)
+    get zakah_path
+    result = Assistant::Function::GetZakah.new(@user).call
+
+    assert_response :success
+    message = I18n.t("zakah.gaps.needs_review", account: bitcoin.name)
+    assert_select "[data-zakah-summary=incomplete]" do
+      assert_select "[data-zakah-headline]", text: message
+      assert_select "[data-zakah-actions] form[action=?] button", zakah_accounts_path, text: "Leave it out"
+    end
+    assert_equal :incomplete, result[:state]
+    assert_equal message, result[:gaps].first
+    assert_not result.key?(:amount_to_nisab)
+  end
+
   test "a reset says what happened and confirms the date found; a drop into a new account waits for its answer" do
     enable_example_j
     get zakah_path

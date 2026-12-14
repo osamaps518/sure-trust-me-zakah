@@ -11,9 +11,12 @@ class Zakah::AccountsController < ApplicationController
   # the lock the year recorder takes on the user's setting row (Journey,
   # Contracts, needs_recording?). One account alone is saved as well: Leave it
   # out sends just its own answer (ADR-0017). An account the user can't open,
-  # or no longer sees, is rejected.
+  # or no longer sees, is rejected. A refused or empty submission leaves no
+  # setting row behind.
   def update
     choices = account_answers(:included, :asset_kind)
+    return redirect_to(zakah_path, notice: t(".saved")) if choices.empty?
+
     accounts = @accounts.index_by(&:id)
     raise ActiveRecord::RecordNotFound if (choices.keys - accounts.keys).any?
 
@@ -22,7 +25,7 @@ class Zakah::AccountsController < ApplicationController
       setting.assign_attributes(answers.slice(*answerable_fields(setting.account)))
       @settings[account_id] = setting
     end
-    zakah_setting!.with_lock { settings.each(&:save!) }
+    ZakahSetting.transaction { zakah_setting!.with_lock { settings.each(&:save!) } }
 
     redirect_to zakah_path, notice: t(".saved")
   rescue ActiveRecord::RecordInvalid => error

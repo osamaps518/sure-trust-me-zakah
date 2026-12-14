@@ -98,6 +98,13 @@ class Zakah::MadhabsControllerTest < ActionDispatch::IntegrationTest
     setting = @user.reload.zakah_setting
     assert_equal "maliki", setting.madhab
     assert_equal({}, setting.custom_rules)
+
+    setting.destroy!
+    patch zakah_madhab_path, params: { zakah_setting: { custom_rules: MALIKI.merge("hawl_break" => "sometimes") } }
+
+    assert_response :unprocessable_entity
+    assert_select "dialog form", text: /Your rules include a choice that isn't offered/
+    assert_nil @user.reload.zakah_setting
   end
 
   test "a madhab param decides nothing" do

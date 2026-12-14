@@ -1,4 +1,4 @@
-<%# locals: (figures:, due:, rules:, valued_on:) %>
+<%# locals: (figures:, due:, valued_on:) %>
 <%# The figures behind a known result (zakah_card_figures): the amount due, or with due nil, why none is. Hidden while a figure is unknown. %>
 <% total, deducted, net_amount, threshold = figures.values_at(:total, :deducted, :net, :nisab) %>
 <% status = due ? :due : :below_nisab %>
@@ -34,7 +34,7 @@
           <dl>
             <%= render DS::DetailRow.new(label: t("zakah.summary.year_due.pill"), value_class: "font-medium tabular-nums privacy-sensitive",
                                          class: "border-t border-secondary pt-1", data: { zakah_explanation_row: :due }) do |row| %>
-              <% row.with_value { t(".formula", net: format_money(net_amount), rate: zakah_rate(rules), due: format_money(due)) } %>
+              <% row.with_value { t(".formula", net: format_money(net_amount), rate: zakah_rate(figures[:rate]), due: format_money(due)) } %>
             <% end %>
           </dl>
         <% end %>

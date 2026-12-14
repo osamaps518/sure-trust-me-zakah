@@ -91,6 +91,29 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[role=progressbar]", count: 0
   end
 
+  test "a provisional year due explains its amount from the total, the debts and the surplus to the rate" do
+    seed_example_a
+    { credit_card: [ 15_000, {} ], vehicle: [ 10_000, { debt_offset: "surplus" } ] }.each do |name, (balance, answers)|
+      accounts(name).balances.delete_all
+      ZakahAccountSetting.find_by!(user: @user, account: accounts(name)).update!(included: true, **answers)
+      create_balance(account: accounts(name), date: Date.new(2024, 1, 1), balance: balance)
+    end
+
+    render_summary
+
+    assert_card :year_due, headline: "$375.00"
+    assert_select "[data-zakah-explanation=due]" do
+      assert_explanation_row :total, "$20,000.00"
+      assert_explanation_row :eligible_debt, "$15,000.00"
+      assert_explanation_row :surplus_applied, "$10,000.00"
+      assert_explanation_row :deducted, "−$5,000.00"
+      assert_explanation_row :net, "$15,000.00"
+      assert_explanation_row :nisab, "$595.00", label: "Nisab (silver)"
+      assert_select "p", text: I18n.t("zakah.summary_explanation.reached", date: "2026-06-16 (1 Muharram 1448 AH)")
+      assert_explanation_row :due, "$15,000.00 × 2.5% = $375.00"
+    end
+  end
+
   test "a recorded year due shows its own figures and families estimate, not the running cycle's" do
     seed_example_a(today: Date.new(2026, 6, 25))
     record_on(HAWL_TODAY)
@@ -106,6 +129,19 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[data-zakah-family-food] .privacy-sensitive", text: "10 families"
     assert_no_match "$30,000.00", rendered
     assert_select "[role=progressbar]", count: 0
+  end
+
+  test "a recorded year due gives the rate it was recorded under, under the headline and in the popover" do
+    seed_example_a(today: Date.new(2026, 6, 25))
+    record_on(HAWL_TODAY)
+    year = @user.zakah_years.sole
+    year.update_columns(due_amount: 600, record: year.record.deep_merge("rules" => { "rate" => "0.03" }))
+
+    render_summary
+
+    assert_card :year_due, headline: "$600.00",
+                           text: "Due since 2026-06-16 (1 Muharram 1448 AH). 3% of the net zakatable wealth held that day."
+    assert_select "[data-zakah-explanation=due] [data-zakah-explanation-row=due] dd", text: "$20,000.00 × 3% = $600.00"
   end
 
   test "reset: why the hawl started again, when it reached nisab again, and Confirm this date" do
@@ -286,6 +322,10 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_card :below_nisab, headline: "$195.00 below nisab",
                               text: "Below nisab on the hawl anniversary of 2026-06-16 (1 Muharram 1448 AH)."
     assert_no_match "Your hawl starts the day", rendered
+    assert_select "[data-zakah-explanation=below_nisab]" do
+      assert_select "p", text: I18n.t("zakah.summary_explanation.below", date: "2026-06-16 (1 Muharram 1448 AH)")
+      assert_select "[data-zakah-explanation-row=due]", count: 0
+    end
   end
 
   test "a running hawl with no amount so far says only when it ends" do
@@ -357,12 +397,14 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     card = accounts(:credit_card)
     ZakahAccountSetting.find_by!(user: @user, account: card).update!(included: true)
     create_balance(account: card, date: Date.new(2024, 1, 1), balance: 1000)
+    ZakahAccountSetting.find_by!(user: @user, account: accounts(:crypto)).update!(included: true)
 
     render_summary
 
     assert_select "[data-zakah-summary=year_due] [data-zakah-headline]", text: "$500.00"
     assert_answer :madhab, "Your numbers follow Maliki. Change"
     assert_answer :counted, "Counting 1 account"
+    assert_answer :left_out, "Left out: Bitcoin"
   end
 
   test "each other unpaid due year has its line with Mark as paid, newest first, and the year that leads has none" do
@@ -448,6 +490,13 @@ class Zakah::SummaryViewTest < ActionView::TestCase
   end
 
   private
+    def assert_explanation_row(key, value, label: nil)
+      assert_select "[data-zakah-explanation-row=#{key}]" do
+        assert_select "dt", text: label if label
+        assert_select "dd.privacy-sensitive", text: value
+      end
+    end
+
     def assert_answer(key, text, &)
       assert_select("[data-zakah-answer=#{key}]", count: 1) do |lines|
         assert_equal text, lines.first.text.squish

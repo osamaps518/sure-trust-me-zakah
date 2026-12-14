@@ -110,7 +110,7 @@ module ZakahHelper
     return unless days.positive?
 
     elapsed = (today - hawl.confirmed_start_on).to_i.clamp(0, days)
-    { days: days, elapsed: elapsed, percent: elapsed * 100 / days, complete: elapsed == days }
+    { days: days, elapsed: elapsed, percent: elapsed * 100 / days }
   end
 
   def zakah_treatment_label(treatment) = t("zakah.treatments.#{treatment || :unknown}")
@@ -178,7 +178,8 @@ module ZakahHelper
   # What "Start from" fills in for each madhab.
   def zakah_custom_presets = Zakah::Madhab.keys.index_with { |key| Zakah::Madhabs::Custom.choices_of(key) }
 
-  def zakah_rate(rules) = number_to_percentage(rules.rate.value * 100, precision: 2, strip_insignificant_zeros: true)
+  # A rate, a fraction such as 0.025, as a percentage: "2.5%".
+  def zakah_rate(rate) = number_to_percentage(rate * 100, precision: 2, strip_insignificant_zeros: true)
 
   # Debts are ticked in the accounts form, not the debts form.
   def zakah_select_debts_note
@@ -202,23 +203,24 @@ module ZakahHelper
 
   # The figures behind the card (Zakah::Report): the headline year's own, from
   # its record, once it has one; else the running cycle's. A Hash of total,
-  # deducted, net and nisab (Money, nil when unknown) and basis (:gold, :silver
-  # or nil), with eligible_debt and surplus_applied when debts are deducted
-  # after surplus assets. A record keeps no eligible debt, so a recorded year
-  # has neither (docs/design-zakah/the-card.md).
+  # deducted, net and nisab (Money, nil when unknown), basis (:gold, :silver
+  # or nil) and rate (a BigDecimal fraction), with eligible_debt and
+  # surplus_applied when debts are deducted after surplus assets. A record
+  # keeps no eligible debt, so a recorded year has neither
+  # (docs/design-zakah/the-card.md).
   def zakah_card_figures(report)
     year = report.headline_year
     if (record = year&.record.presence)
       figures = record.fetch("figures", {})
       return { total: year.money(figures["zakatable_total"]), deducted: year.money(figures["debt_deducted"]),
                net: year.money(figures["net"]), nisab: year.money(record.dig("nisab", "threshold")),
-               basis: record.dig("nisab", "metal")&.to_sym }
+               basis: record.dig("nisab", "metal")&.to_sym, rate: BigDecimal(record.dig("rules", "rate")) }
     end
 
     breakdown = report.breakdown
     net = report.net
     figures = { total: breakdown.zakatable_total, deducted: net.deductible.amount, net: net.net.amount,
-                nisab: report.nisab.threshold, basis: report.nisab.basis }
+                nisab: report.nisab.threshold, basis: report.nisab.basis, rate: report.rules.rate.value }
     return figures unless zakah_surplus_first?(report.rules) && breakdown.owed_lines.any?
 
     figures.merge(eligible_debt: breakdown.eligible_debt, surplus_applied: net.surplus_applied.amount)

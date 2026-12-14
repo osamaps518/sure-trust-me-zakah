@@ -1,8 +1,6 @@
 # The Zakah page and assistant use the same valuation from the hawl walk.
 # The report reads and never writes a zakah table (project.md D4).
 class Zakah::Report
-  # The card's states, in the order the first that applies wins (journey.md D1).
-  STATES = %i[year_due setup reset start_found incomplete below_nisab hawl_running].freeze
   # How long a recorded due year leads the card, in days of the family's time
   # zone from the day its row was written (docs/adr-zakah/ADR-0015).
   HEADLINE_DAYS = 28
@@ -64,9 +62,9 @@ class Zakah::Report
 
   def calendar = @calendar ||= Zakah::Calendar.for(rules.hawl.value.fetch(:calendar))
 
-  # The one state the card leads with: the first of STATES that applies
-  # (docs/adr-zakah/ADR-0014). A due running cycle with no year to lead with,
-  # which happens only while a row is unknown, is :incomplete
+  # The one state the card leads with: the first of these that applies, in
+  # this order (docs/adr-zakah/ADR-0014). A due running cycle with no year
+  # to lead with, which happens only while a row is unknown, is :incomplete
   # (docs/design-zakah/the-card.md).
   def state
     @state ||= if headline_year then :year_due
@@ -84,7 +82,7 @@ class Zakah::Report
   def headline_year
     return @headline_year if defined?(@headline_year)
 
-    @headline_year = years.find { |year| year.headline? && year.outcome == :due && !year.paid? }
+    @headline_year = years.find { |year| year.headline? && year.status == :due }
   end
 
   # Days until the anniversary, in :hawl_running; else nil.
@@ -202,17 +200,25 @@ class Zakah::Report
       row.start_on ? { start_on: row.start_on } : { saved_before: row.anniversary_on }
     end
 
+    # The page's import runs before the walk, which reuses the history it
+    # prepared. It queues the running cycle's prices with the food-pack rate
+    # for its valuation day, which is a provisional year's anniversary. A
+    # recorded year that leads has its own anniversary and currency, so its
+    # food-pack rate is queued once the walk shows it leads.
     def evaluate
       walk = Zakah::Hawl.new(user, net_wealth: @net_wealth, saved_years: rows, **walk_options)
       if @import_prices
-        @prices = Zakah::PriceHistory.new(@net_wealth, today: today,
+        history = Zakah::PriceHistory.new(@net_wealth, today: today,
                                           valued_on: [ walk.saved_anniversary_on || today, today ].min,
                                           hawl_start_on: walk.saved_start_on || Zakah::PriceHistory.recent_start(today))
-                                     .import_if_missing
+        @prices = history.import_if_missing
       end
       @hawl = walk.status(today)
       @net = Zakah::Calculator.net(breakdown, rules: rules)
       @comparison = Zakah::Calculator.compare(net: net.net, nisab: nisab)
       @result = Zakah::Calculator.result(hawl: hawl, comparison: comparison, net: net.net, rules: rules)
+      return unless history && headline_year && !headline_year.provisional?
+
+      history.import_food_if_missing(on: headline_year.anniversary_on, currency: headline_year.currency)
     end
 end

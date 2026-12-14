@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted, 2026-12-13 (Journey's D1, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). Built in PR #TBD, for [issue 58](https://github.com/osamaps518/sure-trust-me-zakah/issues/58): `Zakah::Report#state` and each state's facts. The card that leads with them and the assistant's fields come later in Journey. What each state means is in [The card](../design-zakah/the-card.md).
+Accepted, 2026-12-13 (Journey's D1, [`docs/specs-zakah/journey.md`](../specs-zakah/journey.md)). Built in PR #TBD: `Zakah::Report#state` and each state's facts for [issue 58](https://github.com/osamaps518/sure-trust-me-zakah/issues/58), the assistant's fields for [issue 60](https://github.com/osamaps518/sure-trust-me-zakah/issues/60), and the card that leads with them for [issue 61](https://github.com/osamaps518/sure-trust-me-zakah/issues/61). What each state means is in [The card](../design-zakah/the-card.md).
 
 ## Context
 
