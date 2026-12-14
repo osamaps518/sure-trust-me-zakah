@@ -1,8 +1,8 @@
 # Journey
 
-Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 1 approved by the owner on 2026-12-13, with its issues created (#35 and its sub-issues #36 to #41). Step 4, Batch 4's criteria, agreed on 2026-12-13. Batch 4 reviewed on 2026-12-13, batch only, and approved the same day under its own Approval line, with its issues created (#44 and its sub-issues #45 to #47). Batch 5 added by the owner on 2026-12-13, as a stub. Batch 2 split into sub-issues on 2026-12-13, and the split's choices agreed the same day. Step 4, Batch 2's criteria, drafted on 2026-12-13 and agreed on 2026-12-14, with the eleven points they settled written in Contracts. Line numbers were read at `c62d1dd3f`.
+Milestone 1 of [`project.md`](project.md). Problem, Goals and Non-goals were agreed by the owner on 2026-12-12. The design (step 2) is in progress: Design agreed on 2026-12-13, Decisions agreed on 2026-12-13, with the three Design points they changed (D2, D5, D7). Contracts agreed on 2026-12-13. Failure modes and invariants agreed on 2026-12-13. Assumptions agreed on 2026-12-13. Step 3, the split, agreed on 2026-12-13. Batch 4 split into sub-issues on 2026-12-13, and the choices its split made agreed the same day. Step 4, Batch 1's criteria, agreed on 2026-12-13. Batch 1 approved by the owner on 2026-12-13, with its issues created (#35 and its sub-issues #36 to #41). Step 4, Batch 4's criteria, agreed on 2026-12-13. Batch 4 reviewed on 2026-12-13, batch only, and approved the same day under its own Approval line, with its issues created (#44 and its sub-issues #45 to #47). Batch 5 added by the owner on 2026-12-13, as a stub. Batch 2 split into sub-issues on 2026-12-13, and the split's choices agreed the same day. Step 4, Batch 2's criteria, drafted on 2026-12-13 and agreed on 2026-12-14, with the eleven points they settled written in Contracts. Batch 2 reviewed on 2026-12-14, design and batch; what the review changed waits for the owner with the batch's approval. Line numbers were read at `c62d1dd3f`.
 
-The design was reviewed with Batch 1 on 2026-12-13 at `3ba0f89ec`, and the owner agreed the review's changes the same day; the reports, and how each finding was settled, are in the owner's `audits/2026-12-13-journey-batch-1-*.md`.
+The design was reviewed with Batch 1 on 2026-12-13 at `3ba0f89ec`, and the owner agreed the review's changes the same day; the reports, and how each finding was settled, are in the owner's `audits/2026-12-13-journey-batch-1-*.md`. It was reviewed again with Batch 2 on 2026-12-14 at `69f172c6c`, because Batch 2's split and criteria had written into D1 and Contracts since; those reports, and how each finding was settled, are in the owner's `audits/2026-12-14-journey-batch-2-*.md`.
 
 ## Problem
 
@@ -876,7 +876,7 @@ Each sub-issue:
 
 ### Batch 2: The card leads with each state's answer
 
-- **Status:** Criteria
+- **Status:** Reviewed
 - **Parent issue:** created at approval
 - **Planned at:** `dc5a4ec22` (`main`, with Batches 1 and 4 merged; the spec branch changes no app code)
 - **Order:** 2.1 first. Then 2.2 and 2.3 in parallel: 2.3 needs 2.1, 2.2 shares `config/locales/views/zakah/en.yml` with 2.1, and the two share no file. Then 2.4, 2.5, 2.6 and 2.7, in turn: each changes the card's partial, the zakah locale file or the design doc of the one before.
