@@ -84,6 +84,27 @@ What the recorder writes in the record:
 - `days.unchecked`: the days after the start, through the anniversary, that couldn't be compared with the nisab, for a missing balance or a missing price.
 - `gaps`: the result's gaps, for an `unknown` year.
 
+## Recalculating a year
+
+Recalculate works a recorded year out again with the user's answers as they are now, and the unpaid years after it ([ADR-0018](../adr-zakah/ADR-0018-recalculate-previews-every-affected-year-and-saves-all-of-them-in-one-transaction-or-none.md), #TBD). The recorder has two entry points for it, under the same lock and in the same zone.
+
+**The preview.** `Zakah::YearRecorder.new(user).preview_recalculation(anniversary_on)` writes no row. It answers nil when Recalculate isn't offered on that year: it has no row, it is paid, or a later year is paid. It answers a `Stop` while it waits: `:never_asked` while a visible account has no answer, as the job waits, or `:prices_importing` while the years' prices import. Once their import has run it doesn't wait for a retry: the days still without a price count as unchecked, as for Mark paid. Otherwise it answers a `Preview`:
+
+- **`changes`,** one `Change` per affected year, oldest first: the year asked for, then each year that follows from the one before it. A year follows when its `start_on` is that year's anniversary, or when it has none (saved before the record existed). A row counted from a start the user confirmed later doesn't follow, and isn't in the preview.
+- **Each year is walked from its own row's `start_on`** (`Zakah::Hawl.new(user, start_on:)`), or, with none, as the latest year saved before it. A row with no start whose walk doesn't end on its anniversary is listed as it is, the same before and after.
+- **A `Change`** has `anniversary_on`, `year_id`, `before` and `after`, each an `Outcome` (`outcome`, `due` as `Money` or nil, `start_on`), and `record_differs`: the record worked out now isn't the one stored.
+- **A removed year** has no `after`, and its `removal` says why: `:hawl_broke` with the day it broke, or `:nothing_due` or `:unknown` with the anniversary of the earlier year that came out so. The year asked for is removed when its hawl broke. Once a year breaks, or comes out with nothing due or unknown, every year after it is removed.
+- **`digest`,** a SHA-256 of each change's row id, anniversary, before and after (each amount with its currency), removal, and the record worked out.
+
+| Example | Preview for 2026-06-16 |
+|---|---|
+| A forgotten account ticked | 2026-06-16: due 500.00 → 625.00; 2027-06-06: due 750.00 → 875.00 |
+| A drop found later | both removed, the hawl broke on 2025-10-01 |
+| The anniversary's balance corrected below nisab | 2026-06-16: due 500.00 → nothing due; 2027-06-06 removed, nothing due on 2026-06-16 |
+| An account that adds nothing ticked | both the same, each with `record_differs` |
+
+**The save.** `Zakah::YearRecorder.new(user).apply_recalculation(anniversary_on, digest)` locks the user's year rows (`SELECT ... FOR UPDATE`) and works the preview out again. With the same digest it saves every change in one transaction and answers true: a row whose outcome, amount, start or record differs is updated in place, keeping its id and `created_at`, and a removed row is deleted. With another digest it saves nothing and answers the new preview. It answers nil or a `Stop` as the preview does. Mark paid holds only the year's own row lock, so a payment committed during the save is waited for and then found.
+
 ## The report's years
 
 `Zakah::Report#years` (`app/models/zakah/report.rb`) lists the completed years newest first, each a `Zakah::Report::Year` (`app/models/zakah/report/year.rb`): `anniversary_on`, `start_on`, `outcome` (`:due`, `:nothing_due` or `:unknown`), `due`, `paid_on`, `record`, `provisional?` and `status`. The report writes nothing (`project.md` D4, #50).

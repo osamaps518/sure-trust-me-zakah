@@ -1,8 +1,10 @@
 # Records a user's completed hawl years: the only code that creates a year's
 # row or changes anything in it but paid_on (project.md D6,
 # docs/adr-zakah/ADR-0009). Each year is worked out and saved under a lock on
-# the user's zakah_settings row, one year per lock, in the family's time zone.
-# The row and its record: docs/design-zakah/completed-years.md.
+# the user's zakah_settings row, in the family's time zone: one year per lock
+# when recording, every affected year under one when recalculating
+# (docs/adr-zakah/ADR-0018). The row and its record:
+# docs/design-zakah/completed-years.md.
 class Zakah::YearRecorder
   # years: the rows written, oldest first. stop: why recording stopped, or
   # nil when no completed year is left to record.
@@ -14,6 +16,25 @@ class Zakah::YearRecorder
   Stop = Data.define(:reason, :retry_at, :accounts, :year) do
     def initialize(reason:, retry_at: nil, accounts: [], year: nil) = super
   end
+
+  # A year's result: outcome (:due, :nothing_due or :unknown), due (Money,
+  # or nil) and start_on, the start it was counted from (nil for a row saved
+  # before the record existed).
+  Outcome = Data.define(:outcome, :due, :start_on)
+
+  # Why a recalculation removes a year. reason is :hawl_broke (on: the day
+  # the hawl broke), or :nothing_due or :unknown (on: the anniversary of the
+  # earlier year that came out so).
+  Removal = Data.define(:reason, :on)
+
+  # One year a recalculation affects: its Outcome before, and after (nil
+  # when the year is removed, with removal saying why). record_differs: the
+  # record worked out now isn't the one stored.
+  Change = Data.define(:anniversary_on, :year_id, :before, :after, :removal, :record_differs)
+
+  # changes: oldest first. digest: of the changes and of what applying them
+  # would write.
+  Preview = Data.define(:changes, :digest)
 
   OUTCOMES = { due: "due", below_nisab: "nothing_due", incomplete: "unknown" }.freeze
 
@@ -29,8 +50,7 @@ class Zakah::YearRecorder
   # (docs/adr-zakah/ADR-0011), or a row is still unknown. Never removes a
   # row.
   def record_pending
-    Time.use_zone(user.family.resolved_time_zone) do
-      @today = Date.current
+    in_family_zone do
       years = []
       stop = recheck_unknown_years(years) || record_new_years(years)
       Result.new(years: years, stop: stop)
@@ -45,14 +65,159 @@ class Zakah::YearRecorder
   # (:prices_importing, or :unknown while a row is unknown); or nil when no
   # completed year with no row ends on that date.
   def record_for_payment(anniversary_on)
-    Time.use_zone(user.family.resolved_time_zone) do
-      @today = Date.current
+    in_family_zone do
       locked { user.zakah_years.find_by(anniversary_on: anniversary_on) || record_next(anniversary_on: anniversary_on, paying: true) }
+    end
+  end
+
+  # Recalculate's preview for the recorded year that ends on anniversary_on:
+  # that year and each unpaid year that follows from it, each walked again
+  # from its own row's start with the user's answers as they are now
+  # (docs/adr-zakah/ADR-0018). Writes no row. Returns the Preview; a Stop,
+  # :prices_importing while the years' prices import, or :never_asked; or nil
+  # when Recalculate isn't offered on that year: it has no row, it is paid,
+  # or a later year is paid.
+  def preview_recalculation(anniversary_on)
+    in_family_zone do
+      steps = locked { recalculation(anniversary_on) }
+      steps.is_a?(Array) ? preview_of(steps) : steps
+    end
+  end
+
+  # Saves Recalculate on the year that ends on anniversary_on, if a preview
+  # worked out again under the locks on the settings row and the user's year
+  # rows has the digest given: rows updated in place, keeping created_at, and
+  # removed rows deleted, in one transaction. Returns true once saved; the
+  # new Preview, saving nothing, when its digest differs; or what
+  # preview_recalculation returns in place of a Preview.
+  def apply_recalculation(anniversary_on, digest)
+    in_family_zone do
+      locked do
+        user.zakah_years.lock.load
+        steps = recalculation(anniversary_on)
+        if !steps.is_a?(Array)
+          steps
+        elsif (preview = preview_of(steps)).digest == digest
+          save_recalculation(steps)
+          true
+        else
+          preview
+        end
+      end
     end
   end
 
   private
     attr_reader :today
+
+    # One year of a recalculation: its row, its Change, and its attributes
+    # worked out again (nil for a removed year, or one whose walk doesn't end
+    # on its anniversary).
+    Step = Data.define(:year, :change, :attributes)
+    private_constant :Step
+
+    def in_family_zone
+      Time.use_zone(user.family.resolved_time_zone) do
+        @today = Date.current
+        yield
+      end
+    end
+
+    # The Steps of Recalculate on the year that ends on anniversary_on,
+    # oldest first; a Stop; or nil when it isn't offered on that year. Once a
+    # year's hawl breaks, or it comes out with nothing due or unknown, the
+    # years after it are removed.
+    def recalculation(anniversary_on)
+      years = user.zakah_years.where(anniversary_on: anniversary_on..).order(:anniversary_on).to_a
+      return unless years.first&.anniversary_on == anniversary_on && years.none?(&:paid?)
+
+      removal = nil
+      following(years).map do |year|
+        next removed(year, removal) if removal
+
+        walked = rewalk(year)
+        return walked if walked.is_a?(Stop)
+        next removed(year, removal = walked) if walked.is_a?(Removal)
+
+        removal = Removal.new(reason: walked[:outcome].to_sym, on: year.anniversary_on) if walked && walked[:outcome] != "due"
+        recalculated(year, walked)
+      end
+    end
+
+    # The first year and each one after it that follows from the one before
+    # it: counted from its anniversary, or saved before the record existed
+    # (docs/design-zakah/completed-years.md).
+    def following(years)
+      years.slice_when { |year, later| later.start_on && later.start_on != year.anniversary_on }.first
+    end
+
+    # Walks a recorded year again from its own start, or, for a row saved
+    # before the record existed, as the latest year saved before it, waiting
+    # for prices only while they import. Returns the row's attributes; a
+    # Removal when its hawl broke; a Stop; or nil when that walk doesn't end
+    # on the row's anniversary.
+    def rewalk(year)
+      walked = walk(rewalk_options(year), anniversary_on: year.anniversary_on, requested: true)
+      return walked unless walked.is_a?(Walk)
+
+      status = walked.status
+      if status.reset
+        Removal.new(reason: :hawl_broke, on: status.reset.on)
+      elsif status.complete
+        attributes_for(status, walked.net_wealth)
+      end
+    end
+
+    def rewalk_options(year)
+      year.start_on ? { start_on: year.start_on } : { saved_before: year.anniversary_on }
+    end
+
+    def removed(year, removal)
+      Step.new(year: year, attributes: nil,
+               change: Change.new(anniversary_on: year.anniversary_on, year_id: year.id, before: outcome_of(year),
+                                  after: nil, removal: removal, record_differs: false))
+    end
+
+    # A year that stays: with its attributes worked out again, or as it is
+    # when they are nil.
+    def recalculated(year, attributes)
+      before = outcome_of(year)
+      after = attributes ? outcome_of(ZakahYear.new(attributes)) : before
+      record_differs = attributes.present? && attributes.fetch(:record).as_json != year.record
+      Step.new(year: year, attributes: attributes,
+               change: Change.new(anniversary_on: year.anniversary_on, year_id: year.id, before: before, after: after,
+                                  removal: nil, record_differs: record_differs))
+    end
+
+    def outcome_of(year) = Outcome.new(outcome: year.outcome.to_sym, due: year.due, start_on: year.start_on)
+
+    def preview_of(steps)
+      Preview.new(changes: steps.map(&:change), digest: digest(steps))
+    end
+
+    # Of each change's row, before and after, each amount with its currency,
+    # and of the record applying it would write.
+    def digest(steps)
+      side = ->(outcome) { outcome && [ outcome.outcome, outcome.due&.amount&.to_s, outcome.due&.currency&.iso_code, outcome.start_on ] }
+      Digest::SHA256.hexdigest(steps.map do |step|
+        change = step.change
+        [ change.year_id, change.anniversary_on, side.(change.before), side.(change.after), change.removal&.to_h,
+          step.attributes&.fetch(:record) ]
+      end.to_json)
+    end
+
+    # Deletes each removed row, and updates in place each row whose outcome,
+    # amount, start or record differs.
+    def save_recalculation(steps)
+      steps.each do |step|
+        change = step.change
+        if change.removal
+          step.year.destroy!
+        elsif change.after != change.before || change.record_differs
+          step.year.update!(step.attributes)
+        end
+      end
+    end
 
     # Holds the lock on the user's zakah_settings row, created first if
     # missing, and reads the user afresh under it.
@@ -93,8 +258,7 @@ class Zakah::YearRecorder
       year = user.zakah_years.outcome_unknown.find_by(id: id)
       return unless year
 
-      walk = year.start_on ? { start_on: year.start_on } : { saved_before: year.anniversary_on }
-      outcome = assess(walk, anniversary_on: year.anniversary_on)
+      outcome = assess(rewalk_options(year), anniversary_on: year.anniversary_on)
       return outcome if outcome.is_a?(Stop)
 
       if outcome && settles?(year, outcome.fetch(:outcome))
@@ -131,27 +295,42 @@ class Zakah::YearRecorder
     # nil when no such year has completed, or its hawl broke. paying: true
     # waits for prices only while they import, and not for answers.
     def assess(walk_options, anniversary_on: nil, paying: false)
+      walked = walk(walk_options, anniversary_on: anniversary_on, requested: paying, answers: !paying)
+      return walked unless walked.is_a?(Walk)
+
+      status = walked.status
+      attributes_for(status, walked.net_wealth) if status.complete && status.confirmed_start_on == walked.start_on
+    end
+
+    # A year's walk: its start, the walk's Zakah::Hawl::Status today, and the
+    # net wealth it was valued with.
+    Walk = Data.define(:start_on, :status, :net_wealth)
+    private_constant :Walk
+
+    # Walks the year Zakah::Hawl.new gives with walk_options, once it has
+    # ended (on anniversary_on, if given), after waiting for its prices and,
+    # with answers: true, for accounts never asked about. requested: the
+    # user's own request, which waits for prices only while they import.
+    # Returns the Walk; a Stop; or nil when no such year has ended.
+    def walk(walk_options, anniversary_on: nil, requested: false, answers: true)
       net_wealth = Zakah::NetWealth.new(user)
-      walk = Zakah::Hawl.new(user, net_wealth: net_wealth, **walk_options)
-      start_on = walk.saved_start_on
-      ends_on = walk.saved_anniversary_on
+      hawl = Zakah::Hawl.new(user, net_wealth: net_wealth, **walk_options)
+      start_on = hawl.saved_start_on
+      ends_on = hawl.saved_anniversary_on
       return unless start_on && ends_on && ends_on <= today
       return if anniversary_on && ends_on != anniversary_on
 
-      stop = wait_for_prices(net_wealth, start_on..ends_on, paying: paying) || (wait_for_answers unless paying)
-      return stop if stop
-
-      status = walk.status(today)
-      attributes_for(status, net_wealth) if status.complete && status.confirmed_start_on == start_on
+      stop = wait_for_prices(net_wealth, start_on..ends_on, requested: requested) || (wait_for_answers if answers)
+      stop || Walk.new(start_on: start_on, status: hawl.status(today), net_wealth: net_wealth)
     end
 
     # Imports the year's prices if any day has none, and waits while any day
-    # still has none, an import that couldn't be queued included. Paying
-    # waits only while the import runs (docs/adr-zakah/ADR-0010).
-    def wait_for_prices(net_wealth, year, paying:)
+    # still has none, an import that couldn't be queued included. The user's
+    # own requests wait only while the import runs (docs/adr-zakah/ADR-0010).
+    def wait_for_prices(net_wealth, year, requested:)
       history = Zakah::PriceHistory.new(net_wealth, today: today)
       prices = history.import_range_if_missing(year)
-      waits = paying ? prices.importing : history.range_missing?(year)
+      waits = requested ? prices.importing : history.range_missing?(year)
       Stop.new(reason: :prices_importing, retry_at: prices.retry_at) if waits
     end
 

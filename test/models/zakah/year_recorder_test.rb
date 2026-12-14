@@ -4,7 +4,10 @@ require_relative "../../support/zakah_walk_test_helper"
 # The examples are Batch 1's (docs/specs-zakah/journey.md): A, one year due
 # 500.00; B, two years; C, nothing due; D, an account never asked about;
 # E, a hidden drop; F, prices the provider can't give; G, a start older than
-# the history; H, a late history.
+# the history; H, a late history. Recalculate's are Batch 3's: Q, a forgotten
+# account; R, a drop found later; S, nothing due after all; T, a late history;
+# V, a EUR account; W, a year saved before this round; X, after a year that
+# can't be worked out; Y, an account that adds nothing.
 class Zakah::YearRecorderTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
   include ZakahWalkTestHelper
@@ -397,6 +400,344 @@ class Zakah::YearRecorderTest < ActiveSupport::TestCase
     assert_equal HAWL_ANNIVERSARY_ON, @user.zakah_years.sole.anniversary_on
   end
 
+  test "example Q: previewing a recalculation lists that year and each unpaid year after it, and changes no row" do
+    savings = seed_example_q
+    savings.update!(included: true)
+
+    preview = nil
+    assert_no_changes -> { ZakahYear.order(:id).pluck(:id, :outcome, :due_amount, :record, :updated_at) } do
+      preview = preview_recalculation
+    end
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, [ :due, usd(500), HAWL_START_ON ], [ :due, usd(625), HAWL_START_ON ] ],
+                   [ Date.new(2027, 6, 6), [ :due, usd(750), HAWL_ANNIVERSARY_ON ], [ :due, usd(875), HAWL_ANNIVERSARY_ON ] ] ],
+                 outline(preview)
+    assert_equal [ Date.new(2027, 6, 6) ], preview_recalculation(Date.new(2027, 6, 6)).changes.map(&:anniversary_on)
+
+    savings.update!(included: false)
+
+    assert(preview_recalculation.changes.all? { |change| change.before == change.after })
+  end
+
+  test "a recalculation is previewed for no year it isn't offered on: no row, paid, or a paid year after it" do
+    seed_example_a(today: Date.new(2027, 6, 7))
+    travel_to_family_day(@user, HAWL_TODAY)
+
+    assert_nil preview_recalculation
+
+    travel_to_family_day(@user, Date.new(2027, 6, 7))
+    first, second = record_pending.years
+    first.mark_paid(on: HAWL_TODAY)
+
+    assert_nil preview_recalculation
+
+    first.undo_payment
+    second.mark_paid(on: Date.new(2027, 6, 7))
+
+    assert_nil preview_recalculation
+    assert_nil apply_recalculation("any digest")
+  end
+
+  test "each year is previewed from its own row's start, not the cycle from a later stored start" do
+    seed_example_a(today: Date.new(2027, 6, 7))
+    travel_to_family_day(@user, HAWL_TODAY)
+    record_pending
+    travel_to_family_day(@user, Date.new(2027, 6, 7))
+    @user.zakah_setting.update!(hawl_start_on: Date.new(2026, 8, 1))
+    ZakahAccountSetting.create!(user: @user, account: seed_new_savings, included: true)
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, [ :due, usd(500), HAWL_START_ON ], [ :due, usd(625), HAWL_START_ON ] ] ],
+                 outline(preview_recalculation)
+  end
+
+  test "a year whose hawl breaks, or that comes out with nothing due or unknown, removes the years after it" do
+    seed_example_b
+    seed_example_r_drop
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, [ :due, usd(500), HAWL_START_ON ], [ :removed, :hawl_broke, Date.new(2025, 10, 1) ] ],
+                   [ Date.new(2027, 6, 6), [ :due, usd(750), HAWL_ANNIVERSARY_ON ], [ :removed, :hawl_broke, Date.new(2025, 10, 1) ] ] ],
+                 outline(preview_recalculation)
+  end
+
+  test "example S: a year that now has nothing due removes the year after it" do
+    seed_example_s
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, [ :due, usd(500), HAWL_START_ON ], [ :nothing_due, nil, HAWL_START_ON ] ],
+                   [ Date.new(2027, 6, 6), [ :due, usd(750), HAWL_ANNIVERSARY_ON ], [ :removed, :nothing_due, HAWL_ANNIVERSARY_ON ] ] ],
+                 outline(preview_recalculation)
+  end
+
+  test "example T: a year that now can't be worked out removes the year after it" do
+    seed_example_t
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, [ :due, usd(500), HAWL_START_ON ], [ :unknown, nil, HAWL_START_ON ] ],
+                   [ Date.new(2027, 6, 6), [ :due, usd(750), HAWL_ANNIVERSARY_ON ], [ :removed, :unknown, HAWL_ANNIVERSARY_ON ] ] ],
+                 outline(preview_recalculation)
+  end
+
+  test "example Q: applying a recalculation with its digest updates each row in place" do
+    savings = seed_example_q
+    savings.update!(included: true)
+    before = ZakahYear.order(:anniversary_on).pluck(:id, :created_at)
+
+    assert_equal true, apply_recalculation(preview_recalculation.digest)
+
+    years = @user.zakah_years.order(:anniversary_on).to_a
+    assert_equal before, years.map { |year| [ year.id, year.created_at ] }
+    assert_equal [ usd(625), usd(875) ], years.map(&:due)
+    assert_equal [ "25000.00", "35000.00" ], years.map { |year| year.record.dig("figures", "net") }
+    years.each do |year|
+      assert_includes year.record["accounts"].map { |line| line.values_at("name", "value") }, [ "New savings", "5000.00" ]
+    end
+  end
+
+  test "applying removes the years a broken hawl removes" do
+    seed_example_b
+    seed_example_r_drop
+
+    apply_recalculation(preview_recalculation.digest)
+
+    assert_equal 0, ZakahYear.count
+  end
+
+  test "example S: applying makes the year nothing due and removes the year after it" do
+    seed_example_s
+
+    apply_recalculation(preview_recalculation.digest)
+
+    year = @user.zakah_years.sole
+    assert year.outcome_nothing_due?
+    assert_nil year.due_amount
+    assert_equal "400.00", year.record.dig("figures", "net")
+  end
+
+  test "example T: applying makes the year unknown, and the job records both again once the account is unticked" do
+    late = seed_example_t
+
+    apply_recalculation(preview_recalculation.digest)
+
+    year = @user.zakah_years.sole
+    assert year.outcome_unknown?
+    assert_nil year.due_amount
+    assert_equal [ { "reason" => "before_history", "account" => "Late savings", "metal" => nil, "on" => "2026-06-17" } ],
+                 year.record["gaps"]
+
+    late.update!(included: false)
+    record_pending
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, "due", 500 ], [ Date.new(2027, 6, 6), "due", 750 ] ],
+                 @user.zakah_years.order(:anniversary_on).pluck(:anniversary_on, :outcome, :due_amount)
+  end
+
+  test "a preview is applied only while a fresh one has the same digest" do
+    savings = seed_example_q
+    stale = preview_recalculation
+    savings.update!(included: true)
+
+    answer = nil
+    assert_no_changes -> { ZakahYear.order(:id).pluck(:id, :due_amount, :record, :updated_at) } do
+      answer = apply_recalculation(stale.digest)
+    end
+    assert_equal [ usd(625), usd(875) ], answer.changes.map { |change| change.after.due }
+
+    assert_equal true, apply_recalculation(answer.digest)
+
+    again = nil
+    assert_no_changes -> { ZakahYear.order(:id).pluck(:id, :due_amount, :record, :updated_at) } do
+      again = apply_recalculation(answer.digest)
+    end
+    assert(again.changes.all? { |change| change.before == change.after })
+  end
+
+  test "a preview taken before the family's currency changed saves nothing, and the new one is in that currency" do
+    seed_example_a
+    record_pending
+    preview = preview_recalculation
+    @user.family.update!(currency: "EUR")
+    ExchangeRate.insert_all!((HAWL_START_ON - 10..HAWL_TODAY).flat_map do |date|
+      [ { from_currency: "USD", to_currency: "EUR", date: date, rate: 1 },
+        { from_currency: "XAU", to_currency: "EUR", date: date, rate: Zakah::MetalPrice::TROY_OUNCE_GRAMS * 100 },
+        { from_currency: "XAG", to_currency: "EUR", date: date, rate: Zakah::MetalPrice::TROY_OUNCE_GRAMS } ]
+    end)
+
+    answer = nil
+    assert_no_changes -> { ZakahYear.pluck(:due_amount, :currency, :updated_at) } do
+      answer = apply_recalculation(preview.digest)
+    end
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, [ :due, usd(500), HAWL_START_ON ], [ :due, Money.new(500, "EUR"), HAWL_START_ON ] ] ],
+                 outline(answer)
+  end
+
+  test "a recalculation waits for accounts never asked about, and applying it then saves nothing" do
+    seed_example_a
+    record_pending
+    savings = seed_new_savings
+
+    stop = preview_recalculation
+
+    assert_equal :never_asked, stop.reason
+    assert_equal [ savings ], stop.accounts
+    assert_no_changes -> { ZakahYear.pluck(:id, :due_amount, :record, :updated_at) } do
+      assert_equal :never_asked, apply_recalculation("any digest").reason
+    end
+  end
+
+  test "example V: a recalculation waits for prices only while their import runs" do
+    seed_example_a
+    record_pending
+    euros = seed_account("Euro savings", { Date.new(2025, 6, 20) => 0, Date.new(2026, 1, 10) => 1000 }, currency: "EUR")
+    ZakahAccountSetting.create!(user: @user, account: euros, included: true)
+
+    year_of_euros = ->(args) do
+      args.second.any? do |request|
+        request.values_at(:from, :to, :end_date) == [ "EUR", "USD", HAWL_ANNIVERSARY_ON ] && request[:start_date] <= HAWL_START_ON
+      end
+    end
+    stop = nil
+    assert_enqueued_with(job: Zakah::PriceHistoryImportJob, args: year_of_euros) { stop = preview_recalculation }
+    assert_equal :prices_importing, stop.reason
+
+    ExchangeRate.stubs(:import_provider_rates).returns(0)
+    perform_enqueued_jobs(only: Zakah::PriceHistoryImportJob)
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, [ :due, usd(500), HAWL_START_ON ], [ :unknown, nil, HAWL_START_ON ] ] ],
+                 outline(preview_recalculation)
+
+    ExchangeRate.insert_all!((HAWL_START_ON - 10..HAWL_TODAY).map do |date|
+      { from_currency: "EUR", to_currency: "USD", date: date, rate: 1.2 }
+    end)
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, [ :due, usd(500), HAWL_START_ON ], [ :due, usd(530), HAWL_START_ON ] ] ],
+                 outline(preview_recalculation)
+
+    ExchangeRate.where(from_currency: "EUR").delete_all
+    apply_recalculation(preview_recalculation.digest)
+
+    assert_equal [ { "reason" => "missing_fx_rate", "account" => "Euro savings", "metal" => nil, "on" => "2026-06-16" } ],
+                 @user.zakah_years.sole.record["gaps"]
+  end
+
+  test "example W: a year saved before the record is walked from the start before it, and left as it is if it doesn't end there" do
+    seed_example_a
+    year = ZakahYear.create!(user: @user, anniversary_on: HAWL_ANNIVERSARY_ON, outcome: "due", due_amount: 250, currency: "USD",
+                             created_at: 1.day.ago)
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, [ :due, usd(250), nil ], [ :due, usd(500), HAWL_START_ON ] ] ],
+                 outline(preview_recalculation)
+
+    apply_recalculation(preview_recalculation.digest)
+
+    year.reload
+    assert_equal HAWL_START_ON, year.start_on
+    assert_equal "20000.00", year.record.dig("figures", "net")
+    assert_equal 1.day.ago, year.created_at
+
+    year.update_columns(start_on: nil, record: {}, due_amount: 250)
+    travel_to_family_day(@user, Date.new(2027, 6, 7))
+    @user.zakah_setting.update!(hawl_start_on: Date.new(2026, 8, 1))
+
+    preview = preview_recalculation
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, [ :due, usd(250), nil ], [ :due, usd(250), nil ] ] ], outline(preview)
+
+    apply_recalculation(preview.digest)
+
+    year.reload
+    assert_nil year.start_on
+    assert_equal({}, year.record)
+  end
+
+  test "example X: a year counted from a start confirmed later doesn't follow, and a row with no start does" do
+    seed_example_g
+    unknown = record_pending.stop.year
+    @user.zakah_setting.update!(hawl_start_on: Date.new(2026, 4, 19))
+    later = ZakahYear.create!(user: @user, anniversary_on: Date.new(2027, 4, 9), start_on: Date.new(2026, 4, 19),
+                              outcome: "due", due_amount: 250, currency: "USD")
+    travel_to_family_day(@user, Date.new(2027, 4, 10))
+
+    preview = preview_recalculation(unknown.anniversary_on)
+
+    assert_equal [ [ unknown.anniversary_on, [ :unknown, nil, Date.new(2022, 6, 1) ], [ :unknown, nil, Date.new(2022, 6, 1) ] ] ],
+                 outline(preview)
+    assert_no_changes -> { later.reload.attributes } do
+      apply_recalculation(preview.digest, unknown.anniversary_on)
+    end
+  end
+
+  test "example Q: a later row saved with no start follows the year before it" do
+    savings = seed_example_q
+    savings.update!(included: true)
+    @user.zakah_years.find_by!(anniversary_on: Date.new(2027, 6, 6)).update_columns(start_on: nil)
+
+    assert_equal [ Date.new(2027, 6, 6), [ :due, usd(750), nil ], [ :due, usd(875), HAWL_ANNIVERSARY_ON ] ],
+                 outline(preview_recalculation).second
+  end
+
+  test "a preview says no record differs when nothing was touched" do
+    seed_example_b
+
+    assert(preview_recalculation.changes.none?(&:record_differs))
+
+    savings = ZakahAccountSetting.create!(user: @user, account: seed_new_savings, included: false)
+    savings.update!(included: true)
+    savings.update!(included: false)
+    preview = preview_recalculation
+
+    assert(preview.changes.all? { |change| change.before == change.after && !change.record_differs })
+  end
+
+  test "example G: an unknown year walked again with nothing touched is the same, record included" do
+    seed_example_g
+    record_pending
+
+    change = preview_recalculation(Date.new(2023, 5, 22)).changes.sole
+
+    assert_equal change.before, change.after
+    assert_not change.record_differs
+  end
+
+  test "example Y: an account that adds nothing changes the records, not the results" do
+    seed_example_b
+    pot = seed_account("Empty pot", { Date.new(2026, 1, 10) => 0 })
+    ZakahAccountSetting.create!(user: @user, account: pot, included: true)
+    before = ZakahYear.order(:anniversary_on).pluck(:id, :due_amount, :created_at)
+
+    preview = preview_recalculation
+
+    assert(preview.changes.all? { |change| change.before == change.after && change.record_differs })
+
+    apply_recalculation(preview.digest)
+
+    years = @user.zakah_years.order(:anniversary_on).to_a
+    assert_equal before, years.map { |year| [ year.id, year.due_amount, year.created_at ] }
+    years.each do |year|
+      assert_includes year.record["accounts"].map { |line| line.values_at("name", "value") }, [ "Empty pot", "0.00" ]
+    end
+    assert_equal({ "total" => 355, "unchecked" => 197 }, years.first.record["days"])
+  end
+
+  test "an account renamed in Sure changes the records, and a preview taken before a second rename saves nothing" do
+    seed_example_b
+    accounts(:depository).update!(name: "Main checking")
+
+    preview = preview_recalculation
+
+    assert(preview.changes.all?(&:record_differs))
+
+    apply_recalculation(preview.digest)
+
+    assert_equal [ [ "Main checking" ], [ "Main checking" ] ],
+                 @user.zakah_years.order(:anniversary_on).map { |year| year.record["accounts"].map { |line| line["name"] } }
+
+    stale = preview_recalculation
+    accounts(:depository).update!(name: "Joint checking")
+
+    answer = nil
+    assert_no_changes -> { ZakahYear.order(:id).pluck(:id, :record, :updated_at) } do
+      answer = apply_recalculation(stale.digest)
+    end
+    assert(answer.changes.all?(&:record_differs))
+  end
+
   private
     def record_pending = Zakah::YearRecorder.new(@user).record_pending
 
@@ -435,11 +776,71 @@ class Zakah::YearRecorderTest < ActiveSupport::TestCase
     end
 
     # Example D's account: never asked about, 5,000 from 2026-01-10.
-    def seed_new_savings
-      savings = Account.create!(family: @user.family, owner: @user, name: "New savings", balance: 5000, currency: "USD",
-                                accountable: Depository.new, status: "active")
-      create_balance(account: savings, date: Date.new(2026, 1, 10), balance: 5000)
-      savings
+    def seed_new_savings = seed_account("New savings", { Date.new(2026, 1, 10) => 5000 })
+
+    def seed_account(name, balances, currency: "USD")
+      account = Account.create!(family: @user.family, owner: @user, name: name, balance: balances.values.last,
+                                currency: currency, accountable: Depository.new, status: "active")
+      balances.each { |date, balance| create_balance(account: account, date: date, balance: balance) }
+      account
+    end
+
+    def preview_recalculation(anniversary_on = HAWL_ANNIVERSARY_ON)
+      Zakah::YearRecorder.new(@user).preview_recalculation(anniversary_on)
+    end
+
+    def apply_recalculation(digest, anniversary_on = HAWL_ANNIVERSARY_ON)
+      Zakah::YearRecorder.new(@user).apply_recalculation(anniversary_on, digest)
+    end
+
+    def usd(amount) = Money.new(amount, "USD")
+
+    # Each change as [anniversary, before, after], a side as [outcome, due,
+    # start] and a removed year as [:removed, reason, on].
+    def outline(preview)
+      preview.changes.map do |change|
+        after = change.after ? change.after.deconstruct : [ :removed, change.removal.reason, change.removal.on ]
+        [ change.anniversary_on, change.before.deconstruct, after ]
+      end
+    end
+
+    # Example B, both years recorded on 2027-06-07, with the zakah settings
+    # given.
+    def seed_example_b(**setting)
+      travel_to_family_day(@user, Date.new(2027, 6, 7))
+      seed_anniversary_example(@user, through: Date.new(2027, 6, 7))
+      confirm_start(**setting)
+      record_pending
+    end
+
+    # Example Q: Example B recorded, with New savings answered and unticked.
+    # Returns New savings' answer.
+    def seed_example_q
+      seed_example_b
+      ZakahAccountSetting.create!(user: @user, account: seed_new_savings, included: false)
+    end
+
+    # Example R's drop, found later: Checking Account at 100 from 2025-10-01
+    # to 2025-10-30.
+    def seed_example_r_drop
+      create_balance(account: accounts(:depository), date: Date.new(2025, 10, 1), balance: 100)
+      create_balance(account: accounts(:depository), date: Date.new(2025, 10, 31), balance: 10_000)
+    end
+
+    # Example S: Example B under Hanafi, recorded, then Checking Account's
+    # balance on 2026-06-16 corrected to 400.
+    def seed_example_s
+      seed_example_b(madhab: "hanafi")
+      accounts(:depository).balances.find_by!(date: HAWL_ANNIVERSARY_ON).update!(balance: 400, cash_balance: 400,
+                                                                                 start_cash_balance: 400)
+    end
+
+    # Example T: Example B recorded, then Late savings ticked, with a history
+    # that starts on 2026-06-17 with 5,000, not from a recorded zero.
+    def seed_example_t
+      seed_example_b
+      late = seed_account("Late savings", { Date.new(2026, 6, 17) => 5000 })
+      ZakahAccountSetting.create!(user: @user, account: late, included: true)
     end
 
     # Example F: Example A with no silver price before 2025-07-22.
