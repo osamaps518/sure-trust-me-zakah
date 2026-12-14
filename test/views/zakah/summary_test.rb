@@ -125,6 +125,51 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_asks "Why did my hawl start again?"
   end
 
+  test "a reset with an account never asked about says so first, with Review accounts and no Confirm until it is answered" do
+    seed_example_j
+    savings = Account.create!(family: @user.family, owner: @user, name: "New savings", balance: 0, currency: "USD",
+                              accountable: Depository.new, status: "active")
+    create_balance(account: savings, date: Date.new(2024, 1, 1), balance: 0)
+
+    render_summary
+
+    assert_select "[data-zakah-summary=reset]" do
+      assert_select "[data-zakah-reset-never-asked] + [data-zakah-text]", text: /\AOn 2025-10-01/
+      assert_select "[data-zakah-reset-never-asked]",
+                    text: "New savings was added since you chose your accounts. If money moved into it, the drop may not be real. " \
+                          "Choose for it first."
+      assert_select "[data-zakah-actions] a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "Review accounts"
+      assert_select "[data-zakah-actions] form", count: 0
+      assert_select "[data-zakah-answer=never_asked]", count: 0
+    end
+
+    [ true, false ].each do |included|
+      ZakahAccountSetting.where(user: @user, account: savings).delete_all
+      ZakahAccountSetting.create!(user: @user, account: savings, included: included)
+      render_summary
+
+      assert_select "[data-zakah-summary=reset]" do
+        assert_select "[data-zakah-reset-never-asked]", count: 0
+        assert_select "[data-zakah-actions] form[action=?] button", zakah_hawl_path, text: "Confirm this date"
+      end
+    end
+  end
+
+  test "several accounts never asked about before a reset are named together" do
+    seed_example_j(return_to_nisab: false)
+    %w[New\ savings Gold\ box].each do |name|
+      Account.create!(family: @user.family, owner: @user, name: name, balance: 0, currency: "USD", accountable: Depository.new,
+                      status: "active")
+    end
+
+    render_summary
+
+    assert_select "[data-zakah-reset-never-asked]",
+                  text: "Gold box and New savings were added since you chose your accounts. If money moved into one of them, " \
+                        "the drop may not be real. Choose for them first."
+    assert_select "[data-zakah-actions] a", text: "Review accounts"
+  end
+
   test "a reset below nisab today waits for nisab, with no Confirm" do
     seed_example_j(return_to_nisab: false)
 
@@ -203,6 +248,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     assert_card :incomplete, headline: "The year due 2023-05-22 isn't worked out yet, so later years wait for it."
     assert_select "[data-zakah-actions], [data-zakah-more], button[aria-haspopup=dialog]", count: 0
+    assert_equal [], other_years
   end
 
   test "while prices import and a price is missing, the card says the history is downloading" do
@@ -247,7 +293,162 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_no_match "So far", rendered
   end
 
+  test "the madhab line with Change, and how many accounts count, under every state but setup" do
+    seed_example_a(today: Date.new(2026, 6, 6))
+
+    render_summary
+
+    assert_answer :madhab, "Your numbers follow Maliki. Change" do
+      assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_madhab_path, text: "Change"
+    end
+    assert_answer :counted, "Counting 1 account"
+
+    ZakahAccountSetting.where(user: @user).delete_all
+    render_summary
+
+    assert_select "[data-zakah-summary=setup]"
+    assert_select "[data-zakah-answer]", count: 0
+  end
+
+  test "the count is every ticked account, debts included, and 0 with nothing ticked" do
+    seed_example_a(today: Date.new(2026, 6, 6))
+    card = accounts(:credit_card)
+    ZakahAccountSetting.find_by!(user: @user, account: card).update!(included: true)
+    card.balances.delete_all
+    create_balance(account: card, date: Date.new(2024, 1, 1), balance: 1000)
+
+    render_summary
+
+    assert_answer :counted, "Counting 2 accounts"
+
+    ZakahAccountSetting.where(user: @user).update_all(included: false)
+    render_summary
+
+    assert_answer :counted, "Counting 0 accounts"
+  end
+
+  test "an account never asked about is named, with Review accounts, and only while one is" do
+    seed_example_a
+    render_summary
+
+    assert_select "[data-zakah-answer=never_asked]", count: 0
+
+    seed_new_savings
+    render_summary
+
+    assert_answer :never_asked, "New since you chose your accounts: New savings. It isn't counted until you choose. Review accounts" do
+      assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "Review accounts"
+    end
+  end
+
+  test "a recorded year due names the madhab and count it was worked out under, not today's" do
+    seed_example_a(today: Date.new(2026, 6, 25))
+    record_on(HAWL_TODAY)
+    @user.zakah_setting.update!(madhab: "hanafi")
+    card = accounts(:credit_card)
+    ZakahAccountSetting.find_by!(user: @user, account: card).update!(included: true)
+    create_balance(account: card, date: Date.new(2024, 1, 1), balance: 1000)
+
+    render_summary
+
+    assert_select "[data-zakah-summary=year_due] [data-zakah-headline]", text: "$500.00"
+    assert_answer :madhab, "Your numbers follow Maliki. Change"
+    assert_answer :counted, "Counting 1 account"
+  end
+
+  test "each other unpaid due year has its line with Mark as paid, newest first, and the year that leads has none" do
+    seed_example_a(today: Date.new(2028, 5, 26))
+    record_on(Date.new(2027, 6, 7))
+    travel_to_family_day(@user, Date.new(2027, 6, 7))
+    render_summary
+
+    assert_select "[data-zakah-summary=year_due] [data-zakah-headline]", text: "$750.00"
+    assert_equal [ "2026-06-16" ], other_years
+    assert_select "[data-zakah-other-year='2026-06-16']" do |lines|
+      assert_equal "$500.00 due since 2026-06-16 (1 Muharram 1448 AH). Mark as paid", lines.first.text.squish
+      assert_select "a[href=?][data-turbo-frame=modal]", new_zakah_year_payment_path("2026-06-16"), text: "Mark as paid"
+    end
+
+    travel_to_family_day(@user, Date.new(2028, 5, 26))
+    render_summary
+
+    assert_select "[data-zakah-summary=year_due] [data-zakah-headline]", text: "$750.00"
+    assert_select "[data-zakah-actions] a[href=?]", new_zakah_year_payment_path("2028-05-25")
+    assert_equal [ "2027-06-06", "2026-06-16" ], other_years
+    assert_select "[data-zakah-other-year='2027-06-06'] a[href=?]", new_zakah_year_payment_path("2027-06-06")
+  end
+
+  test "a paid year, a year with nothing due and an unknown year have no line" do
+    seed_example_a(today: Date.new(2027, 6, 7))
+    record_on(Date.new(2027, 6, 7))
+    @user.zakah_years.find_by!(anniversary_on: HAWL_ANNIVERSARY_ON).mark_paid(on: Date.new(2027, 6, 7))
+    render_summary
+
+    assert_select "[data-zakah-summary=year_due]"
+    assert_equal [], other_years
+
+    reset_zakah_data
+    seed_example_c
+    Zakah::YearRecorder.new(@user).record_pending
+    render_summary
+
+    assert_equal "nothing_due", ZakahYear.sole.outcome
+    assert_equal [], other_years
+  end
+
+  test "a due year past its 28 days has its line in every state, setup and below nisab included" do
+    seed_example_a(today: Date.new(2026, 7, 27))
+    record_on(HAWL_TODAY)
+    render_summary
+
+    assert_select "[data-zakah-summary=hawl_running]"
+    assert_equal [ "2026-06-16" ], other_years
+
+    ZakahAccountSetting.where(user: @user).delete_all
+    render_summary
+
+    assert_select "[data-zakah-summary=setup]"
+    assert_equal [ "2026-06-16" ], other_years
+
+    reset_zakah_data
+    seed_example_c
+    record_on(HAWL_TODAY)
+    travel_to_family_day(@user, Date.new(2026, 6, 25))
+    year = @user.zakah_years.create!(anniversary_on: Date.new(2025, 6, 26), start_on: Date.new(2024, 7, 7), outcome: "due",
+                                     due_amount: 500, currency: "USD")
+    year.update_columns(created_at: 40.days.ago)
+    render_summary
+
+    assert_select "[data-zakah-summary=below_nisab]"
+    assert_equal [ "2025-06-26" ], other_years
+  end
+
+  test "left out names an unticked account the app can't rule on, never another unticked one" do
+    accounts(:crypto).update_columns(status: "disabled")
+    seed_example_a(today: Date.new(2026, 6, 6))
+    render_summary
+
+    assert_not ZakahAccountSetting.find_by!(user: @user, account: accounts(:connected)).included
+    assert_select "[data-zakah-answer=left_out]", count: 0
+
+    accounts(:crypto).update_columns(status: "active")
+    ZakahAccountSetting.create!(user: @user, account: accounts(:crypto), included: false)
+    render_summary
+
+    assert_answer :left_out, "Left out: Bitcoin"
+  end
+
   private
+    def assert_answer(key, text, &)
+      assert_select("[data-zakah-answer=#{key}]", count: 1) do |lines|
+        assert_equal text, lines.first.text.squish
+        yield if block_given?
+      end
+    end
+
+    # The anniversaries of the unpaid years listed under the card, top to bottom.
+    def other_years = css_select("[data-zakah-other-year]").map { |line| line["data-zakah-other-year"] }
+
     def render_summary(import_prices: false)
       render partial: "zakah/summary", locals: { report: Zakah::Report.new(@user, import_prices: import_prices) }
     end
@@ -312,6 +513,29 @@ class Zakah::SummaryViewTest < ActionView::TestCase
       seed_metal_quotes(HAWL_START_ON - 7.months, today)
       answer_other_accounts
       confirm_start
+    end
+
+    # Example C: Hanafi, below nisab on the anniversary, read on 2026-06-17.
+    def seed_example_c
+      travel_to_family_day(@user, HAWL_TODAY)
+      seed_checking_balances(@user, HAWL_START_ON - 1 => 400, HAWL_START_ON => 1000, HAWL_START_ON + 3 => 1200,
+                                    HAWL_ANNIVERSARY_ON => 400)
+      seed_metal_quotes(HAWL_START_ON - 7, Date.new(2026, 6, 25))
+      answer_other_accounts
+      ZakahSetting.create!(user: @user, hawl_start_on: HAWL_START_ON, hawl_confirmed_at: Time.current, madhab: "hanafi")
+    end
+
+    # Clears the years, answers and prices, to seed another example in the same test.
+    def reset_zakah_data
+      [ ZakahYear, ZakahSetting, ZakahAccountSetting, ExchangeRate ].each(&:delete_all)
+    end
+
+    # Example D's account: never asked about, 5,000 from 2026-01-10.
+    def seed_new_savings
+      savings = Account.create!(family: @user.family, owner: @user, name: "New savings", balance: 5000, currency: "USD",
+                                accountable: Depository.new, status: "active")
+      create_balance(account: savings, date: Date.new(2026, 1, 10), balance: 5000)
+      savings
     end
 
     # Example L: Example A, plus Bitcoin ticked and holding 2,000 every day.

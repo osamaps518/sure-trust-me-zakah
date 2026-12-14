@@ -197,10 +197,14 @@ en:
       net_wealth: Net zakatable wealth
       nisab: Nisab
       nisab_basis: "(%{metal})"
+      other_year_html: "%{amount} due since %{date}."
       reset:
         below_today: A new hawl starts when your wealth reaches nisab again.
         found: It reached nisab again on %{date}.
         headline: Your hawl started again
+        never_asked:
+          one: "%{names} was added since you chose your accounts. If money moved into it, the drop may not be real. Choose for it first."
+          other: "%{names} were added since you chose your accounts. If money moved into one of them, the drop may not be real. Choose for them first."
         not_found: The day it reached nisab again can't be found.
         pill: Hawl reset
         text: On %{date} your net zakatable wealth fell to %{net}, below the nisab of %{nisab}, so the year that began on %{start} no longer counts.
@@ -222,6 +226,17 @@ en:
       year_due:
         pill: Zakah due
         text: Due since %{date}.
+    summary_answers:
+      change: Change
+      counted:
+        one: Counting 1 account
+        other: Counting %{count} accounts
+      left_out: 'Left out: %{names}'
+      madhab: Your numbers follow %{madhab}.
+      never_asked:
+        one: 'New since you chose your accounts: %{names}. It isn''t counted until you choose.'
+        other: 'New since you chose your accounts: %{names}. They aren''t counted until you choose.'
+      review_accounts: Review accounts
     summary_explanation:
       below: On %{date}, your net zakatable wealth was below the nisab, so no zakah is due.
       deducted: Minus debts deducted

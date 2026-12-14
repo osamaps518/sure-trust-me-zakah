@@ -1,0 +1,23 @@
+<%# locals: (report:) %>
+<%# The answers behind the card's figure, in every state but setup. A recorded headline year shows its own, from its record. In reset the card names the accounts never asked about before its text instead (docs/design-zakah/the-card.md). %>
+<% year = report.headline_year %>
+<% recorded = year && !year.provisional? %>
+<% answers = recorded ? year : report %>
+<% never_asked = report.state == :reset ? [] : report.never_asked_accounts.map(&:name) %>
+<% left_out = recorded ? year.left_out_accounts.to_a : report.left_out_accounts.map(&:name) %>
+<ul class="space-y-1 text-sm text-secondary" data-zakah-answers>
+  <li data-zakah-answer="madhab">
+    <%= t(".madhab", madhab: answers.madhab_name) %>
+    <%= render DS::Link.new(text: t(".change"), href: edit_zakah_madhab_path, variant: :default, frame: :modal) %>
+  </li>
+  <li data-zakah-answer="counted"><%= t(".counted", count: answers.counted_accounts_count) %></li>
+  <% if never_asked.any? %>
+    <li data-zakah-answer="never_asked">
+      <%= t(".never_asked", count: never_asked.size, names: never_asked.to_sentence) %>
+      <%= render DS::Link.new(text: t(".review_accounts"), href: edit_zakah_accounts_path, variant: :default, frame: :modal) %>
+    </li>
+  <% end %>
+  <% if left_out.any? %>
+    <li data-zakah-answer="left_out"><%= t(".left_out", names: left_out.to_sentence) %></li>
+  <% end %>
+</ul>

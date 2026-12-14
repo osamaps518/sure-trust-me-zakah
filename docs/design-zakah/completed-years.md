@@ -137,3 +137,7 @@ The amount check and the mark hold a row lock on the year, so two requests can't
 - While the latest `nothing_due` year is on or after that start, the walk has no confirmed start and reports no reset. `zakah_settings` keeps the user's date and its confirmation: the walk works this out from the row, so removing the row brings the old start back.
 - The finder looks only at days after that anniversary, as if the anniversary were a break. It proposes the first day at or above nisab after it, never the anniversary or a day before it. With no such day, wealth is below nisab today.
 - A start the user confirms after that anniversary is walked as usual.
+
+## Known limits
+
+- **Each year is valued on its own.** A year's net is the wealth held on its anniversary, and an earlier year's zakah, paid or not, isn't deducted from it. The Hanafi view deducts an earlier year's unpaid zakah from the next year's wealth, as a debt owed; the app doesn't, under any madhab, so a Hanafi user with an unpaid year sees the next year's amount a little higher than their madhab would give (`journey.md`, Non-goals).

@@ -6,6 +6,7 @@
 <% blocker = report.blocker %>
 <% preparing = blocker&.reason == :missing_metal_quote && report.prices&.importing %>
 <% below_today = hawl.below_nisab_today %>
+<% unasked = state == :reset ? report.never_asked_accounts.map(&:name) : [] %>
 <% dated = ->(date) { zakah_date(date, report.calendar.from_date(date)) } %>
 <% private_amount = ->(money) { tag.span(format_money(money), class: "tabular-nums privacy-sensitive") } %>
 <% figures = zakah_card_figures(report) unless state == :setup %>
@@ -84,6 +85,11 @@
                     end
                     [ t(".reset.text", date: dated.(drop.on), net: format_money(drop.net), nisab: format_money(drop.nisab), start: dated.(drop.start_on)), ending ].join(" ")
                   end %>
+        <% if unasked.any? %>
+          <p class="text-sm text-secondary" data-zakah-reset-never-asked>
+            <%= t(".reset.never_asked", count: unasked.size, names: unasked.to_sentence) %>
+          </p>
+        <% end %>
         <% if text %>
           <p class="<%= class_names("text-sm text-secondary", "privacy-sensitive": state == :reset) %>" data-zakah-text><%= text %></p>
         <% end %>
@@ -109,13 +115,15 @@
         <% when :setup %>
           <%= render DS::Link.new(text: t(".setup.choose_accounts"), href: edit_zakah_accounts_path, frame: :modal) %>
         <% when :start_found, :reset %>
-          <% if hawl.found_start_on %>
+          <% if unasked.any? %>
+            <%= render DS::Link.new(text: t("zakah.summary_answers.review_accounts"), href: edit_zakah_accounts_path, frame: :modal) %>
+          <% elsif hawl.found_start_on %>
             <%= render DS::Button.new(text: t("zakah.hawl.confirm_found"), href: zakah_hawl_path, method: :patch,
                                       params: { zakah_setting: { hawl_start_on: hawl.found_start_on.iso8601 }, meaning: "new_hawl" }) %>
           <% end %>
           <% if state == :start_found %>
             <%= render DS::Link.new(text: t(".start_found.other_date"), href: edit_zakah_hawl_path, variant: :secondary, frame: :modal) %>
-          <% elsif !hawl.found_start_on && !below_today %>
+          <% elsif unasked.empty? && !hawl.found_start_on && !below_today %>
             <%= render DS::Link.new(text: t("zakah.hawl.open_form"), href: edit_zakah_hawl_path, variant: :secondary, frame: :modal) %>
           <% end %>
         <% when :year_due %>
@@ -168,6 +176,10 @@
           <% end %>
         </div>
       <% end %>
+
+      <% unless state == :setup %>
+        <%= render "zakah/summary_answers", report: report %>
+      <% end %>
     </div>
 
     <% if progress %>
@@ -178,4 +190,17 @@
       </div>
     <% end %>
   </div>
+
+  <% other_years = report.years.select { |other| other.outcome == :due && !other.paid? && other != year } %>
+  <% if other_years.any? %>
+    <ul class="divide-y divide-subdued border-t border-subdued" data-zakah-other-years>
+      <% other_years.each do |other| %>
+        <li class="flex flex-wrap items-center justify-between gap-2 pt-3" data-zakah-other-year="<%= other.anniversary_on.iso8601 %>">
+          <p class="text-sm text-secondary"><%= t(".other_year_html", amount: private_amount.(other.due), date: dated.(other.anniversary_on)) %></p>
+          <%= render DS::Link.new(text: t("zakah.history.mark_paid"), href: new_zakah_year_payment_path(other.anniversary_on.iso8601),
+                                  frame: :modal, size: :sm, icon: "check") %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
 <% end %>

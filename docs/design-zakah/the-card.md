@@ -78,6 +78,23 @@ Under the headline, in every state but `setup`: the net and the nisab (with the 
 
 In `year_due` with a recorded headline year, the net, nisab, bar and popover are the year's, from its record (`zakah_card_figures`). The record keeps no eligible debt, so that popover has no debt-and-surplus rows. A provisional year was worked out from the running cycle, so it shows the running cycle's figures.
 
+### The answers behind the figure
+
+In every state but `setup`, the card ends with up to four lines (`app/views/zakah/_summary_answers.html.erb`, words under `zakah.summary_answers`), each only when it has something to say:
+
+- "Your numbers follow %{madhab}." with Change, which opens the madhab dialog. Always shown: the app can't tell a user who chose Maliki from one who never looked (Journey's D8).
+- "Counting %{count} accounts": `counted_accounts_count`, so "Counting 0 accounts" when the form was saved with nothing ticked.
+- "New since you chose your accounts: %{names}." with Review accounts, which opens the accounts form: `never_asked_accounts`.
+- "Left out: %{names}": `left_out_accounts`.
+
+In `year_due` with a recorded headline year, the madhab, the count and Left out are the year's, from its record, since its amount was worked out under them. Change still opens the dialog, which changes the running cycle and later years, not that one. A provisional year shows today's. The new-accounts line is always today's.
+
+In `reset`, the new-accounts line gives way to the reset's own: before the reset's text, "%{names} was added since you chose your accounts. If money moved into it, the drop may not be real. Choose for it first." (or "were added", "one of them", "for them" for several), with Review accounts in place of Confirm this date or the start-date form. Confirming overwrites the only stored start, so it is offered only once every account is answered, ticked or not.
+
+### The other unpaid years
+
+Below the card, in every state, `setup` included, each unpaid due year that isn't the headline has a line, newest first: "%{amount} due since %{date}." with Mark as paid for that year. A year past its 28 days is one, and so is the older of two years recorded by one job, both inside their time. A paid year, a year with nothing due and an unknown year have none. Any of them can be paid first: no order is enforced.
+
 ## The assistant's tool
 
 `get_zakah` (`app/models/assistant/function/get_zakah.rb`) reads the report and works nothing out of its own (`project.md` D4), so it names the same state as the card. A field that is nil is left out.
