@@ -68,6 +68,8 @@ Readers treat `{}`, or a missing key, as "no record of what counted".
 | `:prices_importing` | `retry_at`: when the import may be asked for again; nil while it runs, or when it couldn't be queued |
 | `:never_asked` | `accounts`: the accounts never asked about |
 | `:unknown` | `year`: the row recorded as unknown |
+| `:start_before_recorded` | `year`: the latest recorded year. Only from "Already paid" and "Start a new hawl" (below) |
+| `:paid_year_in_the_way` | `year`: the oldest paid year on or after a corrected start (below) |
 
 **Recording one year for payment.** `Zakah::YearRecorder.new(user).record_for_payment(anniversary_on)` is Mark paid's entry point, under the same lock and in the same zone (Journey's D5, #50). It returns the year's row if it has one. Otherwise it records the completed year with no row that ends on that date, as `record_pending` would, with two exceptions:
 
@@ -121,6 +123,31 @@ What the dialog shows (`app/views/zakah/recalculations/new.html.erb`, `ZakahHelp
 - **The waits,** with no Save: "Choose for these accounts first: %{names}." with Review accounts, or "Prices for these years are still coming in. Try again in a few minutes."
 
 The route's line in `config/routes.rb` doesn't mention zakah, so the file stays at its pinned three lines (`test/architecture/zakah_seams_test.rb`).
+
+## Changing the start
+
+The start-date form's three answers are entry points of the recorder, under the same lock and in the same zone ([ADR-0020](../adr-zakah/ADR-0020-the-start-date-form-asks-what-a-date-means-and-only-correct-my-original-date-can-go-before-a-recorded-year.md), #TBD). Each saves the start as confirmed (`ZakahSetting#confirm_hawl_start`) in the same transaction as its rows, or saves nothing. Each raises `ActiveRecord::RecordInvalid` for a date the setting refuses (after today).
+
+**Already paid.** `already_paid(date)` stores the date's latest anniversary on or before today, or the date itself when it has none yet, and answers that start. It writes no row and waits for nothing. It answers `:start_before_recorded` when that start is on or before the latest recorded anniversary.
+
+**Start a new hawl.** `start_new_hawl(start_on)` records each completed year under the old start that ended before `start_on`, oldest first, as `record_pending` would, then saves `start_on`. A year ending on `start_on` or later isn't recorded: the new hawl says it never completed. Nothing is recorded past an `unknown` row that holds the years after it back, and the start is still saved. It answers the rows recorded, or a `Stop` with nothing saved: `:start_before_recorded` when `start_on` is on or before the latest recorded anniversary, `:never_asked`, or `:prices_importing` while a year's prices import (once their import has run it records, counting the days still without a price as unchecked).
+
+**Correct my original date.** `preview_correction(start_on)` writes nothing and answers a `Preview`, as Recalculate's:
+
+- The years from `start_on` that have ended are walked, each from the anniversary of the one before while that one is due (`Zakah::Hawl.new(user, start_on:)`), with the user's answers as they are now. A year with nothing due, or unknown, is the last; a broken hawl adds none.
+- Each unpaid row on or after `start_on` is a `Change`: walked again when a year ends on its anniversary, with its before and after, or removed (`:start_corrected`, on `start_on`). Each year walked with no row is added: a `Change` with no `year_id` and no `before`. Rows before `start_on` aren't touched or listed.
+- The digest covers `start_on` too, so a preview for one date is never applied to another.
+- It answers `:paid_year_in_the_way` while a paid year is on or after `start_on`, and waits as "Start a new hawl" does.
+
+| Example U, read on 2027-06-07, corrected to 2025-07-10 | |
+|---|---|
+| 2026-06-16 | due 500.00 → removed, the years now count from 2025-07-10 |
+| 2026-06-30 | new, due 750.00, counted from 2025-07-10 |
+| 2027-06-06 | due 750.00 → removed |
+
+`apply_correction(start_on, digest)` locks the user's year rows and works the preview out again. With the same digest it deletes every row of the preview, creates each year walked as a new row, with a new `created_at`, and saves `start_on`, in one transaction, and answers true. A row a correction keeps at the same anniversary is a new row too, so applying the same digest twice saves nothing the second time: the row ids differ. With another digest it saves nothing and answers the new preview.
+
+**Imports that outlive a rollback.** An answer that stops for prices rolls its transaction back, the years it recorded before the stop included. `Zakah::PriceHistoryImportJob` is queued at once (`enqueue_after_transaction_commit = false`), so the import that answer asked for is still queued.
 
 ## The report's years
 
