@@ -4,6 +4,8 @@
 
 Accepted, 2026-12-13 (`project.md` D3, [`docs/specs-zakah/project.md`](../specs-zakah/project.md)). Built in PR #51, for [issue 45](https://github.com/osamaps518/sure-trust-me-zakah/issues/45): the test, and the two associations nothing read removed. The list as built is in [Zakah in Sure](../design-zakah/zakah-in-sure.md).
 
+One exception, decided by the owner on 2026-12-15 and built in PR #TBD, for [issue 92](https://github.com/osamaps518/sure-trust-me-zakah/issues/92): a line in Sure's `app/controllers/pwa_controller.rb` that fixes a bug of Sure's own. It isn't a seam: it doesn't mention zakah, so the test doesn't see it, and it works with zakah off too. It is here because the bug can refuse the first zakah form sent after login. What it does, and what it leaves open: [Zakah in Sure](../design-zakah/zakah-in-sure.md#a-fix-in-sure-that-isnt-a-seam).
+
 ## Context
 
 Zakah is built into a copy of Sure, not beside it. It needs Sure's users, account permissions, balances, navigation and assistant, so some of Sure's own files have to mention it: a route, a navigation item, the preferences toggle, the user's associations, the assistant's tool list, the demo task. A reviewer asks where zakah touches Sure, and a list in a document goes stale the first time someone adds a line and forgets it.
