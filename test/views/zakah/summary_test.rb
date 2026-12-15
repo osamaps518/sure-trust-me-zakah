@@ -28,7 +28,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[data-zakah-setup-steps] li:nth-child(3)", text: "Confirm the day your wealth first reached nisab."
     assert_select "[data-zakah-actions] a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "Choose accounts"
     assert_asks "How do I set up my zakah?"
-    assert_select "[data-zakah-summary-net], [data-zakah-summary-nisab], [role=img], [role=progressbar], button[aria-haspopup=dialog]",
+    assert_select "[data-zakah-summary-net], [data-zakah-summary-nisab], [role=img], button[aria-haspopup=dialog]",
                   count: 0
   end
 
@@ -40,6 +40,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_card :below_nisab, pill: "Below nisab", headline: "$195.00 below nisab",
                               text: "Your hawl starts the day your net zakatable wealth reaches $595.00."
     assert_select "[data-zakah-actions]", count: 0
+    assert_select "[role=img][aria-label='Net zakatable wealth is below nisab']", count: 1
     assert_asks "How is my nisab calculated, and how close am I to reaching it?"
   end
 
@@ -60,7 +61,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_asks "What does reaching nisab on this date mean for my zakah?"
   end
 
-  test "hawl running: the days left and the amount so far, with the ring" do
+  test "hawl running: the days left and the amount so far, with no ring and no bar above nisab" do
     seed_example_a(today: Date.new(2026, 6, 6))
 
     render_summary
@@ -69,7 +70,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
                                text: "Your hawl ends on 2026-06-16 (1 Muharram 1448 AH). So far: $250.00, an estimate until that day."
     assert_select "[data-zakah-actions]", count: 0
     assert_asks "What happens when my hawl ends?"
-    assert_select "[role=progressbar][aria-label='345 of 355 days elapsed']"
+    assert_select "[role=progressbar], [role=img][aria-label='Net zakatable wealth is below nisab']", count: 0
     assert_select "[data-zakah-summary-net]", text: "$10,000.00"
 
     travel_to_family_day(@user, Date.new(2026, 6, 15))
@@ -78,17 +79,18 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[data-zakah-headline]", text: "1 day left"
   end
 
-  test "year due: the amount, its date and rate, and Mark as paid for that year" do
+  test "year due: the amount with Mark as paid for that year right after it, then its date and rate" do
     seed_example_a
 
     render_summary
 
     assert_card :year_due, pill: "Zakah due", headline: "$500.00",
                            text: "Due since 2026-06-16 (1 Muharram 1448 AH). 2.5% of the net zakatable wealth held that day."
-    assert_select "[data-zakah-actions] a[href=?][data-turbo-frame=modal]", new_zakah_year_payment_path("2026-06-16"),
+    assert_select "[data-zakah-headline] + [data-zakah-actions] a[href=?][data-turbo-frame=modal]", new_zakah_year_payment_path("2026-06-16"),
                   text: "Mark as paid"
+    assert_select "[data-zakah-actions]", count: 1
     assert_asks "How was my zakah for the year due 2026-06-16 (1 Muharram 1448 AH) worked out?"
-    assert_select "[role=progressbar]", count: 0
+    assert_select "[role=img][aria-label='Net zakatable wealth is below nisab']", count: 0
   end
 
   test "net and nisab are two tiles, each a label over its amount, with the metal and the ask button under the nisab" do
@@ -143,7 +145,6 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[data-zakah-explanation=due] [data-zakah-explanation-row=due] dd", text: "$20,000.00 × 2.5% = $500.00"
     assert_select "[data-zakah-family-food] .privacy-sensitive", text: "10 families"
     assert_no_match "$30,000.00", rendered
-    assert_select "[role=progressbar]", count: 0
   end
 
   test "a recorded year due gives the rate it was recorded under, under the headline and in the popover" do
@@ -205,7 +206,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     assert_select "[data-zakah-summary=reset]" do
       assert_select "[data-zakah-answer=never_asked] + [data-zakah-text] + [data-zakah-reset-facts]", text: /2025-10-01.*2025-10-31/m
-      assert_select "[data-zakah-headline] + [data-zakah-answer=never_asked]", text: /\AWarning:/ do
+      assert_select "div:has(> [data-zakah-headline]) + [data-zakah-answer=never_asked]", text: /\AWarning:/ do
         assert_select "p", text: "New savings was added since you chose your accounts. If money moved into it, the drop may not be real. " \
                                  "Choose for it first."
         assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "Review accounts"
@@ -250,6 +251,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_reset_facts "Fell below nisab 2025-10-01 9 Rabi al-Thani 1447 AH $200.00, nisab $595.00",
                        "That hawl year 2025-06-26 Began on 1 Muharram 1447 AH",
                        "A new hawl starts when your wealth reaches nisab again."
+    assert_select "[role=img][aria-label='Net zakatable wealth is below nisab']", count: 1
     assert_select "[data-zakah-actions]", count: 0
     assert_asks "Why does my hawl year no longer count?"
   end
@@ -450,7 +452,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     seed_new_savings
     render_summary
 
-    assert_select "[data-zakah-summary=year_due] [data-zakah-headline] + [data-zakah-answer=never_asked]", text: /\AWarning:/ do
+    assert_select "[data-zakah-summary=year_due] div:has(> [data-zakah-headline]) + [data-zakah-answer=never_asked]", text: /\AWarning:/ do
       assert_select "p", text: "New since you chose your accounts: New savings. It isn't counted until you choose."
       assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "Review accounts"
     end
@@ -618,7 +620,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
       seed_new_savings
       render_summary
 
-      assert_select "[data-zakah-summary=#{state}] [data-zakah-headline] + [data-zakah-answer=never_asked] a[href=?]",
+      assert_select "[data-zakah-summary=#{state}] div:has(> [data-zakah-headline]) + [data-zakah-answer=never_asked] a[href=?]",
                     edit_zakah_accounts_path, text: "Review accounts"
     end
 

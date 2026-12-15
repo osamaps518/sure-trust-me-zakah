@@ -65,7 +65,7 @@ Sure looks through your balance history for the day your wealth first reached th
 - If it **found a date**, the summary says "Found hawl start …" and shows the anniversary that date would give. Click **Review the date to confirm**, then **Confirm this date** in the Hawl step, or **Use a different date** if your own records say otherwise.
 - If it **found no date**, click **Confirm your hawl start date** and enter the day your wealth first reached the nisab.
 
-The Hawl step then shows the completion date in both calendars, for example "06-16-2026 (1 Muharram 1448 AH)". If your wealth falls below the nisab during the hawl, the step explains whether your madhab resets it.
+The Hawl step then shows your start date and the day the hawl completes, side by side. Each has its Hijri date under it, for example "06-16-2026" over "1 Muharram 1448 AH". If your wealth falls below the nisab during the hawl, the step explains whether your madhab resets it.
 
 ## 7. Read the summary
 
@@ -77,8 +77,7 @@ From top to bottom:
 
 - **The status**: **Zakah due**, **Hawl pending**, **Below nisab** or **Estimate incomplete**.
 - **The amount**: here $500.00, which is 2.5% of the net zakatable wealth held on the hawl anniversary. When the hawl hasn't completed yet, this shows the anniversary date instead.
-- **Net zakatable wealth** (your zakatable total minus deducted debts) and the **Nisab**, with the metal it was valued in. The bar under them shows how close your wealth is to the nisab; it turns green once you reach it.
-- **The ring** on the right shows how much of the hawl has passed.
+- **Net zakatable wealth** (your zakatable total minus deducted debts) and the **Nisab**, with the metal it was valued in. While your wealth is below the nisab, a bar under them shows how close it is.
 - **The icon at the top right of the card** opens **How this amount was calculated** (or **Why no zakah is due**): the zakatable total, the debts deducted, the nisab and the 2.5% sum.
 
 If AI chat is set up, the **?** button next to the status asks the assistant about your result.

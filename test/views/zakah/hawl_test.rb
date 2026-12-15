@@ -50,9 +50,8 @@ class Zakah::HawlViewTest < ActionView::TestCase
 
     html = render_hawl(status)
 
-    assert_select_in html, "[data-zakah-hawl=found] dd", text: "26.06.2025"
-    assert_select_in html, "[data-zakah-hawl=anniversary]",
-                     text: "With this start date, your hawl anniversary is 16.06.2026 (1 Muharram 1448 AH)."
+    assert_tile html, :found, "Date found from your history 26.06.2025 1 Muharram 1447 AH"
+    assert_tile html, :anniversary, "Hawl would complete on 16.06.2026 1 Muharram 1448 AH"
     assert_select_in html, "#zakah-step-hawl > summary", text: /1 to review/
     assert_select_in html, "[data-zakah-gaps] li p", text: I18n.t("zakah.gaps.hawl_start_unconfirmed")
     assert_select_in html, "[data-zakah-gaps] a", count: 0
@@ -80,9 +79,9 @@ class Zakah::HawlViewTest < ActionView::TestCase
 
     html = render_hawl(status(HAWL_ANNIVERSARY_ON - 1))
 
-    assert_select_in html, "[data-zakah-hawl=found] dd", text: "26.06.2025"
-    assert_select_in html, "[data-zakah-hawl=start] dd", text: "26.06.2025 (1 Muharram 1447 AH)"
-    assert_select_in html, "[data-zakah-hawl=anniversary]", text: "Hawl completes on 16.06.2026 (1 Muharram 1448 AH)."
+    assert_tile html, :found, "Date found from your history 26.06.2025 1 Muharram 1447 AH"
+    assert_tile html, :start, "Your start date 26.06.2025 1 Muharram 1447 AH"
+    assert_tile html, :anniversary, "Hawl completes on 16.06.2026 1 Muharram 1448 AH"
     assert_select_in html, "form[action='#{zakah_hawl_path}']", count: 0
     assert_select_in html, "a[href='#{edit_zakah_hawl_path}'][data-turbo-frame=modal]", text: "Change your start date"
     assert_select_in html, "details[open], [data-zakah-gaps]", count: 0
@@ -93,7 +92,7 @@ class Zakah::HawlViewTest < ActionView::TestCase
 
     html = render_hawl(status)
 
-    assert_select_in html, "[data-zakah-hawl=anniversary]", text: "Hawl completed on 16.06.2026 (1 Muharram 1448 AH)."
+    assert_tile html, :anniversary, "Hawl completed on 16.06.2026 1 Muharram 1448 AH"
     assert_select_in html, "form[action='#{zakah_hawl_path}']", count: 0
   end
 
@@ -102,7 +101,7 @@ class Zakah::HawlViewTest < ActionView::TestCase
 
     html = render_hawl(status)
 
-    assert_select_in html, "[data-zakah-hawl=start] dd", text: "01.01.1900"
+    assert_tile html, :start, "Your start date 01.01.1900"
     assert_select_in html, "[data-zakah-hawl=anniversary]", count: 0
     assert_includes html, I18n.t("zakah.gaps.outside_calendar_range")
   end
@@ -121,8 +120,7 @@ class Zakah::HawlViewTest < ActionView::TestCase
     assert_select_in html, "[data-zakah-hawl=reset] p",
                      text: "If this history is wrong, correct the account’s balance history in Sure."
     assert_no_match "A new hawl starts", html
-    assert_select_in html, "[data-zakah-hawl=found] dt", text: "Your hawl restarted on"
-    assert_select_in html, "[data-zakah-hawl=found] dd", text: "29.06.2025"
+    assert_tile html, :found, "Your hawl restarted on 29.06.2025 4 Muharram 1447 AH"
     assert_select_in html, "[data-zakah-hawl=start]", count: 0
     assert_select_in html, "form[action='#{zakah_hawl_path}']", count: 0
   end
@@ -210,7 +208,8 @@ class Zakah::HawlViewTest < ActionView::TestCase
       result = Zakah::Calculator.result(hawl: hawl, comparison: comparison, net: net.net, rules: @rules)
       gap_groups = zakah_gap_groups(breakdown: breakdown, net: net, nisab: nisab, comparison: comparison, hawl: hawl,
                                     history: history, result: result, preparing_prices: false)
-      render(partial: "zakah/hawl", locals: { hawl: hawl, history: history, rules: @rules, gap_groups: gap_groups })
+      calendar = Zakah::Calendar.for(@rules.hawl.value.fetch(:calendar))
+      render(partial: "zakah/hawl", locals: { hawl: hawl, history: history, rules: @rules, calendar: calendar, gap_groups: gap_groups })
     end
 
     def confirm(date)
@@ -219,7 +218,11 @@ class Zakah::HawlViewTest < ActionView::TestCase
 
     def status(today = HAWL_TODAY) = Zakah::Hawl.new(@user).status(today)
 
-    def assert_select_in(html, selector, **options)
-      assert_select Nokogiri::HTML::DocumentFragment.parse(html), selector, **options
+    def assert_tile(html, hook, text)
+      assert_select_in(html, "[data-zakah-hawl=#{hook}][data-zakah-stat]", count: 1) { |(tile)| assert_equal text, tile.text.squish }
+    end
+
+    def assert_select_in(html, selector, **options, &)
+      assert_select Nokogiri::HTML::DocumentFragment.parse(html), selector, **options, &
     end
 end
