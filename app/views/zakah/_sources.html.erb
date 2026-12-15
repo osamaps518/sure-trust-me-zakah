@@ -1,0 +1,16 @@
+<%# locals: (step:, rulings:) %>
+<%= render DS::Disclosure.new(title: t("zakah.sources.title", count: rulings.flat_map { |ruling| ruling[:sources] }.uniq.size),
+                             align: "left", data: { zakah_sources: step }) do %>
+  <ul class="space-y-3 px-3">
+    <% rulings.each do |ruling| %>
+      <li class="space-y-1" data-zakah-source-ruling>
+        <p class="text-sm text-primary"><%= ruling[:text] %></p>
+        <div class="flex flex-wrap gap-x-3 gap-y-1 text-sm">
+          <% ruling[:sources].each do |source| %>
+            <%= render DS::Link.new(text: zakah_source_text(source), href: source.url, variant: :default, target: "_blank") %>
+          <% end %>
+        </div>
+      </li>
+    <% end %>
+  </ul>
+<% end %>

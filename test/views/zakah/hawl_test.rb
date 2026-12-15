@@ -45,6 +45,21 @@ class Zakah::HawlViewTest < ActionView::TestCase
     end
   end
 
+  test "the step ends with the hawl's sources, closed, with the rule note's among them and no link in the note" do
+    seed_checking_balances(@user, HAWL_TODAY => 1000)
+
+    html = render_hawl(status)
+
+    assert_select_in html, "details#zakah-step-hawl > div > details[data-zakah-sources=hawl]:last-child:not([open]) > summary",
+                     text: "Sources (7)"
+
+    @rules = Zakah::Madhabs::Hanafi.new
+    html = render_hawl(status)
+
+    assert_select_in html, "[data-zakah-rule-note] a", count: 0
+    assert_select_in html, "[data-zakah-sources=hawl] a", text: /\AIslamicPortal 175831/
+  end
+
   test "proposes the found date and previews a past anniversary, leaving Confirm to the card" do
     seed_anniversary_example(@user)
 

@@ -27,4 +27,5 @@
   <% end %>
 
   <%= render DS::Link.new(text: t("zakah.assets.open_form"), href: edit_zakah_accounts_path, variant: :secondary, frame: :modal) %>
+  <%= zakah_step_sources(:assets, rules, lines: asset_lines) %>
 <% end %>

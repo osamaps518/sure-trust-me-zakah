@@ -33,6 +33,22 @@ class Zakah::AssetsViewTest < ActionView::TestCase
     assert_select "h3", text: "Left out", count: 0
   end
 
+  test "the step ends with its sources, closed, listing only the rulings of the counted lines' kinds" do
+    answer accounts(:depository), included: true
+    answer accounts(:crypto), included: true
+    answer accounts(:vehicle), included: false
+
+    render_assets
+
+    assert_select "details#zakah-step-assets > div > details[data-zakah-sources=assets]:last-child:not([open])" do
+      assert_select "summary", text: "Sources (4)"
+      assert_equal [ "Bank balances and cash count in full.",
+                     "Crypto needs review: Islamweb gives no ruling and cites a fiqh council calling for more study.",
+                     "Interest you earn isn't zakah: give all of it away." ],
+                   css_select("[data-zakah-source-ruling] p").map { |text| text.text.squish }
+    end
+  end
+
   private
     def answer(account, **answers) = ZakahAccountSetting.create!(user: @user, account: account, **answers)
 

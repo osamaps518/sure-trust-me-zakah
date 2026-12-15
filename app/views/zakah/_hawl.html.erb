@@ -65,4 +65,5 @@
     <%= render DS::Link.new(text: t(form_label),
                             href: edit_zakah_hawl_path, variant: :secondary, frame: :modal) %>
   </div>
+  <%= zakah_step_sources(:hawl, rules) %>
 <% end %>

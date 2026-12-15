@@ -202,13 +202,45 @@ en:
         at_ends: nisab is needed only at the start and end of the hawl. A dip in between doesn't break it; losing all your wealth does.
       line: "%{who}: %{rule}"
       madhab_view: "%{view} view"
-      sources: 'Sources:'
       worn_jewelry:
         market_value: worn jewelry is zakatable. It counts at the account's value.
       your_choice: Your choice (%{view} view)
     save: Save
     show:
       title: Zakah
+    sources:
+      islamweb: Islamweb fatwa %{number} (%{language})
+      languages:
+        ar: Arabic
+        en: English
+      rulings:
+        assets:
+          crypto: 'Crypto needs review: Islamweb gives no ruling and cites a fiqh council calling for more study.'
+          depository: Bank balances and cash count in full.
+          for_resale: Land bought to resell counts at market value.
+          long_term_fixed: Long-term shares in a company whose assets are fixed count only for the cash in the account, not the shares.
+          mutual_fund: Mutual funds count at market value.
+          not_for_resale: Your home, or land not bought to resell, isn't zakatable.
+          pension: 'Pensions and similar plans need review: it depends on the contract and on whether the money can be reached.'
+          savings_gold: Gold kept as savings counts by its pure gold weight.
+          trading: Shares held for trading count at market value.
+          vehicle: A car isn't zakatable.
+          worn_jewelry:
+            exempt: Worn jewelry isn't zakatable.
+            market_value: Worn jewelry is zakatable, at its value.
+        combine_for_nisab: Cash, gold, silver and trade goods are added together to reach the nisab.
+        debts:
+          full: Debts you owe, due now or later, are deducted in full. Interest you owe isn't deducted.
+          none: Debts you owe are not deducted.
+          surplus_first: Debts you owe, due now or later, are first set against assets you don't need that aren't zakatable; only the rest is deducted. Interest you owe isn't deducted.
+        earned_interest: 'Interest you earn isn''t zakah: give all of it away.'
+        hawl:
+          any_day: The hawl is one Hijri year in the Umm al-Qura calendar, and any day below the nisab breaks it. What you gain during it joins it, and zakah is checked on the anniversary itself.
+          at_ends: The hawl is one Hijri year in the Umm al-Qura calendar. Your wealth must reach the nisab at its start and its end; a dip in between doesn't break it. What you gain during it joins it, and zakah is checked on the anniversary itself.
+        nisab:
+          lower: The nisab is the value of %{gold} g of gold or %{silver} g of silver, whichever is lower.
+        rate: Zakah is %{rate} of all your net wealth, not just the part above the nisab.
+      title: Sources (%{count})
     summary:
       below_nisab:
         headline_html: "%{amount} below nisab"

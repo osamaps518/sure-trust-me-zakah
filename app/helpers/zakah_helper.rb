@@ -200,14 +200,37 @@ module ZakahHelper
 
   # One line under a card when the rules followed differ from the default
   # madhab's on a rule (worn_jewelry, debt_method or hawl_break): what the rule
-  # is, whose view it is, and its sources.
+  # is and whose view it is. Its sources are in the step's (zakah_step_sources).
   def zakah_rule_note(rules, rule)
-    ruling = rules.public_send(rule)
-    return if ruling.value == Zakah::Madhab.for(ZakahSetting.column_defaults.fetch("madhab")).public_send(rule).value
+    return unless zakah_rule_differs?(rules, rule)
 
+    ruling = rules.public_send(rule)
     view = (rules.custom? ? rules.holders(rule) : [ rules.key ]).map { |key| zakah_madhab_name(key) }.to_sentence
     who = t(rules.custom? ? "zakah.rule_notes.your_choice" : "zakah.rule_notes.madhab_view", view: view)
-    render "zakah/rule_note", who: who, rule: t("zakah.rule_notes.#{rule}.#{ruling.value}"), sources: ruling.sources
+    render "zakah/rule_note", who: who, rule: t("zakah.rule_notes.#{rule}.#{ruling.value}")
+  end
+
+  # A step's closed Sources disclosure (zakah/sources): each ruling the step
+  # (assets, total, debts, nisab or hawl) follows, in plain words, with the
+  # links to its sources. Assets lists the rulings of its lines' kinds
+  # (Zakah::NetWealth::Line#ruling_key), worn jewelry's when its rule note
+  # shows, and earned interest's. A ruling with no source adds no line; nil
+  # when none of the step's rulings cites one.
+  def zakah_step_sources(step, rules, lines: [])
+    rulings = zakah_step_rulings(step, rules, lines).filter_map do |text, ruling|
+      { text: text, sources: ruling.sources.uniq } if ruling.sources.any?
+    end
+    render "zakah/sources", step: step, rulings: rulings if rulings.any?
+  end
+
+  # A source's link text: "Islamweb fatwa 470932 (English)" for an Islamweb
+  # fatwa, else the source's own label. Zakah::Source#label stays as the
+  # assistant's tool returns it.
+  def zakah_source_text(source)
+    return source.label unless URI(source.url).host == "www.islamweb.net"
+
+    language, number = source.label.split("/")
+    t("zakah.sources.islamweb", number: number, language: t("zakah.sources.languages.#{language}"))
   end
 
   # An option of the custom rules form, naming the madhabs that hold it.
@@ -268,6 +291,33 @@ module ZakahHelper
   end
 
   private
+    # [text, Zakah::Ruling] pairs for a step's sources, in the step's order.
+    def zakah_step_rulings(step, rules, lines)
+      case step
+      when :assets
+        keys = lines.map(&:ruling_key)
+        keys << :worn_jewelry if zakah_rule_differs?(rules, :worn_jewelry)
+        assets = rules.assets.select { |key, _| keys.include?(key) }.map do |key, ruling|
+          [ t(key == :worn_jewelry ? "zakah.sources.rulings.assets.worn_jewelry.#{ruling.value}" : "zakah.sources.rulings.assets.#{key}"), ruling ]
+        end
+        assets + [ [ t("zakah.sources.rulings.earned_interest"), rules.earned_interest ] ]
+      when :total
+        [ [ t("zakah.sources.rulings.combine_for_nisab"), rules.combine_for_nisab ] ]
+      when :debts
+        [ [ t("zakah.sources.rulings.debts.#{rules.debts.value.fetch(:method)}"), rules.debts ] ]
+      when :hawl
+        [ [ t("zakah.sources.rulings.hawl.#{rules.hawl.value.fetch(:break_below_nisab)}"), rules.hawl ] ]
+      when :nisab
+        nisab = rules.nisab.value
+        [ [ t("zakah.sources.rulings.nisab.#{nisab.fetch(:basis)}", gold: nisab.fetch(:gold_grams), silver: nisab.fetch(:silver_grams)), rules.nisab ],
+          [ t("zakah.sources.rulings.rate", rate: zakah_rate(rules.rate.value)), rules.rate ] ]
+      end
+    end
+
+    def zakah_rule_differs?(rules, rule)
+      rules.public_send(rule).value != Zakah::Madhab.for(ZakahSetting.column_defaults.fetch("madhab")).public_send(rule).value
+    end
+
     def zakah_open_account?(subject) = subject.is_a?(Account) && subject.persisted? && !subject.pending_deletion?
 
     # A year's result in a preview: its amount when due, else its status in
