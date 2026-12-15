@@ -31,11 +31,13 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h2", text: "Recalculate with your answers today"
     assert_dialog_says "Nothing changes."
+    assert_select "dialog[data-ds--dialog-reload-on-close-value=true]", count: 1
 
     patch zakah_accounts_path, params: { accounts: { savings.account_id => { included: "1" } } }
     get new_zakah_year_recalculation_path("2026-06-16")
 
     assert_lines "2026-06-16: $500.00 → $625.00", "2027-06-06: $750.00 → $875.00"
+    assert_select "dialog[data-ds--dialog-reload-on-close-value=true]", count: 0
     assert_select "button[type=submit]", text: "Save these results"
     digest = shown_digest
     get new_zakah_year_recalculation_path("2027-06-06")
@@ -127,21 +129,6 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
     assert_dialog_says "Nothing changes."
     get zakah_path
     assert_equal [ "$750.00", "$500.00" ], history_amounts
-  end
-
-  test "closing the dialog reloads the page when nothing changes, and not while it has lines to save" do
-    savings = seed_example_q
-
-    get new_zakah_year_recalculation_path("2026-06-16")
-
-    assert_dialog_says "Nothing changes."
-    assert_select "dialog[data-ds--dialog-reload-on-close-value=true]", count: 1
-
-    savings.update!(included: true)
-    get new_zakah_year_recalculation_path("2026-06-16")
-
-    assert_lines "2026-06-16: $500.00 → $625.00", "2027-06-06: $750.00 → $875.00"
-    assert_select "dialog[data-ds--dialog-reload-on-close-value=true]", count: 0
   end
 
   test "an account never asked about: the dialog asks for it first and has no Save" do

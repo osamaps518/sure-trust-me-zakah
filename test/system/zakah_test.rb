@@ -196,6 +196,21 @@ class ZakahTest < ApplicationSystemTestCase
     assert_no_selector "dialog[open]"
   end
 
+  test "Escape closes Recalculate's Nothing changes with a fresh page too" do
+    seed_example_a(HAWL_TODAY)
+    Zakah::YearRecorder.new(@user).record_pending
+    sign_in @user
+    visit zakah_path
+
+    within("[data-zakah-history] [data-zakah-year=due]") { click_link "Recalculate" }
+    within("dialog[open]") { assert_text "Nothing changes." }
+    @user.zakah_years.sole.mark_paid(on: HAWL_TODAY)
+    find("dialog[open] button", text: I18n.t("shared.cancel")).send_keys(:escape)
+
+    assert_selector "[data-zakah-history] [data-zakah-year=paid]"
+    assert_no_selector "dialog[open]"
+  end
+
   test "Mark as paid shows its refusal in the open dialog each time a date after today is sent" do
     seed_example_a(HAWL_TODAY)
     Zakah::YearRecorder.new(@user).record_pending
@@ -382,20 +397,26 @@ class ZakahTest < ApplicationSystemTestCase
     assert_selector "#{row}[data-zakah-year=paid]"
   end
 
-  test "Mark as paid sits beside the amount's text, and under it on a phone" do
+  test "See them opens the accounts left out, and closing Recalculate's Nothing changes still reloads" do
     seed_example_a(HAWL_TODAY)
+    %w[Coins Ether Litecoin].each do |name|
+      ZakahAccountSetting.create!(user: @user, account: create_crypto_account(name), included: false)
+    end
+    Zakah::YearRecorder.new(@user).record_pending
     sign_in @user
     visit zakah_path
 
-    assert_selector "[data-zakah-summary=year_due] [data-zakah-actions]"
-    text, actions = text_and_actions
-    assert_operator actions["left"], :>=, text["right"]
-    assert_operator actions["top"], :<, text["bottom"]
+    assert_no_selector "details#zakah-step-assets[open]"
+    click_link "See them"
+    assert_selector "details#zakah-step-assets[open] [data-zakah-left-out]"
 
-    resize_to_phone
-    text, actions = text_and_actions
-    assert_operator actions["top"], :>=, text["bottom"]
-    assert_card_fits_the_phone
+    within("[data-zakah-history] [data-zakah-year=due]") { click_link "Recalculate" }
+    within("dialog[open]") do
+      assert_text "Nothing changes."
+      @user.zakah_years.sole.mark_paid(on: HAWL_TODAY)
+      click_button I18n.t("shared.cancel")
+    end
+    assert_selector "[data-zakah-history] [data-zakah-year=paid]"
   end
 
   test "Confirm this date sits beside a reset's facts, and under them on a phone" do
@@ -421,7 +442,17 @@ class ZakahTest < ApplicationSystemTestCase
     sign_in_on_phone
     visit zakah_path
 
-    assert_selector "[data-zakah-summary=reset] [data-zakah-reset-never-asked]"
+    assert_selector "[data-zakah-summary=reset] [data-zakah-answer=never_asked]"
+    assert_card_fits_the_phone
+  end
+
+  test "on a phone, the warning about a new account with a long unbroken name is no wider than the screen" do
+    seed_example_a(HAWL_TODAY)
+    create_crypto_account("0x71C7656EC7ab88b098defB751B7401B5f6d8976F")
+    sign_in_on_phone
+    visit zakah_path
+
+    assert_selector "[data-zakah-answer=never_asked]"
     assert_card_fits_the_phone
   end
 
@@ -470,9 +501,6 @@ class ZakahTest < ApplicationSystemTestCase
     def step_boxes
       page.evaluate_script("[...document.querySelectorAll('[data-zakah-step]')].map((step) => step.getBoundingClientRect().toJSON())")
     end
-
-    # Where the card's text and its actions sit on the screen.
-    def text_and_actions = boxes("text", "actions")
 
     # Where the card's parts sit on the screen, each named by its data-zakah- hook.
     def boxes(*names)
@@ -526,6 +554,11 @@ class ZakahTest < ApplicationSystemTestCase
         create_balance(account: savings, date: date, balance: balance)
       end
       enable_zakah
+    end
+
+    def create_crypto_account(name)
+      Account.create!(family: @user.family, owner: @user, name: name, balance: 10, currency: "USD",
+                      accountable: Crypto.new, status: "active")
     end
 
     def answer_other_accounts

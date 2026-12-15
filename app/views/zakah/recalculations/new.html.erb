@@ -1,6 +1,7 @@
 <%# Recalculate's preview, as Zakah::YearRecorder gives it: the lines, one message, or why it waits. Its dialog has a new id on each render (docs/design-zakah/completed-years.md). %>
 <% kind = zakah_recalculation_kind(@preview) if @preview.is_a?(Zakah::YearRecorder::Preview) %>
-<%= render DS::Dialog.new(disable_frame: !turbo_frame_request?, id: zakah_dialog_id("recalculation"), reload_on_close: kind == :nothing_changes) do |dialog| %>
+<%= render DS::Dialog.new(disable_frame: !turbo_frame_request?, id: zakah_dialog_id("recalculation"), reload_on_close: kind == :nothing_changes,
+                          data: { action: "cancel->DS--dialog#close" }) do |dialog| %>
   <% dialog.with_header(title: t(".title")) %>
   <% dialog.with_body do %>
     <%= styled_form_with url: zakah_year_recalculation_path(@year.anniversary_on.iso8601), data: { turbo_frame: :_top }, class: "space-y-4" do |f| %>

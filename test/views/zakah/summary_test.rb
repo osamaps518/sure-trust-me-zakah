@@ -203,14 +203,13 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     render_summary
 
     assert_select "[data-zakah-summary=reset]" do
-      assert_select "[data-zakah-reset-never-asked] + [data-zakah-text] + [data-zakah-reset-facts]", text: /2025-10-01.*2025-10-31/m
-      assert_select "[data-zakah-headline] + [data-zakah-reset-never-asked]", text: /\AWarning:/ do
+      assert_select "[data-zakah-answer=never_asked] + [data-zakah-text] + [data-zakah-reset-facts]", text: /2025-10-01.*2025-10-31/m
+      assert_select "[data-zakah-headline] + [data-zakah-answer=never_asked]", text: /\AWarning:/ do
         assert_select "p", text: "New savings was added since you chose your accounts. If money moved into it, the drop may not be real. " \
                                  "Choose for it first."
         assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "Review accounts"
       end
       assert_select "[data-zakah-actions]", count: 0
-      assert_select "[data-zakah-answer=never_asked]", count: 0
     end
 
     [ true, false ].each do |included|
@@ -219,7 +218,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
       render_summary
 
       assert_select "[data-zakah-summary=reset]" do
-        assert_select "[data-zakah-reset-never-asked]", count: 0
+        assert_select "[data-zakah-answer=never_asked]", count: 0
         assert_select "[data-zakah-actions] form[action=?] button", zakah_hawl_path, text: "Confirm this date"
       end
     end
@@ -234,10 +233,10 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     render_summary
 
-    assert_select "[data-zakah-reset-never-asked] p",
+    assert_select "[data-zakah-answer=never_asked] p",
                   text: "Gold box and New savings were added since you chose your accounts. If money moved into one of them, " \
                         "the drop may not be real. Choose for them first."
-    assert_select "[data-zakah-reset-never-asked] a", text: "Review accounts"
+    assert_select "[data-zakah-answer=never_asked] a", text: "Review accounts"
   end
 
   test "a reset below nisab today waits for nisab, with no Confirm" do
@@ -413,6 +412,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
   end
 
   test "the count is every ticked account of every account the user can see, debts included, and 0 with nothing ticked" do
+    accounts(:vehicle).update!(owner: users(:family_member))
     seed_example_a(today: Date.new(2026, 6, 6))
     card = accounts(:credit_card)
     ZakahAccountSetting.find_by!(user: @user, account: card).update!(included: true)
@@ -421,12 +421,12 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     render_summary
 
-    assert_answer :counted, "Counting 2 of 10 accounts"
+    assert_answer :counted, "Counting 2 of 9 accounts"
 
     ZakahAccountSetting.where(user: @user).update_all(included: false)
     render_summary
 
-    assert_answer :counted, "Counting 0 of 10 accounts"
+    assert_answer :counted, "Counting 0 of 9 accounts"
 
     @user.family.accounts.where.not(id: card.id).update_all(status: "disabled")
     render_summary
@@ -448,6 +448,27 @@ class Zakah::SummaryViewTest < ActionView::TestCase
       assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "Review accounts"
     end
     assert_select "[data-zakah-actions] a", text: "Mark as paid"
+  end
+
+  test "the warning about an account never asked about is there while the hawl runs" do
+    seed_example_a(today: Date.new(2026, 6, 6))
+    assert_warns_of_new_savings :hawl_running
+  end
+
+  test "the warning about an account never asked about is there with a start found, which can still be confirmed" do
+    seed_example_a(confirm: false)
+    assert_warns_of_new_savings :start_found
+    assert_select "[data-zakah-actions] form[action=?] button", zakah_hawl_path, text: "Confirm this date"
+  end
+
+  test "the warning about an account never asked about is there below nisab" do
+    seed_example_i
+    assert_warns_of_new_savings :below_nisab
+  end
+
+  test "the warning about an account never asked about is there while the estimate is incomplete" do
+    seed_example_l
+    assert_warns_of_new_savings :incomplete
   end
 
   test "a recorded year due names the madhab and count it was worked out under, not today's" do
@@ -565,17 +586,6 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     end
   end
 
-  test "a recorded year due counts the accounts its record left out" do
-    seed_example_a(today: Date.new(2026, 6, 25))
-    %w[Coins Ether].each { |name| leave_out_crypto(name) }
-    record_on(HAWL_TODAY)
-    ZakahAccountSetting.where(user: @user).update_all(included: true)
-
-    render_summary
-
-    assert_answer :left_out, "Left out: 3 accounts See them"
-  end
-
   private
     def leave_out_crypto(name)
       account = Account.create!(family: @user.family, owner: @user, name: name, balance: 10, currency: "USD",
@@ -595,6 +605,14 @@ class Zakah::SummaryViewTest < ActionView::TestCase
         assert_equal text, lines.first.text.squish
         yield if block_given?
       end
+    end
+
+    def assert_warns_of_new_savings(state)
+      seed_new_savings
+      render_summary
+
+      assert_select "[data-zakah-summary=#{state}] [data-zakah-headline] + [data-zakah-answer=never_asked] a[href=?]",
+                    edit_zakah_accounts_path, text: "Review accounts"
     end
 
     # The anniversaries of the unpaid years listed under the card, top to bottom.

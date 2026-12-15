@@ -163,6 +163,10 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-zakah-nisab-value=silver]", text: Money.new(595, currency).format
     assert_select "[data-zakah-metal=gold]", text: /85 g × #{Regexp.escape(Money.new(100, currency).format)} per gram/
     assert_select "[data-zakah-metal=silver]", text: /595 g × #{Regexp.escape(Money.new(1, currency).format)} per gram/
+    assert_select "[data-zakah-metal=gold] .privacy-sensitive" do |amounts|
+      assert_equal [ 8_500, 100 ].map { |amount| Money.new(amount, currency).format }, amounts.map(&:text)
+    end
+    assert_select "[data-zakah-nisab-value=silver].privacy-sensitive"
     assert_select "[data-zakah-metal]", text: /Used/, count: 1
     assert_select "[data-zakah-metal=silver]", text: /Used/
     assert_select "[data-zakah-nisab=threshold]",
@@ -745,12 +749,12 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     get zakah_path
 
     assert_select "[data-zakah-summary=reset]" do
-      assert_select "[data-zakah-reset-never-asked] + [data-zakah-text] + [data-zakah-reset-facts]",
+      assert_select "[data-zakah-answer=never_asked] + [data-zakah-text] + [data-zakah-reset-facts]",
                     text: /A new hawl starts when your wealth reaches nisab again\.\s*\z/
-      assert_select "[data-zakah-reset-never-asked] p",
+      assert_select "[data-zakah-answer=never_asked] p",
                     text: "New savings was added since you chose your accounts. If money moved into it, the drop may not be real. " \
                           "Choose for it first."
-      assert_select "[data-zakah-reset-never-asked] a[href=?]", edit_zakah_accounts_path, text: "Review accounts"
+      assert_select "[data-zakah-answer=never_asked] a[href=?]", edit_zakah_accounts_path, text: "Review accounts"
       assert_select "form[action=?]", zakah_hawl_path, count: 0
     end
 
@@ -769,14 +773,14 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     savings = add_new_savings
     get zakah_path
 
-    assert_select "[data-zakah-summary=reset] [data-zakah-reset-never-asked]"
+    assert_select "[data-zakah-summary=reset] [data-zakah-answer=never_asked]"
     assert_select "form[action=?]", zakah_hawl_path, count: 0
 
     patch zakah_accounts_path, params: { accounts: { savings.id => { included: "0" } } }
     get zakah_path
 
     assert_select "[data-zakah-summary=reset]" do
-      assert_select "[data-zakah-reset-never-asked]", count: 0
+      assert_select "[data-zakah-answer=never_asked]", count: 0
       assert_select "[data-zakah-actions] form[action=?] button", zakah_hawl_path, text: "Confirm this date"
     end
   end
