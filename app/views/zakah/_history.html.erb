@@ -11,7 +11,7 @@
       <% anniversary = year.anniversary_on.iso8601 %>
       <% reason = zakah_record_reason(year.record) if year.outcome == :unknown %>
       <% recalculate = { text: t("zakah.history.recalculate"), href: new_zakah_year_recalculation_path(anniversary), frame: :modal } %>
-      <li class="space-y-2 py-3" data-zakah-year="<%= year.status %>" data-zakah-anniversary="<%= anniversary %>">
+      <li id="<%= zakah_year_anchor(year.anniversary_on) %>" tabindex="-1" class="space-y-2 py-3" data-zakah-year="<%= year.status %>" data-zakah-anniversary="<%= anniversary %>">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             <p class="text-sm font-medium text-primary">

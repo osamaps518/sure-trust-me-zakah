@@ -20,6 +20,8 @@ module ZakahHelper
 
   def zakah_step_anchor(key) = "zakah-step-#{key}"
 
+  def zakah_year_anchor(anniversary_on) = "zakah-year-#{anniversary_on.iso8601}"
+
   def zakah_step_number(key) = STEP_ORDER.index(key) + 1
 
   def zakah_hawl_figure(hawl)

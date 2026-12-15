@@ -196,7 +196,7 @@ The card is drawn per state, from the report alone. Every state shows four thing
 - **Accounts never asked about,** with a link to the accounts form.
 - **"Left out: X"** for each account left out.
 
-Every unpaid due year that isn't the headline follows as one line, newest first, with the pay button, in every state. A reset while some accounts were never asked about says the drop may be money moved into one of them, and leads with reviewing them. Confirm is offered once they are answered. The ask button's question is chosen by state.
+Every unpaid due year that isn't the headline follows as one line, newest first, with a link to its row in the history, where its pay button is, in every state. A reset while some accounts were never asked about says the drop may be money moved into one of them, and leads with reviewing them. Confirm is offered once they are answered. The ask button's question is chosen by state.
 
 - **The madhab dialog.** "Choose my madhab" opens one dialog: four madhabs as presets that fill the three choices, which stay editable. On save, three choices equal to a madhab's store that madhab, and anything else stores `custom` (`Zakah::Madhabs::Custom.choices_of`, `app/models/zakah/madhabs/custom.rb:19-24`). The dialog's route and controller are renamed from `custom_madhab` to `madhab`, replacing today's update-only `Zakah::MadhabsController`, which nothing links to.
 - **An account the app can't rule on.** Its way out is "Leave it out", which unticks that one account. "Left out: X" lists the unticked accounts whose ruling is "review", or whose kind needs a gold weight. Both are worked out from the answers, so no column is added.

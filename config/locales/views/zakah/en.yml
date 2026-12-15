@@ -225,6 +225,7 @@ en:
       nisab: Nisab
       nisab_basis: "(%{metal})"
       other_year_html: "%{amount} due since %{date}."
+      other_year_link: See in zakah history
       reset:
         began: Began on %{date}
         below_today: A new hawl starts when your wealth reaches nisab again.

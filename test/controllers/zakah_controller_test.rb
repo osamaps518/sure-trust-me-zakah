@@ -547,7 +547,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-zakah-summary=year_due] [data-zakah-headline]", text: "$500.00"
   end
 
-  test "a due year leads for 28 days, then is a line with Mark as paid until it is paid" do
+  test "a due year leads for 28 days, then is a line linking to its row in the history until it is paid" do
     enable_example_a(HAWL_TODAY, through: Date.new(2026, 7, 15))
     get zakah_path
     perform_enqueued_jobs(only: Zakah::RecordYearsJob)
@@ -567,9 +567,8 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
       assert_select "[data-zakah-text]", text: /So far: \$750\.00/
     end
     assert_equal [ "2026-06-16" ], other_years
-    assert_select "[data-zakah-other-year='2026-06-16']", text: /\A\$500\.00 due since 2026-06-16 \(1 Muharram 1448 AH\)\.\s+Mark as paid\z/ do
-      assert_select "a[href=?][data-turbo-frame=modal]", new_zakah_year_payment_path("2026-06-16"), text: "Mark as paid"
-    end
+    assert_select "[data-zakah-other-year='2026-06-16']", text: /\A\$500\.00 due since 2026-06-16 \(1 Muharram 1448 AH\)\.\s+See in zakah history\z/
+    assert_history_rows_for_other_years
 
     post zakah_year_payment_path("2026-06-16"), params: { paid_on: "2026-07-15", expected_due: "500.00" }
     get zakah_path
@@ -614,9 +613,8 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
       assert_select "[data-zakah-actions] a[href=?]", new_zakah_year_payment_path("2027-06-06"), text: "Mark as paid"
     end
     assert_equal [ "2026-06-16" ], other_years
-    assert_select "[data-zakah-other-year='2026-06-16']", text: /\A\$500\.00 due since 2026-06-16 \(1 Muharram 1448 AH\)\./ do
-      assert_select "a[href=?]", new_zakah_year_payment_path("2026-06-16"), text: "Mark as paid"
-    end
+    assert_select "[data-zakah-other-year='2026-06-16']", text: /\A\$500\.00 due since 2026-06-16 \(1 Muharram 1448 AH\)\./
+    assert_history_rows_for_other_years
 
     post zakah_year_payment_path("2026-06-16"), params: { paid_on: "2027-06-07", expected_due: "500.00" }
     get zakah_path
@@ -1355,4 +1353,14 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
 
     # The anniversaries of the unpaid years listed under the card, top to bottom.
     def other_years = css_select("[data-zakah-other-year]").map { |line| line["data-zakah-other-year"] }
+
+    # Each line under the card links to the id of its own year's row, which has Mark as paid.
+    def assert_history_rows_for_other_years
+      css_select("[data-zakah-other-year]").each do |line|
+        day = line["data-zakah-other-year"]
+        assert_select "[data-zakah-history] li#{line.at_css("a")["href"]}[data-zakah-anniversary='#{day}']", count: 1 do
+          assert_select "a[href=?][data-turbo-frame=modal]", new_zakah_year_payment_path(day), text: "Mark as paid"
+        end
+      end
+    end
 end

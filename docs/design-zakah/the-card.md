@@ -124,7 +124,9 @@ In `reset`, the warning says the reset's own sentence instead: "%{names} was add
 
 ### The other unpaid years
 
-Below the card, in every state, `setup` included, each unpaid due year that isn't the headline has a line, newest first: "%{amount} due since %{date}." with Mark as paid for that year. A year past its 28 days is one, and so is the older of two years recorded by one job, both inside their time. A paid year, a year with nothing due and an unknown year have none. Any of them can be paid first: no order is enforced.
+Below the card, in every state, `setup` included, each unpaid due year that isn't the headline has a line, newest first: "%{amount} due since %{date}." with See in zakah history, which scrolls to that year's row in the history, where Mark as paid, Recalculate and What counted are together. A year past its 28 days is one, and so is the older of two years recorded by one job, both inside their time. A paid year, a year with nothing due and an unknown year have none. Any of them can be paid first: no order is enforced.
+
+Only the headline year has its pay button on the card. Both lists come from `report.years`, so every line has its row, a provisional year's included. The link leaves the page's URL as it is (`zakah_disclosures_controller.js`, `jump`): with a hash added to it, Turbo takes the reload that closing Recalculate's "Nothing changes." asks for as a jump within the page, and fetches nothing.
 
 ## The assistant's tool
 

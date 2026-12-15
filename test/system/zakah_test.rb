@@ -360,6 +360,28 @@ class ZakahTest < ApplicationSystemTestCase
     assert_card_fits_the_phone
   end
 
+  test "an older unpaid year's line jumps to its row in the history, where closing Recalculate's Nothing changes still reloads" do
+    seed_example_a(Date.new(2027, 6, 7))
+    Zakah::YearRecorder.new(@user).record_pending
+    sign_in_on_phone
+    visit zakah_path
+
+    row = "[data-zakah-history] [data-zakah-anniversary='2026-06-16']"
+    assert_selector row
+    assert_not on_screen?(row)
+    within("[data-zakah-other-year='2026-06-16']") { click_link "See in zakah history" }
+    wait_until { on_screen?(row) }
+    assert on_screen?(row)
+
+    within(row) { click_link "Recalculate" }
+    within("dialog[open]") do
+      assert_text "Nothing changes."
+      @user.zakah_years.find_by!(anniversary_on: HAWL_ANNIVERSARY_ON).mark_paid(on: Date.new(2027, 6, 7))
+      click_button I18n.t("shared.cancel")
+    end
+    assert_selector "#{row}[data-zakah-year=paid]"
+  end
+
   test "Mark as paid sits beside the amount's text, and under it on a phone" do
     seed_example_a(HAWL_TODAY)
     sign_in @user
@@ -432,6 +454,16 @@ class ZakahTest < ApplicationSystemTestCase
     def open_drawer
       find("[data-action='app-layout#openMobileSidebar']").click
       assert_selector "#{DRAWER} [data-testid=account-sidebar-tabs]"
+    end
+
+    # Whether the middle of an element's first line is in view with nothing over it.
+    def on_screen?(selector)
+      page.evaluate_script(<<~JS)
+        (() => {
+          const line = document.querySelector(#{"#{selector} p".to_json}), box = line.getBoundingClientRect();
+          return line.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+        })()
+      JS
     end
 
     # Where each step sits on the screen, in order.

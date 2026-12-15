@@ -212,8 +212,8 @@
       <% other_years.each do |other| %>
         <li class="flex flex-wrap items-center justify-between gap-2 pt-3" data-zakah-other-year="<%= other.anniversary_on.iso8601 %>">
           <p class="text-sm text-secondary"><%= t(".other_year_html", amount: private_amount.(other.due), date: dated.(other.anniversary_on)) %></p>
-          <%= render DS::Link.new(text: t("zakah.history.mark_paid"), href: new_zakah_year_payment_path(other.anniversary_on.iso8601),
-                                  frame: :modal, size: :sm, icon: "check") %>
+          <%= render DS::Link.new(text: t(".other_year_link"), href: "##{zakah_year_anchor(other.anniversary_on)}", variant: :default,
+                                  data: { turbo: false, action: "click->zakah-disclosures#jump" }) %>
         </li>
       <% end %>
     </ul>

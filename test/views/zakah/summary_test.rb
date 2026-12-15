@@ -467,7 +467,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_answer :left_out, "Left out: Bitcoin"
   end
 
-  test "each other unpaid due year has its line with Mark as paid, newest first, and the year that leads has none" do
+  test "each other unpaid due year has its line linking to its row in the history, newest first, and the year that leads has none" do
     seed_example_a(today: Date.new(2028, 5, 26))
     record_on(Date.new(2027, 6, 7))
     travel_to_family_day(@user, Date.new(2027, 6, 7))
@@ -476,8 +476,9 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[data-zakah-summary=year_due] [data-zakah-headline]", text: "$750.00"
     assert_equal [ "2026-06-16" ], other_years
     assert_select "[data-zakah-other-year='2026-06-16']" do |lines|
-      assert_equal "$500.00 due since 2026-06-16 (1 Muharram 1448 AH). Mark as paid", lines.first.text.squish
-      assert_select "a[href=?][data-turbo-frame=modal]", new_zakah_year_payment_path("2026-06-16"), text: "Mark as paid"
+      assert_equal "$500.00 due since 2026-06-16 (1 Muharram 1448 AH). See in zakah history", lines.first.text.squish
+      assert_select "a", count: 1
+      assert_select "a[href='#zakah-year-2026-06-16'][data-turbo=false]", text: "See in zakah history"
     end
 
     travel_to_family_day(@user, Date.new(2028, 5, 26))
@@ -486,7 +487,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[data-zakah-summary=year_due] [data-zakah-headline]", text: "$750.00"
     assert_select "[data-zakah-actions] a[href=?]", new_zakah_year_payment_path("2028-05-25")
     assert_equal [ "2027-06-06", "2026-06-16" ], other_years
-    assert_select "[data-zakah-other-year='2027-06-06'] a[href=?]", new_zakah_year_payment_path("2027-06-06")
+    assert_select "[data-zakah-other-year='2027-06-06'] a[href='#zakah-year-2027-06-06']"
   end
 
   test "a paid year, a year with nothing due and an unknown year have no line" do
