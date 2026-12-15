@@ -175,6 +175,27 @@ class ZakahTest < ApplicationSystemTestCase
     end
   end
 
+  test "Mark as paid shows its refusal in the open dialog each time a date after today is sent" do
+    seed_example_a(HAWL_TODAY)
+    Zakah::YearRecorder.new(@user).record_pending
+    sign_in @user
+    visit zakah_path
+
+    within("[data-zakah-history] [data-zakah-year][data-zakah-anniversary='2026-06-16']") { click_link "Mark as paid" }
+
+    [ HAWL_TODAY + 1, HAWL_TODAY + 2 ].each do |paid_on|
+      within("dialog[open]") do
+        field = find("input[type=date][name=paid_on]")
+        execute_script("arguments[0].removeAttribute('max'); arguments[0].value = arguments[1]", field, paid_on.iso8601)
+        click_button "Mark as paid"
+      end
+
+      assert_selector "dialog[open] input[name=paid_on][value='#{paid_on.iso8601}']"
+      within("dialog[open]") { assert_text "The date paid can't be after today." }
+    end
+    assert_nil @user.zakah_years.sole.paid_on
+  end
+
   test "a missing kind opens its step and can be repaired in the accounts form" do
     enable_zakah
     account = accounts(:investment)
