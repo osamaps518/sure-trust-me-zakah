@@ -280,6 +280,24 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_asks "Why does my hawl year no longer count?"
   end
 
+  test "a reset when today can't be compared with nisab says so, not that the day can't be found" do
+    start = HAWL_START_ON
+    today = start + 9
+    travel_to_family_day(@user, today)
+    seed_checking_balances(@user, start - 1 => 400, start => 1000, start + 2 => 400, start + 3 => 1200)
+    seed_metal_quotes(start - 1, today, step: 1, metals: { "XAU" => 100 })
+    [ start - 1, start ].each { |date| seed_metal_quotes(date, metals: { "XAG" => 1 }) }
+    answer_other_accounts
+    confirm_start
+
+    render_summary
+
+    assert_card :reset, pill: "Hawl reset", headline: "Your hawl year no longer counts"
+    assert_reset_facts "Fell below nisab 2025-06-28 3 Muharram 1447 AH $400.00, nisab $595.00",
+                       "That hawl year 2025-06-26 Began on 1 Muharram 1447 AH",
+                       "Your wealth could not be compared with nisab on 2025-07-05."
+  end
+
   test "incomplete: the blocker's message, with no count when nothing follows it, and no popover" do
     seed_example_l(confirm: false)
 

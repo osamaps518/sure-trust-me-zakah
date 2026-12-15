@@ -113,6 +113,8 @@
               <p class="min-w-40 flex-1 rounded-lg bg-surface-inset p-4 text-sm text-secondary">
                 <% if below_today %>
                   <%= t(".reset.below_today") %>
+                <% elsif (unknown_today = hawl.gaps.find { |gap| gap.reason == :hawl_day_unknown && gap.on == report.today }) %>
+                  <%= zakah_gap_message(unknown_today) %>
                 <% else %>
                   <%= t(".reset.not_found") %>
                   <%= t("zakah.hawl.since_at_least", date: format_date(hawl.since_at_least_on)) if hawl.since_at_least_on %>

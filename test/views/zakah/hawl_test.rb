@@ -154,6 +154,38 @@ class Zakah::HawlViewTest < ActionView::TestCase
     assert_select_in html, "[data-zakah-hawl=found]", count: 0
   end
 
+  test "a reset above nisab whose return can't be found doesn't say a new hawl is waiting" do
+    start = HAWL_START_ON
+    today = start + 9
+    seed_checking_balances(@user, start - 1 => 400, start => 1000, start + 2 => 400, start + 3 => 1200)
+    seed_metal_quotes(start - 1, today, step: 1, metals: { "XAU" => 100 })
+    [ start - 1, start, start + 7 ].each { |date| seed_metal_quotes(date, metals: { "XAG" => 1 }) }
+    confirm(start)
+
+    html = render_hawl(status(today))
+
+    assert_select_in html, "[data-zakah-hawl=reset] p:not(.privacy-sensitive)",
+                     text: "If this history is wrong, correct the account’s balance history in Sure."
+    assert_no_match "A new hawl starts", html
+    assert_select_in html, "[data-zakah-hawl=since_at_least]", text: "Above nisab since at least 03.07.2025."
+  end
+
+  test "a reset when today can't be compared with nisab doesn't say a new hawl is waiting" do
+    start = HAWL_START_ON
+    today = start + 9
+    seed_checking_balances(@user, start - 1 => 400, start => 1000, start + 2 => 400, start + 3 => 1200)
+    seed_metal_quotes(start - 1, today, step: 1, metals: { "XAU" => 100 })
+    [ start - 1, start ].each { |date| seed_metal_quotes(date, metals: { "XAG" => 1 }) }
+    confirm(start)
+
+    html = render_hawl(status(today))
+
+    assert_select_in html, "[data-zakah-hawl=reset] p:not(.privacy-sensitive)",
+                     text: "If this history is wrong, correct the account’s balance history in Sure."
+    assert_no_match "A new hawl starts", html
+    assert_select_in html, "[data-zakah-gaps] li p", text: "Your wealth could not be compared with nisab on 05.07.2025."
+  end
+
   test "warnings on the start date refer to assets and keep each account's history start in hawl" do
     account = accounts(:depository)
     history = Zakah::Hawl::HistoryCheck.new(

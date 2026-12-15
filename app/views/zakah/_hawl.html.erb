@@ -10,7 +10,7 @@
           <%= t("zakah.hawl.reset", start: format_date(drop.start_on), date: format_date(drop.on),
                 net: format_money(drop.net), nisab: format_money(drop.nisab)) %>
         </p>
-        <p><%= t("zakah.hawl.restart") unless hawl.found_start_on %> <%= t("zakah.hawl.wrong_history") %></p>
+        <p><%= t("zakah.hawl.restart") if hawl.below_nisab_today %> <%= t("zakah.hawl.wrong_history") %></p>
       <% end %>
     </div>
   <% end %>
