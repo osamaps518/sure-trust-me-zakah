@@ -175,6 +175,27 @@ class ZakahTest < ApplicationSystemTestCase
     end
   end
 
+  test "closing Recalculate's Nothing changes shows a year worked out after the page was opened" do
+    seed_example_a(HAWL_TODAY)
+    Zakah::YearRecorder.new(@user).record_pending
+    year = @user.zakah_years.sole
+    worked_out = year.slice(:outcome, :due_amount)
+    year.update!(outcome: "unknown", due_amount: nil)
+    sign_in @user
+    visit zakah_path
+    assert_selector "[data-zakah-history] [data-zakah-year=unknown]"
+
+    year.update!(worked_out)
+    within("[data-zakah-history] [data-zakah-year]") { click_link "Recalculate" }
+    within("dialog[open]") do
+      assert_text "Nothing changes."
+      click_button I18n.t("shared.cancel")
+    end
+
+    assert_selector "[data-zakah-history] [data-zakah-year=due] p.tabular-nums", text: "$500.00"
+    assert_no_selector "dialog[open]"
+  end
+
   test "Mark as paid shows its refusal in the open dialog each time a date after today is sent" do
     seed_example_a(HAWL_TODAY)
     Zakah::YearRecorder.new(@user).record_pending

@@ -119,7 +119,7 @@ What the dialog shows (`app/views/zakah/recalculations/new.html.erb`, `ZakahHelp
 
 - **Lines,** when any year's outcome or amount changes, or a year is removed: one per change, "%{date}: %{before} → %{after}", where a side is the amount for a due year and the history's status otherwise (Nothing due; Not worked out yet). A removed year reads "%{date}: removed, because the hawl broke on %{on}", "because nothing was due on %{prior}" or "because %{prior} can't be worked out yet". A year that stays the same keeps its line, both sides equal. Dates are in the family's format, without the Hijri date. With Save these results.
 - **"The results stay the same, but what counted for them has changed."**, with Save and no line, when only a start or a record differs.
-- **"Nothing changes."**, with no Save, when the save would write nothing.
+- **"Nothing changes."**, with no Save, when the save would write nothing. Closing this one reloads the page: the job may have recorded the year after the page was opened, so the page behind the dialog can be out of date (#86).
 - **The waits,** with no Save: "Choose for these accounts first: %{names}." with Review accounts, or "Prices for these years are still coming in. Try again in a few minutes."
 
 A 422 shows the dialog open however many times in a row it comes, as the start-date form does (Shown again, every time, under Changing the start).
