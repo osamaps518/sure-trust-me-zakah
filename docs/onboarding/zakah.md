@@ -46,7 +46,7 @@ Open the **Debts** step to see what is deducted from your total. What happens de
 
 - **Hanafi and Hanbali** deduct your debts in full.
 - **Shafi'i** doesn't deduct them.
-- **Maliki** sets your debts against your **surplus** assets first. Click **Review your debts** and, for each ticked asset that isn't zakatable (your home or car, for example), say whether it is **a personal need** or **surplus to your needs**. Only the debt that surplus doesn't cover is deducted.
+- **Maliki** sets your debts against your **surplus** assets first. Click **Review your debts** and, for each ticked asset that isn't zakatable (your home or car, for example), say whether it is **a personal need** or **surplus to your needs**. Only the debt that surplus doesn't cover is deducted. The link shows only when you have ticked such an asset.
 
 Interest you owe is never deducted. If a debt includes interest, only the rest of it should count.
 

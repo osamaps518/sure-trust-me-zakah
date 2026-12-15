@@ -92,7 +92,9 @@ While prices import and the blocker is a missing metal price, the card shows the
 
 The two Recalculate ways out need the year the blocker names, which `zakah_gap_action` takes as `year:`. The card gives it `Zakah::Report#blocker_year`: the year in `years` dated with the blocker for `earlier_year_unknown`, or the day before it for `nisab_on_lost_anniversary`. Whether Recalculate is offered is that year's `recalculable?` (Completed years, #73). The step's list of reasons gives no year, so it offers neither Recalculate.
 
-The two forms' links also end their own steps, so the debts step and the hawl step can show the same link twice: once under the reason, once as the step's own.
+The two forms' links also end their own steps, so the debts step and the hawl step can show the same link twice: once under the reason, once as the step's own. The debts step ends with its link only when the form has a question: debts are set against surplus assets first, and a ticked asset isn't zakatable. The link stays once the question is answered, so the answer can be changed.
+
+A step opens by itself when it has a reason of its own. In `setup`, with no account chosen yet, the hawl step leaves `hawl_day_unknown` out, also while prices import: the cause is step 1's, so the hawl step stays closed and says "Incomplete: See step 1", as Total does. Any other reason of its own still opens it.
 
 The accounts form and the debts form save holding the lock the year recorder takes on the user's `zakah_settings` row (created first if missing), as the madhab dialog does. A refused save, in either form or the dialog, leaves no `zakah_settings` row behind: a row created for it is rolled back with it. An empty submission of either form redirects before creating one. An answer saved while the recorder walks a year waits for that year's row, so its `updated_at` is later than the row's and the next visit re-checks a year recorded `unknown` from the old answer (Completed years).
 

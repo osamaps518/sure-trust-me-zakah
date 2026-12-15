@@ -42,6 +42,7 @@ module ZakahHelper
     # Prefer valuation-day gaps when one subject has the same gap in older history.
     valuation_gaps = step_gaps.except(:hawl).values.flatten + breakdown.gaps + breakdown.amount_gaps.values.flatten
     hidden_reasons = preparing_prices ? zakah_preparing_gap_reasons(hawl.gaps) : []
+    hidden_reasons += %i[hawl_day_unknown] if breakdown.total_gaps.include?(Zakah::NetWealth::NO_ACCOUNTS_CHOSEN)
     visible_gaps = (valuation_gaps + step_gaps.fetch(:hawl) + result.gaps).reject { |gap| hidden_reasons.include?(gap.reason) }
     gap_key = ->(gap) { [ gap.reason, gap.subject ] }
     by_owner = visible_gaps.uniq(&gap_key).group_by { |gap| zakah_gap_owner(gap) }

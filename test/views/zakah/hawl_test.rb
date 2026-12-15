@@ -16,6 +16,8 @@ class Zakah::HawlViewTest < ActionView::TestCase
   end
 
   test "explains the term and shows the real gaps when there is no start date" do
+    seed_checking_balances(@user, HAWL_TODAY => 1000)
+
     html = render_hawl(status)
 
     assert_select_in html, "#zakah-step-hawl p", text: "Hawl: one full Hijri year in which your wealth never falls below the nisab."

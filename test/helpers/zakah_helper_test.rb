@@ -140,6 +140,25 @@ class ZakahHelperTest < ActionView::TestCase
     assert_equal [ account_gap ], with_other_gap.dig(:assets, :owned)
   end
 
+  test "with no accounts chosen the hawl step leaves the uncompared day to step 1, and still owns its other gaps" do
+    unknown_day = Zakah::Gap.new(reason: :hawl_day_unknown, on: Date.new(2026, 6, 17))
+    calendar = Zakah::Gap.new(reason: :outside_calendar_range)
+    not_chosen = Zakah::Gap.new(reason: :no_accounts_chosen)
+
+    [ false, true ].each do |preparing|
+      groups = gap_groups(amount_gaps: { zakatable_total: [ not_chosen ] }, hawl: [ unknown_day, not_chosen ],
+                          result: [ unknown_day, not_chosen ], preparing_prices: preparing)
+
+      assert_equal [ not_chosen ], groups.dig(:assets, :owned)
+      assert_empty groups.dig(:hawl, :owned)
+      assert_equal [ :assets ], groups.dig(:hawl, :inherited)
+    end
+
+    groups = gap_groups(amount_gaps: { zakatable_total: [ not_chosen ] }, hawl: [ unknown_day, not_chosen, calendar ])
+
+    assert_equal [ calendar ], groups.dig(:hawl, :owned)
+  end
+
   test "figure gaps and defensive result gaps are assigned to the relevant steps" do
     total = Zakah::Gap.new(reason: :missing_amount, subject: :zakatable_total)
     debt = total.with(subject: :eligible_debt)

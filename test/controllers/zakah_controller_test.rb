@@ -52,7 +52,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_select "header span[title=?]", I18n.t("shared.preview")
     assert_select "header + section[data-zakah-summary=setup] + ol > li > details[data-zakah-step]", count: 5
     assert_equal %w[assets total debts nisab hawl], css_select("details[data-zakah-step]").map { |step| step["data-zakah-step"] }
-    assert_equal %w[assets nisab hawl], css_select("details[data-zakah-step][open]").map { |step| step["data-zakah-step"] }
+    assert_equal %w[assets nisab], css_select("details[data-zakah-step][open]").map { |step| step["data-zakah-step"] }
     assert_select "[data-zakah-step=assets] li p", text: I18n.t("zakah.gaps.no_accounts_chosen")
     assert_select "[data-zakah-step=assets] [data-zakah-gaps] a", count: 0
     assert_select "[data-zakah-step=assets] a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path,
@@ -60,11 +60,11 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_debt_selection_link
     assert_select "[data-zakah-step=debts] dt", count: 0
     assert_select "[data-zakah-step=debts] p", text: I18n.t("zakah.debts.interest_owed_note"), count: 0
-    assert_select "[data-zakah-step=hawl] li p", text: /Your wealth could not be compared with nisab on /
+    assert_select "[data-zakah-step=hawl] [data-zakah-gaps]", count: 0
     assert_select "[data-zakah-step=nisab] li p", text: "Silver price unavailable for this date."
     assert_select "[data-zakah-step=hawl] [data-zakah-hawl]", count: 0
     assert_select ".translation_missing", count: 0
-    [ edit_zakah_accounts_path, edit_zakah_debts_path, edit_zakah_hawl_path ].each do |path|
+    [ edit_zakah_accounts_path, edit_zakah_hawl_path ].each do |path|
       assert_select "a[href=?][data-turbo-frame=modal]", path
     end
     assert_select "a[href*='islamweb.net'][href*='/fatwa/']", count: 0
@@ -396,6 +396,24 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
                   text: I18n.t("zakah.debts.open_form"), count: 2
   end
 
+  test "the debts step links to its form only while a ticked asset isn't zakatable and debts are set against surplus first" do
+    set_preferences("preview_features_enabled" => true, "zakah_enabled" => true)
+    @user.create_zakah_setting!(madhab: "maliki")
+    ZakahAccountSetting.create!(user: @user, account: accounts(:depository), included: true)
+    ZakahAccountSetting.create!(user: @user, account: accounts(:credit_card), included: true)
+    vehicle = ZakahAccountSetting.create!(user: @user, account: accounts(:vehicle), included: false)
+    create_balance(account: accounts(:depository), date: Date.current, balance: 20_000)
+    create_balance(account: accounts(:credit_card), date: Date.current, balance: 1000)
+    create_balance(account: accounts(:vehicle), date: Date.current, balance: 18_000)
+    assert_debts_form_links 0
+
+    vehicle.update!(included: true, debt_offset: "personal_need")
+    assert_debts_form_links 1
+
+    @user.zakah_setting.update!(madhab: "hanafi")
+    assert_debts_form_links 0
+  end
+
   test "step 3 lists an overdraft as money owed" do
     set_preferences("preview_features_enabled" => true, "zakah_enabled" => true)
     ZakahAccountSetting.create!(user: @user, account: accounts(:depository), included: true)
@@ -427,13 +445,15 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-zakah-step=debts] p", text: /Tick your debts in your accounts/, count: 0
   end
 
-  test "with no accounts chosen the total links to the assets step" do
+  test "with no accounts chosen the total and the hawl stay closed and link to the assets step" do
     set_preferences("preview_features_enabled" => true, "zakah_enabled" => true)
 
     get zakah_path
 
     assert_select "[data-zakah-step=total]:not([open])"
     assert_select "[data-zakah-inherited-gaps=total] a[href='#zakah-step-assets']"
+    assert_select "[data-zakah-step=hawl]:not([open])"
+    assert_select "[data-zakah-inherited-gaps=hawl] a[href='#zakah-step-assets']", text: "See step 1"
   end
 
   test "an unconfirmed crossing shows today's figures until the user confirms it" do
@@ -1267,6 +1287,13 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
   end
 
   private
+    def assert_debts_form_links(count)
+      get zakah_path
+
+      assert_select "[data-zakah-step=debts]", count: 1
+      assert_select "[data-zakah-step=debts] a[href=?]", edit_zakah_debts_path, count: count
+    end
+
     def assert_debt_selection_link
       assert_select "[data-zakah-step=debts] p", text: "Tick your debts in your accounts to include them in the estimate." do
         assert_select "a.text-link[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "your accounts"

@@ -250,6 +250,7 @@ class ZakahTest < ApplicationSystemTestCase
 
   test "each feature form opens in the modal from its step" do
     enable_zakah
+    ZakahAccountSetting.create!(user: @user, account: accounts(:vehicle), included: true)
     sign_in @user
     visit zakah_path
 
@@ -322,7 +323,7 @@ class ZakahTest < ApplicationSystemTestCase
     end
     assert_no_selector "dialog[open]"
 
-    within("[data-zakah-step=debts]") { click_link I18n.t("zakah.debts.open_form") }
+    visit edit_zakah_debts_path
     within("dialog[open]") do
       assert_text I18n.t("zakah.debts.edit.title")
       click_link I18n.t("zakah.debts.accounts_link")
