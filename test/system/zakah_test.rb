@@ -465,6 +465,17 @@ class ZakahTest < ApplicationSystemTestCase
     within("dialog[open]") { assert_text I18n.t("zakah.accounts.edit.title") }
     assert_form_fits_the_phone
 
+    switch, name, kind = account_row_boxes(account, "label[for='#{dom_id(account, :zakah_included)}']", "th span", ".form-field")
+    assert [ switch, name, kind ].all? { |box| box["width"].positive? && box["height"].positive? }, [ switch, name, kind ].inspect
+    assert_operator name["top"], :<, switch["bottom"]
+    assert_operator switch["top"], :<, name["bottom"]
+    assert_operator kind["top"], :>=, [ switch["bottom"], name["bottom"] ].max
+    assert_operator kind["left"], :<=, switch["left"]
+    assert_operator kind["right"], :>=, name["right"]
+
+    ruling, = account_row_boxes(accounts(:depository), "td span.text-secondary")
+    assert ruling["width"].positive? && ruling["height"].positive? && ruling["left"] >= 0 && ruling["right"] <= PHONE.first, ruling.inspect
+
     within("dialog[open]") do
       find("label[for='#{dom_id(account, :zakah_included)}']").click
       select I18n.t("zakah.asset_kinds.trading"), from: dom_id(account, :zakah_asset_kind)
@@ -474,6 +485,46 @@ class ZakahTest < ApplicationSystemTestCase
     assert_text I18n.t("zakah.accounts.update.saved")
     setting = ZakahAccountSetting.find_by!(user: @user, account: account)
     assert_equal [ true, "trading" ], [ setting.included, setting.asset_kind ]
+  end
+
+  test "on a phone, the debt-offset form fits an asset with a long unbroken name, and saves its answer" do
+    enable_zakah
+    vehicle = accounts(:vehicle)
+    vehicle.update!(name: "0x71C7656EC7ab88b098defB751B7401B5f6d8976F")
+    ZakahAccountSetting.create!(user: @user, account: vehicle, included: true)
+    sign_in_on_phone
+    visit edit_zakah_debts_path
+
+    within("dialog[open]") { assert_text I18n.t("zakah.debts.edit.title") }
+    widths = page.evaluate_script(<<~JS)
+      (() => {
+        const doc = document.documentElement, main = document.getElementById("main");
+        const dialog = document.querySelector("dialog[open]");
+        const scrollers = [...dialog.querySelectorAll("*")].filter((box) => ["auto", "scroll"].includes(getComputedStyle(box).overflowX));
+        const frame = dialog.querySelector("form").getBoundingClientRect();
+        const parts = [...dialog.querySelectorAll("tbody tr span, tbody tr select")];
+        const hidden = parts.filter((part) => { const box = part.getBoundingClientRect(); return box.width === 0 || box.height === 0; });
+        const outside = parts.filter((part) => {
+          const box = part.getBoundingClientRect();
+          return box.left < Math.max(frame.left, 0) || box.right > Math.min(frame.right, doc.clientWidth);
+        });
+        return { doc: doc.scrollWidth - doc.clientWidth, main: main.scrollWidth - main.clientWidth,
+                 scrollers: scrollers.map((box) => box.scrollWidth - box.clientWidth), parts: parts.length,
+                 hidden: hidden.map((part) => part.textContent.trim() || part.id),
+                 outside: outside.map((part) => part.textContent.trim() || part.id) };
+      })()
+    JS
+    assert_operator widths["scrollers"].size, :>=, 1, widths.inspect
+    assert_equal [ 0, 0, [ 0 ] * widths["scrollers"].size, 3, [], [] ],
+                 widths.values_at("doc", "main", "scrollers", "parts", "hidden", "outside"), widths.inspect
+
+    within("dialog[open]") do
+      select I18n.t("zakah.debt_offsets.surplus"), from: dom_id(vehicle, :zakah_debt_offset)
+      click_button I18n.t("zakah.save")
+    end
+
+    assert_no_selector "dialog[open]"
+    assert_equal "surplus", ZakahAccountSetting.find_by!(user: @user, account: vehicle).debt_offset
   end
 
   test "on a phone, the drawer has no Zakah entry with zakah off, or without preview features" do
@@ -572,6 +623,16 @@ class ZakahTest < ApplicationSystemTestCase
       assert_operator widths["scrollers"].size, :>=, 2, widths.inspect
       assert_equal [ 0, 0, [ 0 ] * widths["scrollers"].size, [] ],
                    widths.values_at("doc", "main", "scrollers", "outside"), widths.inspect
+    end
+
+    # Where each of the parts, CSS selectors, sits in the accounts form's row of account.
+    def account_row_boxes(account, *parts)
+      page.evaluate_script(<<~JS)
+        (() => {
+          const row = document.getElementById(#{dom_id(account, :zakah_included).to_json}).closest("tr");
+          return #{parts.to_json}.map((part) => row.querySelector(part).getBoundingClientRect().toJSON());
+        })()
+      JS
     end
 
     # Example A read on today, with its start confirmed and every other account answered.

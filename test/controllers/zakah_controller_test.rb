@@ -68,6 +68,10 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
       assert_select "a[href=?][data-turbo-frame=modal]", path
     end
     assert_equal %w[assets total debts nisab hawl], css_select("details[data-zakah-step] details[data-zakah-sources]:not([open])").map { |sources| sources["data-zakah-sources"] }
+    %w[assets total debts nisab hawl].each do |step|
+      assert_select "details[data-zakah-step=#{step}] > div > details[data-zakah-sources=#{step}]:last-child:not([open]) a[target=_blank]",
+                    minimum: 1
+    end
     assert_equal css_select("[data-zakah-sources] a[href*='islamweb.net'][href*='/fatwa/']").size, css_select("a[href*='islamweb.net'][href*='/fatwa/']").size
   end
 

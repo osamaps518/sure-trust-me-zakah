@@ -123,6 +123,17 @@ class Zakah::HistoryViewTest < ActionView::TestCase
     end
   end
 
+  test "a record without its metal's price keeps the nisab and leaves out the price line" do
+    record = full_record.tap { |r| r["nisab"].delete("silver_per_gram") }
+
+    render_history(recorded("due", due_amount: 500, record: record))
+
+    assert_select "details[data-zakah-record]" do
+      assert_select "[data-zakah-record-row=nisab]", text: /\$595\.00/
+      assert_select "[data-zakah-record-row=metal]", count: 0
+    end
+  end
+
   test "an empty record says there is none, and unchecked days are counted" do
     late_history = { "days" => { "total" => 355, "unchecked" => 265 }, "rules" => { "madhab" => "maliki" },
                      "nisab" => { "threshold" => "595.00" }, "figures" => { "net" => "20000.00" }, "accounts" => [] }

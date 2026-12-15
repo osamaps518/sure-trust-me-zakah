@@ -236,7 +236,7 @@ en:
         earned_interest: 'Interest you earn isn''t zakah: give all of it away.'
         hawl:
           any_day: The hawl is one Hijri year in the Umm al-Qura calendar, and any day below the nisab breaks it. What you gain during it joins it, and zakah is checked on the anniversary itself.
-          at_ends: The hawl is one Hijri year in the Umm al-Qura calendar. Your wealth must reach the nisab at its start and its end; a dip in between doesn't break it. What you gain during it joins it, and zakah is checked on the anniversary itself.
+          at_ends: The hawl is one Hijri year in the Umm al-Qura calendar. Your wealth must reach the nisab at its start and its end; a dip in between doesn't break it, losing all of it breaks it. What you gain during it joins it, and zakah is checked on the anniversary itself.
         nisab:
           lower: The nisab is the value of %{gold} g of gold or %{silver} g of silver, whichever is lower.
         rate: Zakah is %{rate} of all your net wealth, not just the part above the nisab.

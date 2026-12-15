@@ -290,6 +290,26 @@ module ZakahHelper
     figures.merge(eligible_debt: breakdown.eligible_debt, surplus_applied: net.surplus_applied.amount)
   end
 
+  # The amount rows of a year's record (Zakah::Report::Year), keyed by their
+  # label in zakah.history.record, in order: nisab, metal ("Silver, $1.25 per
+  # gram"), total, debt_deducted, surplus_used and net. A row the record lacks
+  # is left out: metal without the metal or its price per gram, the debt rows
+  # when nothing was deducted, total in a record from before this round
+  # (docs/design-zakah/completed-years.md).
+  def zakah_record_amounts(year)
+    nisab = year.record["nisab"] || {}
+    figures = year.record["figures"] || {}
+    metal = nisab["metal"]
+    price = nisab["#{metal}_per_gram"] if metal
+    debt, surplus = figures.values_at("debt_deducted", "surplus_used").map { |amount| amount if amount.to_d.positive? }
+    { nisab: zakah_amount(year.money(nisab["threshold"])),
+      metal: (t("zakah.history.record.metal_price", metal: t("zakah.metals.#{metal}"), price: zakah_amount(year.money(price))) if price),
+      total: (zakah_amount(year.money(figures["zakatable_total"])) if figures["zakatable_total"]),
+      debt_deducted: (t("zakah.summary_explanation.minus", amount: zakah_amount(year.money(debt))) if debt),
+      surplus_used: (zakah_amount(year.money(surplus)) if surplus),
+      net: zakah_amount(year.money(figures["net"])) }.compact
+  end
+
   private
     # [text, Zakah::Ruling] pairs for a step's sources, in the step's order.
     def zakah_step_rulings(step, rules, lines)

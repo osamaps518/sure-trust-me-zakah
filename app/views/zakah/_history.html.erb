@@ -62,22 +62,11 @@
         <% if year.record.present? %>
           <% rules = year.record["rules"] || {} %>
           <% custom = rules["madhab"] == Zakah::Madhab::CUSTOM %>
-          <% nisab = year.record["nisab"] || {} %>
-          <% figures = year.record["figures"] || {} %>
-          <% metal = nisab["metal"] %>
-          <% debt, surplus = figures.values_at("debt_deducted", "surplus_used").map { |amount| amount if amount.to_d.positive? } %>
-          <% amounts = { nisab: zakah_amount(year.money(nisab["threshold"])),
-                         metal: (t("zakah.history.record.metal_price", metal: t("zakah.metals.#{metal}"),
-                                   price: zakah_amount(year.money(nisab["#{metal}_per_gram"]))) if metal),
-                         total: (zakah_amount(year.money(figures["zakatable_total"])) if figures["zakatable_total"]),
-                         debt_deducted: (t("zakah.summary_explanation.minus", amount: zakah_amount(year.money(debt))) if debt),
-                         surplus_used: (zakah_amount(year.money(surplus)) if surplus),
-                         net: zakah_amount(year.money(figures["net"])) }.compact %>
           <%= render DS::Disclosure.new(title: t("zakah.history.record.title"), align: "left", data: { zakah_record: true }) do %>
             <dl class="space-y-1 px-3">
               <%= render DS::DetailRow.new(label: t("zakah.history.record.madhab"), data: { zakah_record_row: :madhab },
                                            value: custom ? rules["name"] || t("zakah.madhabs.default_custom_name") : zakah_madhab_name(rules["madhab"])) %>
-              <% amounts.each do |key, value| %>
+              <% zakah_record_amounts(year).each do |key, value| %>
                 <%= render DS::DetailRow.new(label: t("zakah.history.record.#{key}"), value:, value_class: "tabular-nums privacy-sensitive",
                                              data: { zakah_record_row: key }) %>
               <% end %>

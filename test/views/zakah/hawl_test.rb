@@ -58,6 +58,7 @@ class Zakah::HawlViewTest < ActionView::TestCase
 
     assert_select_in html, "[data-zakah-rule-note] a", count: 0
     assert_select_in html, "[data-zakah-sources=hawl] a", text: /\AIslamicPortal 175831/
+    assert_select_in html, "[data-zakah-sources=hawl] [data-zakah-source-ruling] p", text: /losing all of it breaks it/
   end
 
   test "proposes the found date and previews a past anniversary, leaving Confirm to the card" do
