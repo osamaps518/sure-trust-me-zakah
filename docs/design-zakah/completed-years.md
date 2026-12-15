@@ -118,7 +118,7 @@ Older rows have no `start_on` and an empty record. The migration classified rows
 
 ### What counted
 
-The history disclosure reads the saved madhab, nisab, net and account lines. Amounts are decimal strings at the recorded currency's precision. Unavailable amounts are `null`. Rule and treatment keys can be translated when displayed.
+The history disclosure reads only the saved record: the madhab, the nisab, the metal that set it with its price per gram, the total, the debts deducted and the surplus set against them, the net, the account lines, and the names of the accounts left out or never answered. A line shows only when the record has its key, and a debt line only when its amount is above zero. Amounts are decimal strings at the recorded currency's precision. Unavailable amounts are `null`. Rule and treatment keys can be translated when displayed.
 
 ```json
 {

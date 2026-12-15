@@ -86,11 +86,18 @@ en:
       not_recorded: Not recorded yet
       recalculate: Recalculate
       record:
+        debt_deducted: Debts deducted
+        left_out: Left out
         madhab: Madhab
+        metal: Nisab set by
+        metal_price: "%{metal}, %{price} per gram"
         net: Net zakatable wealth
+        never_asked: Not answered yet
         nisab: Nisab
         none: No record of what counted for this year.
+        surplus_used: Surplus set against debts
         title: What counted
+        total: Total zakatable wealth
       status:
         due: Due
         nothing_due: Nothing due

@@ -79,6 +79,50 @@ class Zakah::HistoryViewTest < ActionView::TestCase
     assert_select "[data-zakah-unchecked-days], [data-zakah-no-record]", count: 0
   end
 
+  test "what counted shows the whole record: the left out and unanswered accounts, the debts and the nisab's metal" do
+    record = full_record.deep_merge("figures" => { "zakatable_total" => "26000.00", "debt_deducted" => "4000.00",
+                                                   "surplus_used" => "2000.00" },
+                                    "left_out" => [ "Coins", "Old wallet" ], "never_asked" => [ "New savings" ])
+
+    render_history(recorded("due", due_amount: 500, record: record))
+
+    assert_select "details[data-zakah-record] dl" do
+      assert_select "[data-zakah-record-row]" do |rows|
+        assert_equal [ "Madhab Maliki", "Nisab $595.00", "Nisab set by Silver, $1.25 per gram", "Total zakatable wealth $26,000.00",
+                       "Debts deducted −$4,000.00", "Surplus set against debts $2,000.00", "Net zakatable wealth $20,000.00",
+                       "Left out Coins and Old wallet", "Not answered yet New savings" ],
+                     rows.map { |row| row.text.squish }
+      end
+      %w[nisab metal total debt_deducted surplus_used net].each do |row|
+        assert_select "[data-zakah-record-row=#{row}] dd.tabular-nums.privacy-sensitive", count: 1
+      end
+    end
+  end
+
+  test "what counted leaves out the debt lines when no debt was deducted, and empty account lists" do
+    render_history(recorded("due", due_amount: 500, record: full_record))
+
+    assert_select "details[data-zakah-record]" do
+      assert_select "[data-zakah-record-row=total]", text: /\$20,000\.00/
+      assert_select "[data-zakah-record-row=debt_deducted], [data-zakah-record-row=surplus_used]", count: 0
+      assert_select "[data-zakah-record-row=left_out], [data-zakah-record-row=never_asked]", count: 0
+    end
+  end
+
+  test "a record from before this round shows what it has and none of the lines it lacks" do
+    team_record = { "rules" => { "madhab" => "maliki" }, "nisab" => { "threshold" => "595.00" },
+                    "figures" => { "net" => "20000.00" }, "accounts" => [ { "name" => "Checking Account", "value" => "20000.00" } ] }
+
+    render_history(recorded("due", due_amount: 500, record: team_record))
+
+    assert_select "details[data-zakah-record]" do
+      assert_select "[data-zakah-record-row]" do |rows|
+        assert_equal [ "Madhab Maliki", "Nisab $595.00", "Net zakatable wealth $20,000.00" ], rows.map { |row| row.text.squish }
+      end
+      assert_select "[data-zakah-record-account]", count: 1
+    end
+  end
+
   test "an empty record says there is none, and unchecked days are counted" do
     late_history = { "days" => { "total" => 355, "unchecked" => 265 }, "rules" => { "madhab" => "maliki" },
                      "nisab" => { "threshold" => "595.00" }, "figures" => { "net" => "20000.00" }, "accounts" => [] }
@@ -195,6 +239,13 @@ class Zakah::HistoryViewTest < ActionView::TestCase
   end
 
   private
+    def full_record
+      { "rules" => { "madhab" => "maliki", "rate" => "0.025" },
+        "nisab" => { "threshold" => "595.00", "metal" => "silver", "gold_per_gram" => "100.00", "silver_per_gram" => "1.25" },
+        "figures" => { "zakatable_total" => "20000.00", "debt_deducted" => "0.00", "surplus_used" => "0.00", "net" => "20000.00" },
+        "accounts" => [], "left_out" => [], "never_asked" => [] }
+    end
+
     def unknown_record
       { "gaps" => [ { "reason" => "before_history", "account" => "Checking Account", "metal" => nil, "on" => "2026-03-19" } ] }
     end
