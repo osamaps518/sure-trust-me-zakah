@@ -482,7 +482,7 @@ class ZakahTest < ApplicationSystemTestCase
       click_button I18n.t("zakah.save")
     end
 
-    assert_text I18n.t("zakah.accounts.update.saved")
+    assert_no_selector "dialog[open]"
     setting = ZakahAccountSetting.find_by!(user: @user, account: account)
     assert_equal [ true, "trading" ], [ setting.included, setting.asset_kind ]
   end
