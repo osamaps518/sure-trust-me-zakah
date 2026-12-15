@@ -184,7 +184,7 @@ The start-date form's three answers are entry points of the recorder, under the 
 
 ## The history list
 
-`app/views/zakah/_history.html.erb` draws the report's years. Each year shows its anniversary, its amount when due, and its status: Due, Paid on a date, Nothing due, or Not worked out yet. A provisional year adds "Not recorded yet".
+`app/views/zakah/_history.html.erb` draws the report's years. Each year shows its anniversary, its amount beside it when due, and its status: Due, Paid on a date, Nothing due, or Not worked out yet. A provisional year adds "Not recorded yet".
 
 - **Mark as paid** on an unpaid due year, provisional included, and **Undo** on a paid one. Both name the year by its anniversary: `/zakah/years/2026-06-16/payment` (`config/routes.rb`, `param: :anniversary_on`). Mark as paid opens the dialog in the modal frame; Undo asks first ("Undo this payment?", "The year due %{date} will show as unpaid again.", "Undo payment") through `DS::Button`'s `confirm:`.
 - **Paid on** its date, a row saved before the record existed included.

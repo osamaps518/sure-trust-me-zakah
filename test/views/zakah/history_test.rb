@@ -35,6 +35,15 @@ class Zakah::HistoryViewTest < ActionView::TestCase
     assert_select "span", text: "Not recorded yet", count: 0
   end
 
+  test "a due year's amount is on the line of its date, after it" do
+    render_history(recorded("due", due_amount: 500))
+
+    assert_select "[data-zakah-year=due] div.flex.flex-wrap > p + p.font-medium.text-primary.tabular-nums.privacy-sensitive" do |amounts|
+      assert_equal [ "$500.00" ], amounts.map(&:text)
+      assert_equal "Due 16.06.2026 (1 Muharram 1448 AH) $500.00", amounts.first.parent.text.squish
+    end
+  end
+
   test "a provisional year says it is not recorded yet, with its button and no record line" do
     year = Zakah::Report::Year.new(anniversary_on: HAWL_ANNIVERSARY_ON, start_on: HAWL_START_ON, outcome: :due,
                                    due: Money.new(500, "USD"), paid_on: nil, record: nil, currency: "USD", provisional: true)
