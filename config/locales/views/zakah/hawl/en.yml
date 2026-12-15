@@ -9,9 +9,27 @@ en:
       completes_on: Hawl completes on %{date}.
       confirm_found: Confirm this date
       edit:
-        description: The day your wealth first reached the nisab. Zakah is due one Hijri year later.
+        cant_remove: A zakah year has already ended, so your start date can't be removed. Choose a date.
+        description: The day your current hawl began. Zakah is due one Hijri year later.
         hint: Leave it empty to remove your date.
-        start_on: Start date
+        meanings:
+          already_paid:
+            label: I already paid those years
+            latest_anniversary: Your zakah year starts on %{date}, its latest anniversary. Nothing earlier is recorded.
+            no_anniversary: Your zakah year starts on %{date}. Nothing earlier is recorded.
+          correct:
+            description: See which years change before anything is saved.
+            label: Correct my original date
+          new_hawl:
+            description: Your recorded years stay as they are.
+            label: Start a new hawl
+        never_asked: 'Choose for these accounts first: %{names}. Your date hasn''t changed.'
+        no_rows_change: No recorded year changes. The start still does.
+        paid_year_in_the_way: The year due %{date} is marked as paid. Undo that payment before you correct the date.
+        prices_importing: Prices for these years are still coming in. Try again in a few minutes. Your date hasn't changed.
+        question: What does this date mean for the zakah years that have already ended?
+        start_before_recorded: Choose a date after %{date}, your latest recorded anniversary, or choose "Correct my original date".
+        start_on: Start of your current zakah year
         title: Your hawl
       explanation:
         any_day: 'Hawl: one full Hijri year in which your wealth never falls below the nisab.'
@@ -31,4 +49,7 @@ en:
       start_on: Your start date
       title: Hawl
       update:
+        already_paid: Your zakah year starts on %{date}.
+        corrected: Hawl start date corrected.
+        removed: Hawl start date removed.
         saved: Hawl start date saved.

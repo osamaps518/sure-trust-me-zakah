@@ -141,6 +141,24 @@ class Zakah::PaymentsControllerTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "paying the year after a start confirmed after an unknown year records it and marks it paid, in that request" do
+    seed_checking_balances(@user, Date.new(2026, 3, 19) => 10_000)
+    seed_metal_quotes(Date.new(2022, 5, 27), Date.new(2023, 5, 22))
+    setting = ZakahSetting.create!(user: @user, hawl_start_on: Date.new(2022, 6, 1), hawl_confirmed_at: Time.current)
+    Zakah::RecordYearsJob.perform_now(@user)
+    setting.update!(hawl_start_on: Date.new(2026, 4, 19))
+    seed_metal_quotes(Date.new(2026, 4, 13), Date.new(2027, 4, 10))
+    travel_to_family_day(@user, Date.new(2027, 4, 10))
+    sign_in @user
+
+    post zakah_year_payment_path("2027-04-09"), params: { paid_on: "2027-04-10", expected_due: "250.00" }
+
+    assert_redirected_to zakah_path
+    year = @user.zakah_years.find_by!(anniversary_on: Date.new(2027, 4, 9))
+    assert_equal [ Money.new(250, "USD"), Date.new(2026, 4, 19), Date.new(2027, 4, 10) ], [ year.due, year.start_on, year.paid_on ]
+    assert @user.zakah_years.find_by!(anniversary_on: Date.new(2023, 5, 22)).outcome_unknown?
+  end
+
   test "a malformed date or amount is refused before the year is recorded" do
     seed_example_a
 
@@ -232,6 +250,32 @@ class Zakah::PaymentsControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to zakah_path
     assert_equal "This year can't be worked out yet, so it can't be marked as paid.", flash[:alert]
     assert_not unknown.reload.paid?
+  end
+
+  test "a year recalculated after it is found for payment, before its lock, is checked again under the lock" do
+    year = create_year("due", due_amount: 500)
+    found = ZakahYear.find(year.id)
+    outcome = nil
+    Zakah::YearRecorder.any_instance.stubs(:record_for_payment).with do
+      ZakahYear.where(id: year.id).update_all(outcome: outcome, due_amount: nil)
+      true
+    end.returns(found)
+
+    %w[nothing_due unknown].each do |recalculated|
+      outcome = recalculated
+      ZakahYear.where(id: year.id).update_all(outcome: "due", due_amount: 500)
+      found.reload
+
+      post zakah_year_payment_path("2026-06-16"), params: { paid_on: "2026-06-17", expected_due: "500.00" }
+
+      if recalculated == "nothing_due"
+        assert_response :not_found
+      else
+        assert_redirected_to zakah_path
+        assert_equal "This year can't be worked out yet, so it can't be marked as paid.", flash[:alert]
+      end
+      assert_nil year.reload.paid_on
+    end
   end
 
   test "paying a year not recorded yet records it, and marks it only at the amount the dialog showed" do

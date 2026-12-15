@@ -1,16 +1,63 @@
-<%= render DS::Dialog.new(disable_frame: !turbo_frame_request?) do |dialog| %>
+<%# The start-date form: the date, and once a date needs it, what it means for the zakah years that have ended. Its dialog has a new id on each render (docs/design-zakah/completed-years.md). %>
+<%= render DS::Dialog.new(disable_frame: !turbo_frame_request?, id: zakah_dialog_id("hawl-form")) do |dialog| %>
   <% dialog.with_header(title: t(".title"), subtitle: t(".description")) %>
   <% dialog.with_body do %>
     <%= styled_form_with model: @setting, url: zakah_hawl_path, method: :patch, data: { turbo_frame: :_top }, class: "space-y-4" do |f| %>
       <% if @setting.errors.any? %>
         <%= render DS::Alert.new(message: @setting.errors.full_messages.to_sentence, variant: :error) %>
+      <% elsif @cant_remove %>
+        <%= render DS::Alert.new(message: t(".cant_remove"), variant: :error) %>
+      <% elsif @changed %>
+        <%= render DS::Alert.new(message: t("zakah.recalculations.create.changed"), variant: :error) %>
+      <% elsif @stop&.reason.in?(%i[start_before_recorded paid_year_in_the_way]) %>
+        <%= render DS::Alert.new(message: t(".#{@stop.reason}", date: format_date(@stop.year.anniversary_on)), variant: :error) %>
       <% end %>
 
-      <%= f.date_field :hawl_start_on, label: t(".start_on"), max: Date.current, help_text: t(".hint") %>
+      <%= f.date_field :hawl_start_on, label: t(".start_on"), max: Date.current, help_text: (t(".hint") if @removable),
+                                       readonly: @preview.present? %>
+
+      <% if @latest_anniversary %>
+        <% descriptions = {
+             "already_paid" => t(".meanings.already_paid.#{@latest_anniversary == @setting.hawl_start_on ? :no_anniversary : :latest_anniversary}",
+                                 date: format_date(@latest_anniversary)),
+             "correct" => t(".meanings.correct.description"),
+             "new_hawl" => t(".meanings.new_hawl.description")
+           } %>
+        <fieldset class="space-y-2">
+          <legend class="text-sm font-medium text-primary mb-2"><%= t(".question") %></legend>
+          <% descriptions.each do |meaning, description| %>
+            <label class="<%= class_names("flex items-start gap-3 p-3 border border-secondary rounded-lg transition-colors",
+                                          @preview ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-surface-inset") %>" data-zakah-meaning="<%= meaning %>">
+              <%= radio_button_tag :meaning, meaning, @meaning == meaning, class: "form-radio mt-0.5", disabled: @preview.present? %>
+              <div class="flex-1 text-sm">
+                <div class="font-medium text-primary"><%= t(".meanings.#{meaning}.label") %></div>
+                <div class="text-xs text-secondary"><%= description %></div>
+              </div>
+            </label>
+          <% end %>
+        </fieldset>
+      <% end %>
+
+      <% if @preview %>
+        <%= hidden_field_tag :meaning, @meaning %>
+        <%= hidden_field_tag :preview_digest, @preview.digest %>
+        <% if @preview.changes.any? %>
+          <%= render "zakah/recalculations/lines", changes: @preview.changes %>
+        <% else %>
+          <p class="text-sm text-secondary" data-zakah-recalculation-message><%= t(".no_rows_change") %></p>
+        <% end %>
+      <% elsif @stop&.reason == :never_asked %>
+        <p class="text-sm text-secondary" data-zakah-wait><%= t(".never_asked", names: @stop.accounts.map(&:name).to_sentence) %></p>
+      <% elsif @stop&.reason == :prices_importing %>
+        <p class="text-sm text-secondary" data-zakah-wait><%= t(".prices_importing") %></p>
+      <% end %>
 
       <div class="flex justify-end gap-2">
         <%= render DS::Button.new(text: t("shared.cancel"), type: :button, variant: :secondary, data: { action: "DS--dialog#close" }) %>
-        <%= render DS::Button.new(text: t("zakah.save"), type: :submit) %>
+        <% if @stop&.reason == :never_asked %>
+          <%= render DS::Link.new(text: t("zakah.summary_answers.review_accounts"), href: edit_zakah_accounts_path, variant: :secondary, frame: :modal) %>
+        <% end %>
+        <%= render DS::Button.new(text: @preview ? t("zakah.recalculations.new.submit") : t("zakah.save"), type: :submit) %>
       </div>
     <% end %>
   <% end %>

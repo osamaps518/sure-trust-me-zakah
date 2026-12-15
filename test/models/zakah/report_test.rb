@@ -113,6 +113,36 @@ class Zakah::ReportTest < ActiveSupport::TestCase
     assert_equal Date.new(2023, 5, 22), report.hawl.anniversary_on
   end
 
+  test "example X: an unknown year before a confirmed start holds nothing back, and the running cycle follows that start" do
+    seed_example_x
+
+    report = Zakah::Report.new(@user)
+
+    assert_equal [ Date.new(2026, 4, 19), Date.new(2027, 4, 9), false ],
+                 [ report.hawl.confirmed_start_on, report.hawl.anniversary_on, report.hawl.complete ]
+    assert_equal [ [ Date.new(2023, 5, 22), false ] ], listed_years
+
+    travel_to_family_day(@user, Date.new(2027, 4, 10))
+
+    assert_equal [ [ Date.new(2027, 4, 9), true, :due, Money.new(250, "USD") ], [ Date.new(2023, 5, 22), false, :unknown, nil ] ],
+                 Zakah::Report.new(@user).years.map { |year| [ year.anniversary_on, year.provisional?, year.outcome, year.due ] }
+  end
+
+  test "example X: an unknown year still holds back a start on its anniversary, or one not confirmed" do
+    seed_example_x
+    [ { hawl_start_on: Date.new(2023, 5, 22) }, { hawl_confirmed_at: nil } ].each do |start|
+      @user.zakah_setting.update!(hawl_start_on: Date.new(2026, 4, 19), hawl_confirmed_at: Time.current, **start)
+
+      [ HAWL_TODAY, Date.new(2027, 4, 10) ].each do |day|
+        travel_to_family_day(@user, day)
+        report = Zakah::Report.new(@user)
+
+        assert_equal Date.new(2023, 5, 22), report.hawl.anniversary_on, "#{start} on #{day}"
+        assert_equal [ [ Date.new(2023, 5, 22), false ] ], listed_years
+      end
+    end
+  end
+
   test "an unknown year saved before the record lists the paid year after it, and nothing provisional" do
     seed_example_a(today: Date.new(2027, 6, 7))
     @user.zakah_years.create!(anniversary_on: HAWL_START_ON, outcome: "unknown")
@@ -214,6 +244,60 @@ class Zakah::ReportTest < ActiveSupport::TestCase
     travel 1.minute
     @user.zakah_setting.update!(madhab: "hanafi")
     ExchangeRate.where(from_currency: "XAG", date: ..Date.new(2022, 12, 31)).delete_all
+
+    assert Zakah::Report.new(@user).needs_recording?
+
+    Zakah::YearRecorder.new(@user).record_pending
+
+    assert_not Zakah::Report.new(@user).needs_recording?
+  end
+
+  test "example X needs recording for the unknown year's re-check, then for the year after the start, waiting on its prices" do
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+    seed_example_x
+
+    assert Zakah::Report.new(@user).needs_recording?
+
+    Zakah::YearRecorder.new(@user).record_pending
+
+    assert_not Zakah::Report.new(@user).needs_recording?
+
+    travel_to_family_day(@user, Date.new(2027, 4, 10))
+
+    assert Zakah::Report.new(@user).needs_recording?
+
+    ExchangeRate.where(from_currency: "XAG", date: Date.new(2026, 4, 13)..).delete_all
+    Zakah::YearRecorder.new(@user).record_pending
+
+    assert_not Zakah::Report.new(@user).needs_recording?
+  end
+
+  test "example X: the unknown year's prices waiting to retry hold back only its own re-check" do
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+    seed_example_x
+    ExchangeRate.stubs(:import_provider_rates).returns(0)
+    ExchangeRate.where(from_currency: "XAG", date: ..Date.new(2022, 12, 31)).delete_all
+    wait_to_retry(Date.new(2022, 6, 1)..Date.new(2023, 5, 22))
+
+    assert_not Zakah::Report.new(@user).needs_recording?
+
+    travel_to_family_day(@user, Date.new(2027, 4, 10))
+    wait_to_retry(Date.new(2022, 6, 1)..Date.new(2023, 5, 22))
+
+    assert Zakah::Report.new(@user).needs_recording?
+  end
+
+  test "example X: with two unknown years, each one's prices are checked on their own" do
+    Rails.stubs(:cache).returns(ActiveSupport::Cache::MemoryStore.new)
+    seed_example_x
+    Zakah::YearRecorder.new(@user).record_pending
+    travel_to_family_day(@user, Date.new(2027, 4, 10))
+    @user.zakah_years.create!(anniversary_on: Date.new(2027, 4, 9), start_on: Date.new(2026, 4, 19), outcome: "unknown")
+    ExchangeRate.stubs(:import_provider_rates).returns(0)
+    ExchangeRate.where(from_currency: "XAG", date: ..Date.new(2022, 12, 31)).delete_all
+    wait_to_retry(Date.new(2022, 6, 1)..Date.new(2023, 5, 22))
+    travel 1.minute
+    @user.zakah_setting.update!(madhab: "hanafi")
 
     assert Zakah::Report.new(@user).needs_recording?
 
@@ -422,6 +506,48 @@ class Zakah::ReportTest < ActiveSupport::TestCase
     assert_equal [ [ HAWL_ANNIVERSARY_ON, false ], [ HAWL_START_ON, false ] ], listed_years
   end
 
+  test "each year says whether Recalculate is offered on it: unpaid, recorded and with no paid year after it" do
+    seed_example_a(today: Date.new(2027, 6, 7))
+    travel_to_family_day(@user, HAWL_TODAY)
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, false ] ], recalculable_years
+
+    travel_to_family_day(@user, Date.new(2027, 6, 7))
+    first, second = Zakah::YearRecorder.new(@user).record_pending.years
+
+    assert_equal [ [ Date.new(2027, 6, 6), true ], [ HAWL_ANNIVERSARY_ON, true ] ], recalculable_years
+
+    second.mark_paid(on: Date.new(2027, 6, 7))
+
+    assert_equal [ [ Date.new(2027, 6, 6), false ], [ HAWL_ANNIVERSARY_ON, false ] ], recalculable_years
+
+    second.undo_payment
+    first.mark_paid(on: HAWL_TODAY)
+
+    assert_equal [ [ Date.new(2027, 6, 6), true ], [ HAWL_ANNIVERSARY_ON, false ] ], recalculable_years
+  end
+
+  test "Recalculate is offered on a year with nothing due, and on example G's unknown year" do
+    seed_example_c(HAWL_TODAY)
+    record_on(HAWL_TODAY)
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, true ] ], recalculable_years
+
+    [ ZakahYear, ZakahSetting, ZakahAccountSetting, ExchangeRate ].each(&:delete_all)
+    seed_example_g
+    Zakah::YearRecorder.new(@user).record_pending
+
+    assert_equal [ [ Date.new(2023, 5, 22), true ] ], recalculable_years
+  end
+
+  test "Recalculate isn't offered on an unknown row saved before this round with a paid year after it" do
+    seed_example_a(today: Date.new(2027, 6, 7))
+    @user.zakah_years.create!(anniversary_on: HAWL_START_ON, outcome: "unknown")
+    save_due_year(@user, HAWL_ANNIVERSARY_ON, 500).update!(paid_on: HAWL_TODAY)
+
+    assert_equal [ [ HAWL_ANNIVERSARY_ON, false ], [ HAWL_START_ON, false ] ], recalculable_years
+  end
+
   test "the reason that leads an incomplete card, and how many follow it" do
     seed_example_l(confirm: false)
 
@@ -593,6 +719,38 @@ class Zakah::ReportTest < ActiveSupport::TestCase
     end
   end
 
+  test "Confirm starts a new hawl from a date found after every recorded anniversary, and corrects one on or before" do
+    seed_example_a(confirm: false)
+    assert_equal HAWL_START_ON, read_report.hawl.found_start_on
+    assert_equal :new_hawl, read_report.confirm_meaning
+
+    confirm_start
+    create_balance(account: accounts(:depository), date: Date.new(2025, 10, 1), balance: 100)
+    create_balance(account: accounts(:depository), date: Date.new(2025, 10, 31), balance: 10_000)
+    ZakahYear.create!(user: @user, anniversary_on: HAWL_ANNIVERSARY_ON, start_on: HAWL_START_ON, outcome: "unknown")
+
+    report = read_report
+    assert_equal [ :reset, Date.new(2025, 10, 31) ], [ report.state, report.hawl.found_start_on ]
+    assert_equal :correct, report.confirm_meaning
+  end
+
+  test "Confirm corrects a start cleared with a year on record" do
+    seed_example_a
+    record_on(HAWL_TODAY)
+    @user.zakah_years.sole.mark_paid(on: HAWL_TODAY)
+    @user.zakah_setting.update!(hawl_start_on: nil, hawl_confirmed_at: nil)
+
+    report = read_report
+    assert_equal HAWL_START_ON, report.hawl.found_start_on
+    assert_equal :correct, report.confirm_meaning
+  end
+
+  test "Confirm has no meaning when no date is found" do
+    seed_example_i
+
+    assert_nil read_report.confirm_meaning
+  end
+
   private
     # Records what is pending on the given day, then comes back to today.
     def record_on(day)
@@ -642,6 +800,8 @@ class Zakah::ReportTest < ActiveSupport::TestCase
     end
 
     def listed_years = Zakah::Report.new(@user).years.map { |year| [ year.anniversary_on, year.provisional? ] }
+
+    def recalculable_years = Zakah::Report.new(@user).years.map { |year| [ year.anniversary_on, year.recalculable? ] }
 
     # Every visible account but Checking Account answered in the accounts form.
     def answer_other_accounts
@@ -714,6 +874,24 @@ class Zakah::ReportTest < ActiveSupport::TestCase
       seed_metal_quotes(Date.new(2022, 5, 27), Date.new(2023, 5, 22))
       answer_other_accounts
       confirm_start(Date.new(2022, 6, 1))
+    end
+
+    # Example X: example G with 2023-05-22 recorded as unknown, then the
+    # stored start moved to 2026-04-19 a minute later, with every day of the
+    # year from it priced. Read on 2026-06-17.
+    def seed_example_x
+      seed_example_g
+      Zakah::YearRecorder.new(@user).record_pending
+      travel 1.minute
+      @user.zakah_setting.update!(hawl_start_on: Date.new(2026, 4, 19))
+      seed_metal_quotes(Date.new(2026, 4, 13), Date.new(2027, 4, 10))
+    end
+
+    # Imports the prices missing in range, and has the import find none, so
+    # they wait to retry.
+    def wait_to_retry(range)
+      Zakah::PriceHistory.new(Zakah::NetWealth.new(@user), today: Date.current).import_range_if_missing(range)
+      perform_enqueued_jobs(only: Zakah::PriceHistoryImportJob)
     end
 
     def save_due_year(user, anniversary_on, amount)

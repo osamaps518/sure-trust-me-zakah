@@ -18,7 +18,9 @@ The summary card at the top of the zakah page leads with one answer: the one for
 
 So a due year leads even with every answer deleted, and a reset waits until that year is paid or its time is up. The accounts form saved with nothing ticked is `below_nisab`, not `setup`. A year with nothing due never leads: after one, the start found next leads.
 
-**The case with none of the seven.** While a row is `unknown`, no provisional year is listed (Completed years). If the running cycle has then completed with an amount due, no year leads, so the state is `incomplete`, and its one blocker is `earlier_year_unknown`, dated with the oldest unknown row's anniversary: "The year due %{date} isn't worked out yet, so later years wait for it." This happens when an unknown year's cause is fixed in Sure, and when a row saved before the record existed sits before a paid year.
+**The case with none of the seven.** While an `unknown` row still holds the years after it back, no provisional year is listed (Completed years). If the running cycle has then completed with an amount due, no year leads, so the state is `incomplete`, and its one blocker is `earlier_year_unknown`, dated with the anniversary of the oldest unknown row that still holds them back: "The year due %{date} isn't worked out yet, so later years wait for it." This happens when an unknown year's cause is fixed in Sure, and when a row saved before the record existed sits before a paid year.
+
+**Nisab reached on a lost anniversary.** On the anniversary of the latest year recorded with nothing due, the walk has no day to look at for a start. When today's net is known and at or above nisab, it gives the one gap `nisab_on_lost_anniversary`, dated the next day: "Your last hawl year ended today with nothing due. A new start can be found from %{date}." So the state is `incomplete`, that gap is the blocker, and `amount_to_nisab` is nil, where the card used to say "below nisab" with a negative amount. The gap belongs to the hawl step, which says "No start date yet…" and lists it. The next day the start is found as usual (Completed years, The next hawl; #73).
 
 ## The headline year
 
@@ -68,7 +70,7 @@ A recorded `Zakah::Report::Year` gives three of these from its own record: `madh
 | `reset` | Your hawl started again | The drop, then: the date found again; or below nisab today; or that the date can't be found, with "Above nisab since at least" when known | Confirm this date when a date was found; the start-date form when none can be |
 | `incomplete` | `blocker`'s message | "N more to review", the rest of `blockers`, as text | The blocker's way out (below) |
 
-Confirm this date sends `PATCH /zakah/hawl` with the date found and `meaning` `new_hawl`. It is on the card only: the hawl step keeps the date found, its anniversary and the link to the start-date form, and has no button of its own, so the card's rules for Confirm are written once.
+Confirm this date sends `PATCH /zakah/hawl` with the date found and `meaning` from `Zakah::Report#confirm_meaning`: `new_hawl`, or `correct` when the date found is on or before the latest recorded anniversary, which shows the correction's preview first. It is on the card only: the hawl step keeps the date found, its anniversary and the link to the start-date form, and has no button of its own, so the card's rules for Confirm are written once.
 
 While prices import and the blocker is a missing metal price, the card shows the preparing pill and message instead, with no action and no count. The state is still `incomplete`.
 
@@ -83,7 +85,11 @@ While prices import and the blocker is a missing metal price, the card shows the
 | `hawl_history_limit`, `hawl_day_unknown`, `missing_anniversary`, `outside_calendar_range` | Confirm your hawl start date: the start-date form, in the modal |
 | `missing_asset_kind`, `unclassified_asset` | Choose a kind: the accounts form, in the modal |
 | `before_history`, `no_balance_history`, `missing_fx_rate`, `negative_cash`, `unsupported_currency` | View account: Sure's page for the account |
-| `missing_metal_quote`, `missing_amount`, `earlier_year_unknown`, and any other | None: nothing the user does brings a price or a missing amount, and an earlier unknown year waits for Recalculate (Journey's Batch 3) |
+| `earlier_year_unknown` | Recalculate on that year, its dialog in the modal, when Recalculate is offered on it; else a paid year follows it, and it is Confirm your hawl start date: a start confirmed after the unknown year frees the cycle (Journey's D12) |
+| `nisab_on_lost_anniversary` | Recalculate on the year that ended today, the day before the gap's date, in the modal. It is always offered there: that year is unpaid and no row follows it |
+| `missing_metal_quote`, `missing_amount`, and any other | None: nothing the user does brings a price or a missing amount |
+
+The two Recalculate ways out need the year the blocker names, which `zakah_gap_action` takes as `year:`. The card gives it `Zakah::Report#blocker_year`: the year in `years` dated with the blocker for `earlier_year_unknown`, or the day before it for `nisab_on_lost_anniversary`. Whether Recalculate is offered is that year's `recalculable?` (Completed years, #73). The step's list of reasons gives no year, so it offers neither Recalculate.
 
 The two forms' links also end their own steps, so the debts step and the hawl step can show the same link twice: once under the reason, once as the step's own.
 

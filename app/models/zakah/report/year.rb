@@ -6,17 +6,18 @@
 # outcome is :due, :nothing_due or :unknown; due is Money, or nil unless due;
 # record is the row's record Hash, nil when provisional; currency is the one
 # the record's amounts are in; created_at is when the row was written, nil
-# when provisional; headline is whether the year is in its headline time.
+# when provisional; headline is whether the year is in its headline time;
+# recalculable is whether Recalculate is offered on it.
 Zakah::Report::Year = Data.define(:anniversary_on, :start_on, :outcome, :due, :paid_on, :record, :currency, :provisional,
-                                  :created_at, :headline) do
-  def initialize(created_at: nil, headline: false, **) = super
+                                  :created_at, :headline, :recalculable) do
+  def initialize(created_at: nil, headline: false, recalculable: false, **) = super
 
-  # headline: whether the row is in its headline time, which the reader
-  # works out (Zakah::Report).
-  def self.recorded(row, headline: false)
+  # headline: whether the row is in its headline time; recalculable: whether
+  # Recalculate is offered on it. The reader works both out (Zakah::Report).
+  def self.recorded(row, headline: false, recalculable: false)
     new(anniversary_on: row.anniversary_on, start_on: row.start_on, outcome: row.outcome.to_sym, due: row.due,
         paid_on: row.paid_on, record: row.record, currency: row.currency, provisional: false,
-        created_at: row.created_at, headline: headline)
+        created_at: row.created_at, headline: headline, recalculable: recalculable)
   end
 
   def provisional? = provisional
@@ -27,6 +28,10 @@ Zakah::Report::Year = Data.define(:anniversary_on, :start_on, :outcome, :due, :p
   def headline? = headline
 
   def paid? = paid_on.present?
+
+  # Whether Recalculate is offered on it: a recorded year, unpaid, with no
+  # paid year after it (docs/design-zakah/completed-years.md).
+  def recalculable? = recalculable
 
   # The madhab's name, the number of accounts counted and the names of the
   # accounts left out, as its record holds them; nil without a record.

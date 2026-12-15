@@ -1,5 +1,8 @@
 # Imports the metal and FX history the Zakah page needs (Zakah::PriceHistory).
+# Queued at once, not after the transaction commits (docs/adr-zakah/ADR-0020).
 class Zakah::PriceHistoryImportJob < ApplicationJob
+  self.enqueue_after_transaction_commit = false
+
   queue_as :low_priority
 
   def perform(family, imports, token)

@@ -1,0 +1,37 @@
+<%# Recalculate's preview, as Zakah::YearRecorder gives it: the lines, one message, or why it waits. Its dialog has a new id on each render (docs/design-zakah/completed-years.md). %>
+<% kind = zakah_recalculation_kind(@preview) if @preview.is_a?(Zakah::YearRecorder::Preview) %>
+<%= render DS::Dialog.new(disable_frame: !turbo_frame_request?, id: zakah_dialog_id("recalculation")) do |dialog| %>
+  <% dialog.with_header(title: t(".title")) %>
+  <% dialog.with_body do %>
+    <%= styled_form_with url: zakah_year_recalculation_path(@year.anniversary_on.iso8601), data: { turbo_frame: :_top }, class: "space-y-4" do |f| %>
+      <% if @alert %>
+        <%= render DS::Alert.new(message: @alert, variant: :error) %>
+      <% end %>
+
+      <% case kind %>
+      <% when :lines %>
+        <%= render "zakah/recalculations/lines", changes: @preview.changes %>
+      <% when :same_results, :nothing_changes %>
+        <p class="text-sm text-secondary" data-zakah-recalculation-message><%= t(".#{kind}") %></p>
+      <% else %>
+        <p class="text-sm text-secondary" data-zakah-recalculation-message>
+          <% if @preview.reason == :never_asked %>
+            <%= t(".never_asked", names: @preview.accounts.map(&:name).to_sentence) %>
+          <% else %>
+            <%= t(".prices_importing") %>
+          <% end %>
+        </p>
+      <% end %>
+
+      <div class="flex justify-end gap-2">
+        <%= render DS::Button.new(text: t("shared.cancel"), type: :button, variant: :secondary, data: { action: "DS--dialog#close" }) %>
+        <% if kind.in?(%i[lines same_results]) %>
+          <%= f.hidden_field :preview_digest, value: @preview.digest %>
+          <%= render DS::Button.new(text: t(".submit"), type: :submit) %>
+        <% elsif !kind && @preview.reason == :never_asked %>
+          <%= render DS::Link.new(text: t("zakah.summary_answers.review_accounts"), href: edit_zakah_accounts_path, frame: :modal) %>
+        <% end %>
+      </div>
+    <% end %>
+  <% end %>
+<% end %>

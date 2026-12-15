@@ -161,6 +161,21 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_asks "Why did my hawl start again?"
   end
 
+  test "reset after an unknown year: Confirm corrects the date, as the date found is before that year's anniversary" do
+    seed_example_a
+    create_balance(account: accounts(:depository), date: Date.new(2025, 10, 1), balance: 100)
+    create_balance(account: accounts(:depository), date: Date.new(2025, 10, 31), balance: 10_000)
+    ZakahYear.create!(user: @user, anniversary_on: HAWL_ANNIVERSARY_ON, start_on: HAWL_START_ON, outcome: "unknown")
+
+    render_summary
+
+    assert_select "[data-zakah-summary=reset] [data-zakah-actions]" do
+      assert_select "form[action=?] button", zakah_hawl_path, text: "Confirm this date"
+      assert_select "form input[name='zakah_setting[hawl_start_on]'][value='2025-10-31']"
+      assert_select "form input[name='meaning'][value='correct']"
+    end
+  end
+
   test "a reset with an account never asked about says so first, with Review accounts and no Confirm until it is answered" do
     seed_example_j
     savings = Account.create!(family: @user.family, owner: @user, name: "New savings", balance: 0, currency: "USD",
@@ -279,7 +294,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[data-zakah-actions]", count: 0
   end
 
-  test "incomplete: an earlier unknown year holds the cycle back, with no action and no popover though its result is due" do
+  test "incomplete: an earlier unknown year holds the cycle back, with Recalculate on it and no popover though its result is due" do
     travel_to_family_day(@user, HAWL_TODAY)
     seed_checking_balances(@user, Date.new(2026, 3, 19) => 10_000)
     seed_metal_quotes(Date.new(2022, 5, 27), Date.new(2023, 5, 22))
@@ -292,8 +307,24 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     render_summary
 
     assert_card :incomplete, headline: "The year due 2023-05-22 isn't worked out yet, so later years wait for it."
-    assert_select "[data-zakah-actions], [data-zakah-more], button[aria-haspopup=dialog]", count: 0
+    assert_select "[data-zakah-actions] a[href=?][data-turbo-frame=modal]", new_zakah_year_recalculation_path("2023-05-22"),
+                  text: "Recalculate", count: 1
+    assert_select "[data-zakah-more], button[aria-haspopup=dialog]", count: 0
     assert_equal [], other_years
+  end
+
+  test "incomplete: an earlier unknown year with a paid year after it offers the start-date form" do
+    seed_example_a(today: Date.new(2027, 6, 7))
+    @user.zakah_years.create!(anniversary_on: HAWL_START_ON, outcome: "unknown")
+    @user.zakah_years.create!(anniversary_on: HAWL_ANNIVERSARY_ON, outcome: "due", due_amount: 500, currency: "USD",
+                              paid_on: HAWL_TODAY)
+
+    render_summary
+
+    assert_card :incomplete, headline: "The year due 2025-06-26 isn't worked out yet, so later years wait for it."
+    assert_select "[data-zakah-actions] a[href=?][data-turbo-frame=modal]", edit_zakah_hawl_path,
+                  text: "Confirm your hawl start date", count: 1
+    assert_select "[data-zakah-actions] a", text: "Recalculate", count: 0
   end
 
   test "while prices import and a price is missing, the card says the history is downloading" do

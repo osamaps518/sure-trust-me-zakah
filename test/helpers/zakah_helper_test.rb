@@ -31,10 +31,25 @@ class ZakahHelperTest < ActionView::TestCase
     end
   end
 
-  test "a missing price, a missing amount and an earlier unknown year have no way out, and other reasons keep theirs" do
+  test "an earlier unknown year's way out is Recalculate where it is offered on that year, else the start-date form" do
+    gap = Zakah::Gap.new(reason: :earlier_year_unknown, on: Date.new(2023, 5, 22))
+
+    assert_equal({ text: "Recalculate", href: new_zakah_year_recalculation_path("2023-05-22"), frame: :modal },
+                 zakah_gap_action(gap, year: report_year(Date.new(2023, 5, 22), recalculable: true)))
+    assert_equal({ text: "Confirm your hawl start date", href: edit_zakah_hawl_path, frame: :modal },
+                 zakah_gap_action(gap, year: report_year(Date.new(2023, 5, 22), recalculable: false)))
+  end
+
+  test "nisab reached on a lost anniversary: Recalculate on the year that ended the day before" do
+    gap = Zakah::Gap.new(reason: :nisab_on_lost_anniversary, on: Date.new(2026, 6, 17))
+
+    assert_equal({ text: "Recalculate", href: new_zakah_year_recalculation_path("2026-06-16"), frame: :modal },
+                 zakah_gap_action(gap, year: report_year(Date.new(2026, 6, 16), recalculable: true)))
+  end
+
+  test "a missing price and a missing amount have no way out, and other reasons keep theirs" do
     assert_nil zakah_gap_action(Zakah::Gap.new(reason: :missing_metal_quote, subject: :gold))
     assert_nil zakah_gap_action(Zakah::Gap.new(reason: :missing_amount, subject: :zakatable_total))
-    assert_nil zakah_gap_action(Zakah::Gap.new(reason: :earlier_year_unknown, on: Date.new(2023, 5, 22)))
     assert_equal({ text: "Choose a kind", href: edit_zakah_accounts_path, frame: :modal },
                  zakah_gap_action(Zakah::Gap.new(reason: :missing_asset_kind, subject: accounts(:investment))))
     assert_equal({ text: "View account", href: account_path(accounts(:depository)), frame: :_top },
@@ -212,5 +227,10 @@ class ZakahHelperTest < ActionView::TestCase
       zakah_gap_groups(breakdown: breakdown, net: figures, nisab: OpenStruct.new(gaps: nisab),
                        comparison: OpenStruct.new(gaps: comparison), hawl: OpenStruct.new(gaps: hawl),
                        history: OpenStruct.new(gaps: history), result: OpenStruct.new(gaps: result), preparing_prices: preparing_prices)
+    end
+
+    def report_year(anniversary_on, recalculable:)
+      Zakah::Report::Year.new(anniversary_on: anniversary_on, start_on: nil, outcome: :unknown, due: nil, paid_on: nil,
+                              record: {}, currency: "USD", provisional: false, recalculable: recalculable)
     end
 end

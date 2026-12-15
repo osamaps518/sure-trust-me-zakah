@@ -248,7 +248,7 @@ These are the project's decisions.
 - **Cost 4:** Recalculate can turn a known amount into an unknown one. An account ticked since, whose history in Sure starts after the anniversary from a balance and not from a recorded zero, has no known value that day (`app/models/zakah/net_wealth.rb:226-237`), and a year with an unknown amount can't be marked paid (`app/models/zakah_year.rb:30-34`). The app can't tell a new account from an old one entered late, and its rule is never to assume zero (ADR-0004). The user sees that result before it replaces the old one.
 - **Confirmed by:** `journey.md`, Batch 1: AC1, AC3, AC4, AC8 and AC10 from the user's side; AC19 to AC21 for a year with nothing due; AC22 to AC31 for the service; AC32 to AC35 for the report and the job; AC39 to AC42 for paying. Recalculate and the start-date form: `journey.md`, Batch 3, drafted and not agreed yet: AC100 to AC110 from the user's side, AC111 to AC139 for the parts.
 - **Revisit when:** there is time left in this round for per-year accounts, or a year has to be corrected after it is paid.
-- **Built:** PR #50 (#38, #39, #40, #41), except Recalculate and the start-date form, which are Batch 3's.
+- **Built:** PR #50 (#38, #39, #40, #41). PR #73 (#66, #67, #68, #69, #70), Recalculate and the start-date form.
 
 ## Contracts
 

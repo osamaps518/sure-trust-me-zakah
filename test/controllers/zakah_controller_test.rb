@@ -447,7 +447,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
       assert_select "[data-zakah-valued-on]", text: "Valued on 17.06.2026"
     end
 
-    patch zakah_hawl_path, params: { zakah_setting: { hawl_start_on: "2025-06-26" } }
+    patch zakah_hawl_path, params: { zakah_setting: { hawl_start_on: "2025-06-26" }, meaning: "new_hawl" }
     follow_redirect!
 
     # The confirmed hawl is already complete. The page saves no year, so the
@@ -671,6 +671,46 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_equal :incomplete, result[:state]
     assert_equal message, result[:gaps].first
     assert_not result.key?(:amount_to_nisab)
+  end
+
+  test "nisab reached on the anniversary of a year with nothing due: the card and the tool say a start can be found tomorrow" do
+    enable_zakah_for_walk(HAWL_ANNIVERSARY_ON)
+    seed_checking_balances(@user, HAWL_START_ON - 1 => 400, HAWL_START_ON => 1000, HAWL_START_ON + 3 => 1200,
+                                  HAWL_ANNIVERSARY_ON => 400)
+    seed_metal_quotes(HAWL_START_ON - 7, HAWL_ANNIVERSARY_ON + 1)
+    ZakahSetting.create!(user: @user, hawl_start_on: HAWL_START_ON, hawl_confirmed_at: Time.current, madhab: "hanafi")
+    answer_other_accounts
+    get zakah_path
+    perform_enqueued_jobs(only: Zakah::RecordYearsJob)
+    assert_equal [ HAWL_ANNIVERSARY_ON, "nothing_due" ], ZakahYear.sole.values_at(:anniversary_on, :outcome)
+
+    get zakah_path
+
+    assert_select "[data-zakah-summary=below_nisab] [data-zakah-headline]", text: "$195.00 below nisab"
+
+    accounts(:depository).balances.find_by!(date: HAWL_ANNIVERSARY_ON).update!(balance: 1000, cash_balance: 1000,
+                                                                               start_cash_balance: 1000)
+    get zakah_path
+    result = Assistant::Function::GetZakah.new(@user).call
+    report = Zakah::Report.new(@user)
+
+    assert_equal [ [ :nisab_on_lost_anniversary, HAWL_ANNIVERSARY_ON + 1 ] ], report.blockers.map { |gap| [ gap.reason, gap.on ] }
+    assert_nil report.amount_to_nisab
+    assert_select "[data-zakah-summary=incomplete]" do
+      assert_select "[data-zakah-headline]",
+                    text: "Your last hawl year ended today with nothing due. A new start can be found from 17.06.2026."
+      assert_select "[data-zakah-actions] a[href=?][data-turbo-frame=modal]", new_zakah_year_recalculation_path("2026-06-16"),
+                    text: "Recalculate"
+    end
+    assert_equal :incomplete, result[:state]
+    assert_equal I18n.t("zakah.gaps.nisab_on_lost_anniversary", date: "2026-06-17"), result[:gaps].first
+    assert_not result.key?(:amount_to_nisab)
+
+    travel_to_family_day(@user, HAWL_ANNIVERSARY_ON + 1)
+    sign_in @user
+    get zakah_path
+
+    assert_select "[data-zakah-summary=start_found] [data-zakah-headline]", text: /\AYou reached nisab on 17\.06\.2026/
   end
 
   test "a reset says what happened and confirms the date found; a drop into a new account waits for its answer" do

@@ -152,6 +152,38 @@ class Zakah::HawlViewTest < ActionView::TestCase
     assert_select_in html, "details[open], [data-zakah-gaps], [data-zakah-inherited-gaps]", count: 0
   end
 
+  test "the start-date form asks for the start of the current zakah year, and no question before a date is sent" do
+    @setting = ZakahSetting.new(user: @user)
+    @removable = true
+
+    html = render(template: "zakah/hawl/edit")
+
+    assert_select_in html, "label[for=zakah_setting_hawl_start_on]", text: "Start of your current zakah year"
+    assert_includes html, "The day your current hawl began. Zakah is due one Hijri year later."
+    assert_select_in html, "p#zakah_setting_hawl_start_on_help_text", text: "Leave it empty to remove your date."
+    assert_select_in html, "fieldset, input[type=radio]", count: 0
+  end
+
+  test "the question has three answers, each saying what it does" do
+    @setting = ZakahSetting.new(user: @user, hawl_start_on: Date.new(2022, 6, 1))
+    @latest_anniversary = Date.new(2026, 4, 19)
+
+    html = render(template: "zakah/hawl/edit")
+
+    assert_select_in html, "fieldset legend", text: "What does this date mean for the zakah years that have already ended?"
+    { "already_paid" => [ "I already paid those years",
+                          "Your zakah year starts on 19.04.2026, its latest anniversary. Nothing earlier is recorded." ],
+      "correct" => [ "Correct my original date", "See which years change before anything is saved." ],
+      "new_hawl" => [ "Start a new hawl", "Your recorded years stay as they are." ] }.each do |meaning, (label, description)|
+      assert_select_in html, "label[data-zakah-meaning=#{meaning}]" do
+        assert_select "input[type=radio][name=meaning][value=#{meaning}]"
+        assert_select "div", text: label
+        assert_select "div", text: description
+      end
+    end
+    assert_select_in html, "p#zakah_setting_hawl_start_on_help_text", count: 0
+  end
+
   private
     def render_hawl(hawl, history: nil)
       breakdown = hawl.valuation_breakdown
