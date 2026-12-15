@@ -35,6 +35,15 @@ class Zakah::HistoryViewTest < ActionView::TestCase
     assert_select "span", text: "Not recorded yet", count: 0
   end
 
+  test "a due year's amount is on the line of its date, after it" do
+    render_history(recorded("due", due_amount: 500))
+
+    assert_select "[data-zakah-year=due] div.flex.flex-wrap > p + p.font-medium.text-primary.tabular-nums.privacy-sensitive" do |amounts|
+      assert_equal [ "$500.00" ], amounts.map(&:text)
+      assert_equal "Due 16.06.2026 (1 Muharram 1448 AH) $500.00", amounts.first.parent.text.squish
+    end
+  end
+
   test "a provisional year says it is not recorded yet, with its button and no record line" do
     year = Zakah::Report::Year.new(anniversary_on: HAWL_ANNIVERSARY_ON, start_on: HAWL_START_ON, outcome: :due,
                                    due: Money.new(500, "USD"), paid_on: nil, record: nil, currency: "USD", provisional: true)
@@ -123,7 +132,7 @@ class Zakah::HistoryViewTest < ActionView::TestCase
     assert_select "[data-zakah-anniversary='2024-07-07'] a", text: "Recalculate", count: 0
   end
 
-  test "example G: an unknown year's reason, then Fixed this in Sure? and Recalculate" do
+  test "example G: an unknown year's reason, then Fixed this? and Recalculate" do
     @user.zakah_years.create!(anniversary_on: Date.new(2023, 5, 22), start_on: Date.new(2022, 6, 1), outcome: "unknown",
                               currency: "USD", record: unknown_record)
 
@@ -132,12 +141,39 @@ class Zakah::HistoryViewTest < ActionView::TestCase
     assert_select "[data-zakah-anniversary='2023-05-22']" do
       assert_select "[data-zakah-year-reason-line]" do |lines|
         assert_equal "Checking Account: its balance history starts on 19.03.2026, and not from a recorded zero, " \
-                     "so the days before are unknown. Fixed this in Sure? Recalculate", lines.first.text.squish
+                     "so the days before are unknown. Fixed this? Recalculate", lines.first.text.squish
       end
       assert_select "[data-zakah-year-reason-line] a[href=?][data-turbo-frame=modal]", new_zakah_year_recalculation_path("2023-05-22"),
                     text: "Recalculate"
       assert_select "a", text: "Recalculate", count: 1
     end
+  end
+
+  test "the unchecked days show on a year worked out with nothing due, and not on an unknown year" do
+    days = { "days" => { "total" => 355, "unchecked" => 265 } }
+
+    render_history(recorded("nothing_due", record: days), recorded("unknown", on: Date.new(2023, 5, 22), record: unknown_record.merge(days)))
+
+    assert_select "[data-zakah-year=nothing_due] [data-zakah-unchecked-days]", text: "265 of 355 days couldn't be checked."
+    assert_select "[data-zakah-year=unknown]" do
+      assert_select "[data-zakah-year-reason]", count: 1
+      assert_select "[data-zakah-unchecked-days]", count: 0
+    end
+  end
+
+  test "a completed year that can't be worked out says so alone, not that it isn't recorded yet" do
+    seed_anniversary_example(@user)
+    @user.accessible_accounts.visible.where.not(id: accounts(:depository).id).find_each do |account|
+      ZakahAccountSetting.create!(user: @user, account: account, included: account.accountable_type == "Crypto")
+    end
+    ZakahSetting.create!(user: @user, hawl_start_on: HAWL_START_ON, hawl_confirmed_at: Time.current)
+    year = Zakah::Report.new(@user).years.sole
+    assert year.provisional?
+
+    render_history(year)
+
+    assert_select "[data-zakah-year=unknown] span", text: "Not worked out yet"
+    assert_select "span", text: "Not recorded yet", count: 0
   end
 
   test "an unknown year with a paid year after it shows its reason alone, and one with no record neither" do

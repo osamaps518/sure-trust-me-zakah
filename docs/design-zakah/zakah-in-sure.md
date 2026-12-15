@@ -55,6 +55,14 @@ Locally it also reads files git ignores under its folders, such as `docs/superpo
 
 A pull request that adds, removes or moves a seam changes `SEAMS` in the test and the table above in the same commit, and the reviewer reads the changed lines. A file renamed shows as two lines in the failure: the old path pinned with none found, and the new one not listed.
 
+## A fix in Sure that isn't a seam
+
+`app/controllers/pwa_controller.rb` has one line that changes Sure for everyone, with zakah on or off: its two responses, `/service-worker` and `/manifest`, no longer send the session cookie back. It doesn't mention zakah, so it isn't in `SEAMS` and no number moves. It is an exception to [ADR-0012](../adr-zakah/ADR-0012-a-seam-stays-in-sures-file-when-it-follows-sures-own-pattern-and-a-test-pins-the-list.md), for [issue 92](https://github.com/osamaps518/sure-trust-me-zakah/issues/92).
+
+- **The bug.** Sure keeps the session in a cookie, and almost every response sends it back as it was when that request started. Login empties it, and the first page puts the token its forms need in it. A request that starts before that page has answered, and answers after it, puts back a cookie without the token. The page's forms are then refused with a 422 until it is reloaded. The browser's check for a new service worker is such a request.
+- **What the line closes.** The service worker's request only. Neither response needs the session, so nothing is lost. `test/controllers/pwa_controller_test.rb` checks that neither sets the cookie.
+- **What stays open.** Every other request still sends its cookie back. One that starts before the first page has answered, from another open tab for example, can still cause the same 422. `/release_highlight` can spread a lost token to the next page: the first click asks for it, at the same time as the page that click opens. It is asked for by a page that has already answered, so it does no harm while the cookie still holds that page's token. The bug is less likely, not gone, and the fix hasn't been replayed in a browser.
+
 ## The rules zakah copies from Sure
 
 Each guard asks Sure's code and zakah's copy the same question on the same data, in the same test, and asserts that they agree and give the values the criteria give (`journey.md`, Batch 4). No rate or price provider is configured, so Sure answers from stored rates and prices alone. The guards for rules 1 and 6 call Sure's public methods directly. Those for rules 2, 3, 4, 5 and 7 (AC54 to AC59) run a whole sync first, then read Sure's public methods and the rows its sync wrote. The pension guard reads `Investment::SUBTYPES` directly. So a guard fails when Sure changes the rule, and its message shows what Sure now answers. Why: [ADR-0013](../adr-zakah/ADR-0013-zakahs-reads-of-sures-internals-stay-where-they-are-and-each-rule-it-copies-has-a-guard-test.md).

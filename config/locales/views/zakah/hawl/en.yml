@@ -4,6 +4,7 @@ en:
     hawl:
       below_today: Your wealth is below nisab today. There is no current hawl start date.
       below_today_short: Below nisab today
+      change_form: Change your start date
       choose_other_date: Use a different date
       completed_on: Hawl completed on %{date}.
       completes_on: Hawl completes on %{date}.
@@ -43,7 +44,7 @@ en:
       open_form: Confirm your hawl start date
       proposed_anniversary: With this start date, your hawl anniversary is %{date}.
       reset: Your start date of %{start} no longer counts. On %{date}, your net wealth was %{net}, below the nisab of %{nisab}.
-      restart: A new hawl starts when your wealth reaches nisab again. If this history is wrong, correct the account’s balance history in Sure.
+      restart: A new hawl starts when your wealth reaches nisab again.
       restarted_start_on: Your hawl restarted on
       since_at_least: Above nisab since at least %{date}.
       start_on: Your start date
@@ -53,3 +54,4 @@ en:
         corrected: Hawl start date corrected.
         removed: Hawl start date removed.
         saved: Hawl start date saved.
+      wrong_history: If this history is wrong, correct the account’s balance history in Sure.

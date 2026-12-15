@@ -21,4 +21,16 @@ class PwaControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal "application/javascript", response.media_type
   end
+
+  test "the service worker and the manifest leave a signed-in user's session cookie alone" do
+    sign_in users(:family_admin)
+    assert cookies[Sure::SESSION_COOKIE_KEY].present?
+
+    %w[/service-worker /manifest].each do |path|
+      get path
+
+      assert_response :success
+      assert_not_includes response.cookies.keys, Sure::SESSION_COOKIE_KEY, path
+    end
+  end
 end

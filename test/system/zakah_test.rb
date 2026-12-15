@@ -69,7 +69,7 @@ class ZakahTest < ApplicationSystemTestCase
     find("#zakah-step-hawl > summary").send_keys(:enter)
     assert_selector "details#zakah-step-hawl[open] [data-zakah-hawl=start] dd", text: "26.06.2025 (1 Muharram 1447 AH)"
     assert_selector "[data-zakah-history] [data-zakah-year=due]", text: I18n.t("zakah.history.not_recorded")
-    within("[data-zakah-step=hawl]") { click_link I18n.t("zakah.hawl.open_form") }
+    within("[data-zakah-step=hawl]") { click_link I18n.t("zakah.hawl.change_form") }
     within("dialog[open]") do
       field = find("input[type=date][name='zakah_setting[hawl_start_on]']")
       execute_script("arguments[0].value = arguments[1]", field, HAWL_TODAY.iso8601)
@@ -175,6 +175,63 @@ class ZakahTest < ApplicationSystemTestCase
     end
   end
 
+  test "closing Recalculate's Nothing changes shows a year worked out after the page was opened" do
+    seed_example_a(HAWL_TODAY)
+    Zakah::YearRecorder.new(@user).record_pending
+    year = @user.zakah_years.sole
+    worked_out = year.slice(:outcome, :due_amount)
+    year.update!(outcome: "unknown", due_amount: nil)
+    sign_in @user
+    visit zakah_path
+    assert_selector "[data-zakah-history] [data-zakah-year=unknown]"
+
+    year.update!(worked_out)
+    within("[data-zakah-history] [data-zakah-year]") { click_link "Recalculate" }
+    within("dialog[open]") do
+      assert_text "Nothing changes."
+      click_button I18n.t("shared.cancel")
+    end
+
+    assert_selector "[data-zakah-history] [data-zakah-year=due] p.tabular-nums", text: "$500.00"
+    assert_no_selector "dialog[open]"
+  end
+
+  test "Escape closes Recalculate's Nothing changes with a fresh page too" do
+    seed_example_a(HAWL_TODAY)
+    Zakah::YearRecorder.new(@user).record_pending
+    sign_in @user
+    visit zakah_path
+
+    within("[data-zakah-history] [data-zakah-year=due]") { click_link "Recalculate" }
+    within("dialog[open]") { assert_text "Nothing changes." }
+    @user.zakah_years.sole.mark_paid(on: HAWL_TODAY)
+    find("dialog[open] button", text: I18n.t("shared.cancel")).send_keys(:escape)
+
+    assert_selector "[data-zakah-history] [data-zakah-year=paid]"
+    assert_no_selector "dialog[open]"
+  end
+
+  test "Mark as paid shows its refusal in the open dialog each time a date after today is sent" do
+    seed_example_a(HAWL_TODAY)
+    Zakah::YearRecorder.new(@user).record_pending
+    sign_in @user
+    visit zakah_path
+
+    within("[data-zakah-history] [data-zakah-year][data-zakah-anniversary='2026-06-16']") { click_link "Mark as paid" }
+
+    [ HAWL_TODAY + 1, HAWL_TODAY + 2 ].each do |paid_on|
+      within("dialog[open]") do
+        field = find("input[type=date][name=paid_on]")
+        execute_script("arguments[0].removeAttribute('max'); arguments[0].value = arguments[1]", field, paid_on.iso8601)
+        click_button "Mark as paid"
+      end
+
+      assert_selector "dialog[open] input[name=paid_on][value='#{paid_on.iso8601}']"
+      within("dialog[open]") { assert_text "The date paid can't be after today." }
+    end
+    assert_nil @user.zakah_years.sole.paid_on
+  end
+
   test "a missing kind opens its step and can be repaired in the accounts form" do
     enable_zakah
     account = accounts(:investment)
@@ -193,6 +250,7 @@ class ZakahTest < ApplicationSystemTestCase
 
   test "each feature form opens in the modal from its step" do
     enable_zakah
+    ZakahAccountSetting.create!(user: @user, account: accounts(:vehicle), included: true)
     sign_in @user
     visit zakah_path
 
@@ -210,6 +268,23 @@ class ZakahTest < ApplicationSystemTestCase
       end
       assert_no_selector "dialog[open]"
     end
+  end
+
+  test "on a wide page the four steps after Assets sit two by two, and on a phone all five are stacked" do
+    enable_zakah
+    @user.update!(show_sidebar: false, show_ai_sidebar: false)
+    sign_in @user
+    visit zakah_path
+
+    assert_equal STEPS, rendered_steps
+    assets, total, debts, nisab, hawl = step_boxes
+    assert_in_delta assets["width"], debts["right"] - total["left"], 1
+    assert_equal [ total["top"], nisab["top"] ], [ debts["top"], hawl["top"] ]
+    assert_operator debts["left"], :>, total["right"]
+    assert_operator nisab["top"], :>, total["bottom"]
+
+    resize_to_phone
+    step_boxes.each_cons(2) { |above, below| assert_operator below["top"], :>=, above["bottom"] }
   end
 
   test "choosing Hanafi in Start from checks its three choices, and saving stores Hanafi" do
@@ -248,7 +323,7 @@ class ZakahTest < ApplicationSystemTestCase
     end
     assert_no_selector "dialog[open]"
 
-    within("[data-zakah-step=debts]") { click_link I18n.t("zakah.debts.open_form") }
+    visit edit_zakah_debts_path
     within("dialog[open]") do
       assert_text I18n.t("zakah.debts.edit.title")
       click_link I18n.t("zakah.debts.accounts_link")
@@ -301,12 +376,84 @@ class ZakahTest < ApplicationSystemTestCase
     assert_card_fits_the_phone
   end
 
+  test "an older unpaid year's line jumps to its row in the history, where closing Recalculate's Nothing changes still reloads" do
+    seed_example_a(Date.new(2027, 6, 7))
+    Zakah::YearRecorder.new(@user).record_pending
+    sign_in_on_phone
+    visit zakah_path
+
+    row = "[data-zakah-history] [data-zakah-anniversary='2026-06-16']"
+    assert_selector row
+    assert_not on_screen?(row)
+    within("[data-zakah-other-year='2026-06-16']") { click_link "See in zakah history" }
+    wait_until { on_screen?(row) }
+    assert on_screen?(row)
+
+    within(row) { click_link "Recalculate" }
+    within("dialog[open]") do
+      assert_text "Nothing changes."
+      @user.zakah_years.find_by!(anniversary_on: HAWL_ANNIVERSARY_ON).mark_paid(on: Date.new(2027, 6, 7))
+      click_button I18n.t("shared.cancel")
+    end
+    assert_selector "#{row}[data-zakah-year=paid]"
+  end
+
+  test "See them opens the accounts left out, and closing Recalculate's Nothing changes still reloads" do
+    seed_example_a(HAWL_TODAY)
+    %w[Coins Ether Litecoin].each do |name|
+      ZakahAccountSetting.create!(user: @user, account: create_crypto_account(name), included: false)
+    end
+    Zakah::YearRecorder.new(@user).record_pending
+    sign_in @user
+    visit zakah_path
+
+    assert_no_selector "details#zakah-step-assets[open]"
+    click_link "See them"
+    assert_selector "details#zakah-step-assets[open] [data-zakah-left-out]"
+
+    within("[data-zakah-history] [data-zakah-year=due]") { click_link "Recalculate" }
+    within("dialog[open]") do
+      assert_text "Nothing changes."
+      @user.zakah_years.sole.mark_paid(on: HAWL_TODAY)
+      click_button I18n.t("shared.cancel")
+    end
+    assert_selector "[data-zakah-history] [data-zakah-year=paid]"
+  end
+
+  test "Confirm this date sits beside a reset's facts, and under them on a phone" do
+    seed_example_j_moved
+    create_balance(account: accounts(:depository), date: Date.new(2025, 10, 31), balance: 10_000)
+    ZakahAccountSetting.create!(user: @user, account: Account.find_by!(name: "New savings"), included: false)
+    sign_in @user
+    visit zakah_path
+
+    assert_selector "[data-zakah-summary=reset] [data-zakah-reset-facts] [data-zakah-stat]", count: 3
+    facts, actions = boxes("reset-facts", "actions")
+    assert_operator actions["left"], :>=, facts["right"]
+    assert_operator actions["top"], :<, facts["bottom"]
+
+    resize_to_phone
+    facts, actions = boxes("reset-facts", "actions")
+    assert_operator actions["top"], :>=, facts["bottom"]
+    assert_card_fits_the_phone
+  end
+
   test "on a phone, the card with the longest text, a reset with an account never asked about, is no wider than the screen" do
     seed_example_j_moved
     sign_in_on_phone
     visit zakah_path
 
-    assert_selector "[data-zakah-summary=reset] [data-zakah-reset-never-asked]"
+    assert_selector "[data-zakah-summary=reset] [data-zakah-answer=never_asked]"
+    assert_card_fits_the_phone
+  end
+
+  test "on a phone, the warning about a new account with a long unbroken name is no wider than the screen" do
+    seed_example_a(HAWL_TODAY)
+    create_crypto_account("0x71C7656EC7ab88b098defB751B7401B5f6d8976F")
+    sign_in_on_phone
+    visit zakah_path
+
+    assert_selector "[data-zakah-answer=never_asked]"
     assert_card_fits_the_phone
   end
 
@@ -322,9 +469,13 @@ class ZakahTest < ApplicationSystemTestCase
   end
 
   private
-    # Signs in, then sizes the viewport, not the window, to the phone: the window's frame takes some of its height.
     def sign_in_on_phone
       sign_in @user
+      resize_to_phone
+    end
+
+    # Sizes the viewport, not the window, to the phone: the window's frame takes some of its height.
+    def resize_to_phone
       page.current_window.resize_to(*PHONE)
       viewport = page.evaluate_script("[window.innerWidth, window.innerHeight]")
       window = page.current_window.size
@@ -335,6 +486,28 @@ class ZakahTest < ApplicationSystemTestCase
     def open_drawer
       find("[data-action='app-layout#openMobileSidebar']").click
       assert_selector "#{DRAWER} [data-testid=account-sidebar-tabs]"
+    end
+
+    # Whether the middle of an element's first line is in view with nothing over it.
+    def on_screen?(selector)
+      page.evaluate_script(<<~JS)
+        (() => {
+          const line = document.querySelector(#{"#{selector} p".to_json}), box = line.getBoundingClientRect();
+          return line.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+        })()
+      JS
+    end
+
+    # Where each step sits on the screen, in order.
+    def step_boxes
+      page.evaluate_script("[...document.querySelectorAll('[data-zakah-step]')].map((step) => step.getBoundingClientRect().toJSON())")
+    end
+
+    # Where the card's parts sit on the screen, each named by its data-zakah- hook.
+    def boxes(*names)
+      page.evaluate_script(<<~JS)
+        #{names.to_json}.map((name) => document.querySelector(`[data-zakah-${name}]`).getBoundingClientRect().toJSON())
+      JS
     end
 
     # The card's right edge, what overflows inside it, and how far the document and #main scroll sideways.
@@ -384,6 +557,11 @@ class ZakahTest < ApplicationSystemTestCase
       enable_zakah
     end
 
+    def create_crypto_account(name)
+      Account.create!(family: @user.family, owner: @user, name: name, balance: 10, currency: "USD",
+                      accountable: Crypto.new, status: "active")
+    end
+
     def answer_other_accounts
       @user.accessible_accounts.visible.where.not(id: accounts(:depository).id).find_each do |account|
         ZakahAccountSetting.create!(user: @user, account: account, included: false)
@@ -394,7 +572,7 @@ class ZakahTest < ApplicationSystemTestCase
     # form asks what it means, answers meaning and sends it again.
     def send_start_date(date, meaning:)
       open_step("hawl")
-      within("[data-zakah-step=hawl]") { click_link I18n.t("zakah.hawl.open_form"), match: :first }
+      within("[data-zakah-step=hawl]") { click_link I18n.t("zakah.hawl.change_form") }
       within("dialog[open]") do
         execute_script("arguments[0].value = arguments[1]", find("input[type=date][name='zakah_setting[hawl_start_on]']"), date)
         click_button "Save"

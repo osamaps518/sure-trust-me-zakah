@@ -17,7 +17,7 @@ The page has a summary card at the top, then five numbered steps: **Assets**, **
 
 The madhabs differ on a few rules, so pick yours first. Sure uses the **Maliki** view until you choose.
 
-1. Click **Choose my madhab** at the top right of the page. The **Your madhab** dialog opens with the choices you follow now.
+1. Click **Change my madhab** at the top right of the page. The **Your madhab** dialog opens with the choices you follow now.
 2. In **Start from**, pick Hanafi, Maliki, Shafi'i or Hanbali. The rules below fill in with that madhab's view:
    - **Jewelry that is worn**: counted or not counted.
    - **Debts you owe**: deducted in full, deducted after surplus assets, or not deducted.
@@ -46,7 +46,7 @@ Open the **Debts** step to see what is deducted from your total. What happens de
 
 - **Hanafi and Hanbali** deduct your debts in full.
 - **Shafi'i** doesn't deduct them.
-- **Maliki** sets your debts against your **surplus** assets first. Click **Review your debts** and, for each ticked asset that isn't zakatable (your home or car, for example), say whether it is **a personal need** or **surplus to your needs**. Only the debt that surplus doesn't cover is deducted.
+- **Maliki** sets your debts against your **surplus** assets first. Click **Review your debts** and, for each ticked asset that isn't zakatable (your home or car, for example), say whether it is **a personal need** or **surplus to your needs**. Only the debt that surplus doesn't cover is deducted. The link shows only when you have ticked such an asset.
 
 Interest you owe is never deducted. If a debt includes interest, only the rest of it should count.
 

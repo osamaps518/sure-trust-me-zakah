@@ -20,6 +20,8 @@ module ZakahHelper
 
   def zakah_step_anchor(key) = "zakah-step-#{key}"
 
+  def zakah_year_anchor(anniversary_on) = "zakah-year-#{anniversary_on.iso8601}"
+
   def zakah_step_number(key) = STEP_ORDER.index(key) + 1
 
   def zakah_hawl_figure(hawl)
@@ -40,6 +42,7 @@ module ZakahHelper
     # Prefer valuation-day gaps when one subject has the same gap in older history.
     valuation_gaps = step_gaps.except(:hawl).values.flatten + breakdown.gaps + breakdown.amount_gaps.values.flatten
     hidden_reasons = preparing_prices ? zakah_preparing_gap_reasons(hawl.gaps) : []
+    hidden_reasons += %i[hawl_day_unknown] if breakdown.total_gaps.include?(Zakah::NetWealth::NO_ACCOUNTS_CHOSEN)
     visible_gaps = (valuation_gaps + step_gaps.fetch(:hawl) + result.gaps).reject { |gap| hidden_reasons.include?(gap.reason) }
     gap_key = ->(gap) { [ gap.reason, gap.subject ] }
     by_owner = visible_gaps.uniq(&gap_key).group_by { |gap| zakah_gap_owner(gap) }
@@ -138,10 +141,14 @@ module ZakahHelper
 
   def zakah_amount(money) = money ? format_money(money) : t("zakah.unknown_amount")
 
+  # The card's bar, as percents of its width: the net's fill and the nisab's
+  # mark. The bar ends at the net, or a tenth past nisab when the net is less
+  # than that. Nil without a net or a positive nisab
+  # (docs/design-zakah/the-card.md).
   def zakah_wealth_bar(net, threshold)
     return unless net && threshold&.positive?
 
-    maximum = [ net.amount, threshold.amount ].max
+    maximum = [ net.amount, threshold.amount * BigDecimal("1.1") ].max
     {
       net_percent: (net.amount / maximum * 100).clamp(0, 100).round(2).to_f,
       threshold_percent: (threshold.amount / maximum * 100).clamp(0, 100).round(2).to_f,

@@ -91,6 +91,20 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[role=progressbar]", count: 0
   end
 
+  test "net and nisab are two tiles, each a label over its amount, with the metal and the ask button under the nisab" do
+    seed_example_a
+
+    render_summary
+
+    assert_select "[data-zakah-summary] [data-zakah-stat]", count: 2 do |(net, nisab)|
+      assert_equal "Net zakatable wealth $20,000.00", net.text.squish
+      assert_select net, ".privacy-sensitive[data-zakah-summary-net]", text: "$20,000.00"
+      assert_equal "Nisab $595.00 (silver)", nisab.text.squish
+      assert_select nisab, ".privacy-sensitive[data-zakah-summary-nisab]", text: "$595.00"
+      assert_select nisab, "input[name='chat[content]'][value=?]", I18n.t("zakah.ask.nisab")
+    end
+  end
+
   test "a provisional year due explains its amount from the total, the debts and the surplus to the rate" do
     seed_example_a
     { credit_card: [ 15_000, {} ], vehicle: [ 10_000, { debt_offset: "surplus" } ] }.each do |name, (balance, answers)|
@@ -102,6 +116,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     render_summary
 
     assert_card :year_due, headline: "$375.00"
+    assert_select "button[aria-label='How this amount was calculated'] svg rect[width='16'][height='20']"
     assert_select "[data-zakah-explanation=due]" do
       assert_explanation_row :total, "$20,000.00"
       assert_explanation_row :eligible_debt, "$15,000.00"
@@ -150,9 +165,13 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     render_summary
 
     assert_card :reset, pill: "Hawl reset", headline: "Your hawl started again",
-                        text: "On 2025-10-01 (9 Rabi al-Thani 1447 AH) your net zakatable wealth fell to $200.00, below the nisab of " \
-                              "$595.00, so the year that began on 2025-06-26 (1 Muharram 1447 AH) no longer counts. It reached nisab " \
-                              "again on 2025-10-31 (9 Jumada al-Ula 1447 AH)."
+                        text: "Your wealth fell below nisab, so that year no longer counts."
+    assert_reset_facts "Fell below nisab 2025-10-01 9 Rabi al-Thani 1447 AH $200.00, nisab $595.00",
+                       "Year that no longer counts 2025-06-26 Began on 1 Muharram 1447 AH",
+                       "Reached nisab again 2025-10-31 9 Jumada al-Ula 1447 AH"
+    assert_select "[data-zakah-reset-facts] .privacy-sensitive" do |amounts|
+      assert_equal %w[$200.00 $595.00], amounts.map(&:text)
+    end
     assert_select "[data-zakah-actions]" do
       assert_select "form[action=?] button", zakah_hawl_path, text: "Confirm this date"
       assert_select "form input[name='zakah_setting[hawl_start_on]'][value='2025-10-31']"
@@ -185,13 +204,13 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     render_summary
 
     assert_select "[data-zakah-summary=reset]" do
-      assert_select "[data-zakah-reset-never-asked] + [data-zakah-text]", text: /\AOn 2025-10-01/
-      assert_select "[data-zakah-reset-never-asked]",
-                    text: "New savings was added since you chose your accounts. If money moved into it, the drop may not be real. " \
-                          "Choose for it first."
-      assert_select "[data-zakah-actions] a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "Review accounts"
-      assert_select "[data-zakah-actions] form", count: 0
-      assert_select "[data-zakah-answer=never_asked]", count: 0
+      assert_select "[data-zakah-answer=never_asked] + [data-zakah-text] + [data-zakah-reset-facts]", text: /2025-10-01.*2025-10-31/m
+      assert_select "[data-zakah-headline] + [data-zakah-answer=never_asked]", text: /\AWarning:/ do
+        assert_select "p", text: "New savings was added since you chose your accounts. If money moved into it, the drop may not be real. " \
+                                 "Choose for it first."
+        assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "Review accounts"
+      end
+      assert_select "[data-zakah-actions]", count: 0
     end
 
     [ true, false ].each do |included|
@@ -200,7 +219,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
       render_summary
 
       assert_select "[data-zakah-summary=reset]" do
-        assert_select "[data-zakah-reset-never-asked]", count: 0
+        assert_select "[data-zakah-answer=never_asked]", count: 0
         assert_select "[data-zakah-actions] form[action=?] button", zakah_hawl_path, text: "Confirm this date"
       end
     end
@@ -215,10 +234,10 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     render_summary
 
-    assert_select "[data-zakah-reset-never-asked]",
+    assert_select "[data-zakah-answer=never_asked] p",
                   text: "Gold box and New savings were added since you chose your accounts. If money moved into one of them, " \
                         "the drop may not be real. Choose for them first."
-    assert_select "[data-zakah-actions] a", text: "Review accounts"
+    assert_select "[data-zakah-answer=never_asked] a", text: "Review accounts"
   end
 
   test "a reset below nisab today waits for nisab, with no Confirm" do
@@ -226,8 +245,13 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     render_summary
 
-    assert_select "[data-zakah-summary=reset] [data-zakah-text]", text: /no longer counts\. A new hawl starts when your wealth reaches nisab again\.\z/
+    assert_card :reset, pill: "Hawl reset", headline: "Your hawl year no longer counts"
+    assert_select "[data-zakah-text]", count: 0
+    assert_reset_facts "Fell below nisab 2025-10-01 9 Rabi al-Thani 1447 AH $200.00, nisab $595.00",
+                       "That hawl year 2025-06-26 Began on 1 Muharram 1447 AH",
+                       "A new hawl starts when your wealth reaches nisab again."
     assert_select "[data-zakah-actions]", count: 0
+    assert_asks "Why does my hawl year no longer count?"
   end
 
   test "a reset whose return to nisab can't be found gives a lower bound and the start-date form" do
@@ -242,12 +266,16 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     render_summary
 
-    assert_select "[data-zakah-summary=reset] [data-zakah-text]",
-                  text: /no longer counts\. The day it reached nisab again can't be found\. Above nisab since at least 2025-07-03\.\z/
+    assert_card :reset, pill: "Hawl reset", headline: "Your hawl year no longer counts"
+    assert_select "[data-zakah-text]", count: 0
+    assert_reset_facts "Fell below nisab 2025-06-28 3 Muharram 1447 AH $400.00, nisab $595.00",
+                       "That hawl year 2025-06-26 Began on 1 Muharram 1447 AH",
+                       "The day it reached nisab again can't be found. Above nisab since at least 2025-07-03."
     assert_select "[data-zakah-actions]" do
       assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_hawl_path, text: "Confirm your hawl start date"
       assert_select "button", count: 0
     end
+    assert_asks "Why does my hawl year no longer count?"
   end
 
   test "incomplete: the blocker's message, with no count when nothing follows it, and no popover" do
@@ -381,7 +409,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_answer :madhab, "Your numbers follow Maliki. Change" do
       assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_madhab_path, text: "Change"
     end
-    assert_answer :counted, "Counting 1 account"
+    assert_answer :counted, "Counting 1 of 10 accounts"
 
     ZakahAccountSetting.where(user: @user).delete_all
     render_summary
@@ -390,7 +418,8 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[data-zakah-answer]", count: 0
   end
 
-  test "the count is every ticked account, debts included, and 0 with nothing ticked" do
+  test "the count is every ticked account of every account the user can see, debts included, and 0 with nothing ticked" do
+    accounts(:vehicle).update!(owner: users(:family_member))
     seed_example_a(today: Date.new(2026, 6, 6))
     card = accounts(:credit_card)
     ZakahAccountSetting.find_by!(user: @user, account: card).update!(included: true)
@@ -399,15 +428,20 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     render_summary
 
-    assert_answer :counted, "Counting 2 accounts"
+    assert_answer :counted, "Counting 2 of 9 accounts"
 
     ZakahAccountSetting.where(user: @user).update_all(included: false)
     render_summary
 
-    assert_answer :counted, "Counting 0 accounts"
+    assert_answer :counted, "Counting 0 of 9 accounts"
+
+    @user.family.accounts.where.not(id: card.id).update_all(status: "disabled")
+    render_summary
+
+    assert_answer :counted, "Counting 0 of 1 account"
   end
 
-  test "an account never asked about is named, with Review accounts, and only while one is" do
+  test "an account never asked about is named in a warning under the headline, with Review accounts, and only while one is" do
     seed_example_a
     render_summary
 
@@ -416,9 +450,32 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     seed_new_savings
     render_summary
 
-    assert_answer :never_asked, "New since you chose your accounts: New savings. It isn't counted until you choose. Review accounts" do
+    assert_select "[data-zakah-summary=year_due] [data-zakah-headline] + [data-zakah-answer=never_asked]", text: /\AWarning:/ do
+      assert_select "p", text: "New since you chose your accounts: New savings. It isn't counted until you choose."
       assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "Review accounts"
     end
+    assert_select "[data-zakah-actions] a", text: "Mark as paid"
+  end
+
+  test "the warning about an account never asked about is there while the hawl runs" do
+    seed_example_a(today: Date.new(2026, 6, 6))
+    assert_warns_of_new_savings :hawl_running
+  end
+
+  test "the warning about an account never asked about is there with a start found, which can still be confirmed" do
+    seed_example_a(confirm: false)
+    assert_warns_of_new_savings :start_found
+    assert_select "[data-zakah-actions] form[action=?] button", zakah_hawl_path, text: "Confirm this date"
+  end
+
+  test "the warning about an account never asked about is there below nisab" do
+    seed_example_i
+    assert_warns_of_new_savings :below_nisab
+  end
+
+  test "the warning about an account never asked about is there while the estimate is incomplete" do
+    seed_example_l
+    assert_warns_of_new_savings :incomplete
   end
 
   test "a recorded year due names the madhab and count it was worked out under, not today's" do
@@ -438,7 +495,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_answer :left_out, "Left out: Bitcoin"
   end
 
-  test "each other unpaid due year has its line with Mark as paid, newest first, and the year that leads has none" do
+  test "each other unpaid due year has its line linking to its row in the history, newest first, and the year that leads has none" do
     seed_example_a(today: Date.new(2028, 5, 26))
     record_on(Date.new(2027, 6, 7))
     travel_to_family_day(@user, Date.new(2027, 6, 7))
@@ -447,8 +504,9 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[data-zakah-summary=year_due] [data-zakah-headline]", text: "$750.00"
     assert_equal [ "2026-06-16" ], other_years
     assert_select "[data-zakah-other-year='2026-06-16']" do |lines|
-      assert_equal "$500.00 due since 2026-06-16 (1 Muharram 1448 AH). Mark as paid", lines.first.text.squish
-      assert_select "a[href=?][data-turbo-frame=modal]", new_zakah_year_payment_path("2026-06-16"), text: "Mark as paid"
+      assert_equal "$500.00 due since 2026-06-16 (1 Muharram 1448 AH). See in zakah history", lines.first.text.squish
+      assert_select "a", count: 1
+      assert_select "a[href='#zakah-year-2026-06-16'][data-turbo=false]", text: "See in zakah history"
     end
 
     travel_to_family_day(@user, Date.new(2028, 5, 26))
@@ -457,7 +515,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[data-zakah-summary=year_due] [data-zakah-headline]", text: "$750.00"
     assert_select "[data-zakah-actions] a[href=?]", new_zakah_year_payment_path("2028-05-25")
     assert_equal [ "2027-06-06", "2026-06-16" ], other_years
-    assert_select "[data-zakah-other-year='2027-06-06'] a[href=?]", new_zakah_year_payment_path("2027-06-06")
+    assert_select "[data-zakah-other-year='2027-06-06'] a[href='#zakah-year-2027-06-06']"
   end
 
   test "a paid year, a year with nothing due and an unknown year have no line" do
@@ -520,7 +578,28 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_answer :left_out, "Left out: Bitcoin"
   end
 
+  test "left out names two accounts, and counts three with a link to the assets step" do
+    seed_example_a(today: Date.new(2026, 6, 6))
+    leave_out_crypto("Coins")
+    render_summary
+
+    assert_answer :left_out, "Left out: Bitcoin and Coins"
+
+    leave_out_crypto("Ether")
+    render_summary
+
+    assert_answer :left_out, "Left out: 3 accounts See them" do
+      assert_select "a[href='#zakah-step-assets'][data-turbo=false][data-action='click->zakah-disclosures#open']", text: "See them"
+    end
+  end
+
   private
+    def leave_out_crypto(name)
+      account = Account.create!(family: @user.family, owner: @user, name: name, balance: 10, currency: "USD",
+                                accountable: Crypto.new, status: "active")
+      ZakahAccountSetting.create!(user: @user, account: account, included: false)
+    end
+
     def assert_explanation_row(key, value, label: nil)
       assert_select "[data-zakah-explanation-row=#{key}]" do
         assert_select "dt", text: label if label
@@ -535,6 +614,14 @@ class Zakah::SummaryViewTest < ActionView::TestCase
       end
     end
 
+    def assert_warns_of_new_savings(state)
+      seed_new_savings
+      render_summary
+
+      assert_select "[data-zakah-summary=#{state}] [data-zakah-headline] + [data-zakah-answer=never_asked] a[href=?]",
+                    edit_zakah_accounts_path, text: "Review accounts"
+    end
+
     # The anniversaries of the unpaid years listed under the card, top to bottom.
     def other_years = css_select("[data-zakah-other-year]").map { |line| line["data-zakah-other-year"] }
 
@@ -547,6 +634,13 @@ class Zakah::SummaryViewTest < ActionView::TestCase
         assert_select "span", text: pill if pill
         assert_select "[data-zakah-headline]", text: headline
         assert_select "[data-zakah-text]", text: text if text
+      end
+    end
+
+    # What a reset's row of facts says, in order: two tiles, then the third or the sentence in its place.
+    def assert_reset_facts(*facts)
+      assert_select "[data-zakah-summary=reset] [data-zakah-reset-facts] > *" do |shown|
+        assert_equal facts, shown.map { |fact| fact.text.squish }
       end
     end
 

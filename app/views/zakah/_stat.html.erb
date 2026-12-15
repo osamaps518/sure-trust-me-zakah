@@ -1,0 +1,9 @@
+<%# locals: (label:, value:, detail: nil) %>
+<%# One figure as a tile: its label, the value and an optional small line. The last two can be markup. %>
+<div class="flex-1 rounded-lg bg-surface-inset p-4" data-zakah-stat>
+  <p class="mb-1 text-sm text-secondary"><%= label %></p>
+  <p class="whitespace-nowrap text-xl font-medium text-primary"><%= value %></p>
+  <% if detail.present? %>
+    <div class="flex flex-wrap items-center gap-1 text-sm text-secondary"><%= detail %></div>
+  <% end %>
+</div>

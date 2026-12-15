@@ -1,6 +1,10 @@
+# Serves the web app manifest and the service worker script. Neither response
+# sends the session cookie back (ADR-0012).
 class PwaController < ApplicationController
   skip_authentication
   skip_forgery_protection
+
+  before_action { request.session_options[:skip] = true }
 
   def manifest
     # Force JSON format to avoid MissingTemplate errors when browsers request /manifest

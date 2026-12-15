@@ -31,11 +31,13 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "h2", text: "Recalculate with your answers today"
     assert_dialog_says "Nothing changes."
+    assert_select "dialog[data-ds--dialog-reload-on-close-value=true]", count: 1
 
     patch zakah_accounts_path, params: { accounts: { savings.account_id => { included: "1" } } }
     get new_zakah_year_recalculation_path("2026-06-16")
 
     assert_lines "2026-06-16: $500.00 → $625.00", "2027-06-06: $750.00 → $875.00"
+    assert_select "dialog[data-ds--dialog-reload-on-close-value=true]", count: 0
     assert_select "button[type=submit]", text: "Save these results"
     digest = shown_digest
     get new_zakah_year_recalculation_path("2027-06-06")
@@ -74,7 +76,7 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, ZakahYear.count
     get zakah_path
     assert_select "[data-zakah-history] [data-zakah-year]", count: 0
-    assert_select "[data-zakah-summary=reset] [data-zakah-text]", text: /\AOn 2025-10-01 .* It reached nisab again on 2025-10-31/
+    assert_select "[data-zakah-summary=reset] [data-zakah-reset-facts]", text: /Fell below nisab\s+2025-10-01.*Reached nisab again\s+2025-10-31/m
   end
 
   test "a paid year is never touched, and Recalculate isn't offered on it or before it" do

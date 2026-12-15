@@ -276,7 +276,7 @@ class Zakah::AccountsControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "[data-zakah-summary=start_found] [data-zakah-headline]", text: "You reached nisab on 2025-06-26 (1 Muharram 1447 AH)"
     assert_select "[data-zakah-answer=left_out]", text: "Left out: Bitcoin"
-    assert_select "[data-zakah-answer=counted]", text: "Counting 1 account"
+    assert_select "[data-zakah-answer=counted]", text: "Counting 1 of 10 accounts"
   end
 
   test "update with one account alone, unticked, leaves every other answer as it was" do

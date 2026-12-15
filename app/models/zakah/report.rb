@@ -25,11 +25,13 @@ class Zakah::Report
   # The accounts of the given ZakahAccountSettings that are unticked and
   # whose ruling under rules is "review" or needs a gold weight: left out
   # (journey.md D9).
-  def self.left_out_accounts(settings, rules)
-    settings.reject(&:included).filter_map do |setting|
-      treatment = Zakah::Classification.treatment(setting.account, setting.asset_kind, rules)
-      setting.account if treatment.in?(%i[review pure_gold_weight])
-    end
+  def self.left_out_accounts(settings, rules) = left_out_treatments(settings, rules).keys
+
+  # Those accounts, each with its ruling: :review or :pure_gold_weight.
+  def self.left_out_treatments(settings, rules)
+    settings.reject(&:included)
+            .to_h { |setting| [ setting.account, Zakah::Classification.treatment(setting.account, setting.asset_kind, rules) ] }
+            .select { |_, treatment| treatment.in?(%i[review pure_gold_weight]) }
   end
 
   # Whether a ZakahYear holds the years after it back: it is unknown, and the
@@ -162,17 +164,22 @@ class Zakah::Report
   end
 
   # From today's answers: the madhab's name; how many accounts are ticked,
-  # debts and exempt ones included; the accounts never asked about; and the
-  # accounts left out. A recorded Year gives the first, second and last from
-  # its record.
+  # debts and exempt ones included, and of how many the user can see; the
+  # accounts never asked about; and the accounts left out, alone or with their
+  # rulings. A recorded Year gives the madhab, the ticked count and the
+  # accounts left out from its record.
   def madhab_name = self.class.madhab_name(rules.key, setting.custom_madhab_name)
 
   def counted_accounts_count = breakdown.lines.size
 
+  def visible_accounts_count = user.accessible_accounts.visible.count
+
   def never_asked_accounts = @never_asked_accounts ||= self.class.never_asked_accounts(user)
 
-  def left_out_accounts
-    @left_out_accounts ||= self.class.left_out_accounts(
+  def left_out_accounts = left_out_treatments.keys
+
+  def left_out_treatments
+    @left_out_treatments ||= self.class.left_out_treatments(
       ZakahAccountSetting.accessible_for(user).visible.merge(Account.alphabetically).preload(account: :accountable), rules
     )
   end

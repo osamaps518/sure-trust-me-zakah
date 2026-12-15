@@ -4,7 +4,7 @@
 <% status = due ? :due : :below_nisab %>
 <% if [ total, deducted, net_amount, threshold ].all? %>
   <% title = t(".title.#{status}") %>
-  <%= render DS::Popover.new(variant: :icon, icon: "circle-alert", placement: "bottom-end", aria_label: title) do |popover| %>
+  <%= render DS::Popover.new(variant: :icon, icon: "calculator", placement: "bottom-end", aria_label: title) do |popover| %>
     <% popover.with_custom_content do %>
       <div class="space-y-3 p-4 text-left text-sm md:w-80" data-zakah-explanation="<%= status %>">
         <h2 class="font-medium text-primary"><%= title %></h2>
