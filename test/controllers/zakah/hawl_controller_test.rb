@@ -232,7 +232,7 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
     Zakah::YearRecorder.new(@user).record_pending
     get zakah_path
     reason_line = "[data-zakah-history] [data-zakah-year=unknown][data-zakah-anniversary='2023-05-22'] [data-zakah-year-reason-line]"
-    assert_select reason_line, text: /Fixed this in Sure\?\s+Recalculate/
+    assert_select reason_line, text: /Fixed this\?\s+Recalculate/
 
     get css_select("#{reason_line} a").sole["href"]
     assert_select "[data-zakah-recalculation-message]", text: "Nothing changes."

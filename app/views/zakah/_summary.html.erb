@@ -56,7 +56,7 @@
             <% when :year_due %>
               <%= private_amount.(year.due) %>
             <% when :reset %>
-              <%= t(".reset.headline") %>
+              <%= t(hawl.found_start_on ? ".reset.headline" : ".reset.headline_broken") %>
             <% when :incomplete %>
               <%= preparing ? t("zakah.nisab.preparing.message") : zakah_gap_message(blocker) %>
             <% end %>
@@ -85,7 +85,7 @@
                     when :year_due
                       [ t(".year_due.text", date: dated.(year.anniversary_on)), t("zakah.result.rate_of_net", rate: zakah_rate(figures[:rate])) ].join(" ")
                     when :reset
-                      t(".reset.text")
+                      t(".reset.text") if hawl.found_start_on
                     end %>
           <% if text %>
             <p class="text-sm text-secondary" data-zakah-text><%= text %></p>
@@ -98,7 +98,7 @@
               <%= render "zakah/stat", label: t(".reset.fell"), value: format_date(drop.on),
                                        detail: safe_join([ tag.p(hijri.(drop.on), class: "w-full"),
                                                            tag.p(t(".reset.drop_html", net: private_amount.(drop.net), nisab: private_amount.(drop.nisab))) ], " ") %>
-              <%= render "zakah/stat", label: t(".reset.lost_year"), value: format_date(drop.start_on),
+              <%= render "zakah/stat", label: t(hawl.found_start_on ? ".reset.lost_year" : ".reset.lost_year_broken"), value: format_date(drop.start_on),
                                        detail: t(".reset.began", date: hijri.(drop.start_on)) %>
               <% if hawl.found_start_on %>
                 <%= render "zakah/stat", label: t(".reset.reached"), value: format_date(hawl.found_start_on), detail: hijri.(hawl.found_start_on) %>

@@ -80,7 +80,7 @@ en:
     history:
       description: Each completed hawl year, so you can record when you pay it.
       due_on: Due %{date}
-      fixed_in_sure: Fixed this in Sure?
+      fixed_in_sure: Fixed this?
       mark_paid: Mark as paid
       not_recorded: Not recorded yet
       recalculate: Recalculate
@@ -232,7 +232,9 @@ en:
         drop_html: "%{net}, nisab %{nisab}"
         fell: Fell below nisab
         headline: Your hawl started again
+        headline_broken: Your hawl year no longer counts
         lost_year: Year that no longer counts
+        lost_year_broken: That hawl year
         never_asked:
           one: "%{names} was added since you chose your accounts. If money moved into it, the drop may not be real. Choose for it first."
           other: "%{names} were added since you chose your accounts. If money moved into one of them, the drop may not be real. Choose for them first."

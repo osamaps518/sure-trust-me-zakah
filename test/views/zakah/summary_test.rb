@@ -244,8 +244,10 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     render_summary
 
+    assert_card :reset, pill: "Hawl reset", headline: "Your hawl year no longer counts"
+    assert_select "[data-zakah-text]", count: 0
     assert_reset_facts "Fell below nisab 2025-10-01 9 Rabi al-Thani 1447 AH $200.00, nisab $595.00",
-                       "Year that no longer counts 2025-06-26 Began on 1 Muharram 1447 AH",
+                       "That hawl year 2025-06-26 Began on 1 Muharram 1447 AH",
                        "A new hawl starts when your wealth reaches nisab again."
     assert_select "[data-zakah-actions]", count: 0
   end
@@ -262,8 +264,10 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     render_summary
 
+    assert_card :reset, pill: "Hawl reset", headline: "Your hawl year no longer counts"
+    assert_select "[data-zakah-text]", count: 0
     assert_reset_facts "Fell below nisab 2025-06-28 3 Muharram 1447 AH $400.00, nisab $595.00",
-                       "Year that no longer counts 2025-06-26 Began on 1 Muharram 1447 AH",
+                       "That hawl year 2025-06-26 Began on 1 Muharram 1447 AH",
                        "The day it reached nisab again can't be found. Above nisab since at least 2025-07-03."
     assert_select "[data-zakah-actions]" do
       assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_hawl_path, text: "Confirm your hawl start date"

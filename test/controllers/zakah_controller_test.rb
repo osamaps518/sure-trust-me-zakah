@@ -749,7 +749,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     get zakah_path
 
     assert_select "[data-zakah-summary=reset]" do
-      assert_select "[data-zakah-answer=never_asked] + [data-zakah-text] + [data-zakah-reset-facts]",
+      assert_select "[data-zakah-answer=never_asked] + [data-zakah-reset-facts]",
                     text: /A new hawl starts when your wealth reaches nisab again\.\s*\z/
       assert_select "[data-zakah-answer=never_asked] p",
                     text: "New savings was added since you chose your accounts. If money moved into it, the drop may not be real. " \

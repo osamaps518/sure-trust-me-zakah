@@ -184,13 +184,13 @@ The start-date form's three answers are entry points of the recorder, under the 
 
 ## The history list
 
-`app/views/zakah/_history.html.erb` draws the report's years. Each year shows its anniversary, its amount beside it when due, and its status: Due, Paid on a date, Nothing due, or Not worked out yet. A provisional year adds "Not recorded yet".
+`app/views/zakah/_history.html.erb` draws the report's years. Each year shows its anniversary, its amount beside it when due, and its status: Due, Paid on a date, Nothing due, or Not worked out yet. A provisional year whose outcome is known adds "Not recorded yet"; one that can't be worked out says only "Not worked out yet".
 
 - **Mark as paid** on an unpaid due year, provisional included, and **Undo** on a paid one. Both name the year by its anniversary: `/zakah/years/2026-06-16/payment` (`config/routes.rb`, `param: :anniversary_on`). Mark as paid opens the dialog in the modal frame; Undo asks first ("Undo this payment?", "The year due %{date} will show as unpaid again.", "Undo payment") through `DS::Button`'s `confirm:`.
 - **Paid on** its date, a row saved before the record existed included.
 - **What counted,** a disclosure with the record: the madhab (or the user's own rules' name), the nisab, the net, and each account's name and value, as copied when the year was recorded. A row with an empty record says "No record of what counted for this year."
-- **Unchecked days:** "265 of 355 days couldn't be checked.", only when there are some.
-- **Why a year is unknown:** an `unknown` row shows its record's first gap's message, the same words Mark paid's error ends with (`ZakahHelper#zakah_record_reason`). A row with an empty record shows none. Where Recalculate is offered, the reason is followed by "Fixed this in Sure? Recalculate".
+- **Unchecked days:** "265 of 355 days couldn't be checked.", only when there are some, and never on an `unknown` year, which wasn't worked out at all.
+- **Why a year is unknown:** an `unknown` row shows its record's first gap's message, the same words Mark paid's error ends with (`ZakahHelper#zakah_record_reason`). A row with an empty record shows none. Where Recalculate is offered, the reason is followed by "Fixed this? Recalculate": the fix may be on this page (Leave it out, a kind, a debt's answer) or elsewhere in Sure.
 - **Recalculate** on each year it is offered on (`recalculable?`), opening `/zakah/years/2026-06-16/recalculation/new` in the modal frame: beside the status, or after an unknown year's reason (#73).
 
 ## Paying a year

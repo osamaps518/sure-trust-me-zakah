@@ -82,7 +82,7 @@ class Zakah::HawlViewTest < ActionView::TestCase
     assert_select_in html, "[data-zakah-hawl=start] dd", text: "26.06.2025 (1 Muharram 1447 AH)"
     assert_select_in html, "[data-zakah-hawl=anniversary]", text: "Hawl completes on 16.06.2026 (1 Muharram 1448 AH)."
     assert_select_in html, "form[action='#{zakah_hawl_path}']", count: 0
-    assert_select_in html, "a[href='#{edit_zakah_hawl_path}'][data-turbo-frame=modal]", text: I18n.t("zakah.hawl.open_form")
+    assert_select_in html, "a[href='#{edit_zakah_hawl_path}'][data-turbo-frame=modal]", text: "Change your start date"
     assert_select_in html, "details[open], [data-zakah-gaps]", count: 0
   end
 
@@ -117,11 +117,26 @@ class Zakah::HawlViewTest < ActionView::TestCase
     assert_select_in html, "[data-zakah-hawl=reset] p.privacy-sensitive",
                      text: "Your start date of 26.06.2025 no longer counts. On 28.06.2025, your net wealth was $400.00, below the nisab of $595.00."
     assert_select_in html, "[data-zakah-hawl=reset] p",
-                     text: "A new hawl starts when your wealth reaches nisab again. If this history is wrong, correct the account’s balance history in Sure."
+                     text: "If this history is wrong, correct the account’s balance history in Sure."
+    assert_no_match "A new hawl starts", html
     assert_select_in html, "[data-zakah-hawl=found] dt", text: "Your hawl restarted on"
     assert_select_in html, "[data-zakah-hawl=found] dd", text: "29.06.2025"
     assert_select_in html, "[data-zakah-hawl=start]", count: 0
     assert_select_in html, "form[action='#{zakah_hawl_path}']", count: 0
+  end
+
+  test "a reset with no restart found says when a new hawl starts, and how to correct a wrong history" do
+    start = HAWL_START_ON
+    today = start + 2
+    seed_checking_balances(@user, start - 1 => 400, start => 1000, today => 400)
+    seed_metal_quotes(start - 1, today)
+    confirm(start)
+
+    html = render_hawl(status(today))
+
+    assert_select_in html, "[data-zakah-hawl=reset] p",
+                     text: "A new hawl starts when your wealth reaches nisab again. If this history is wrong, correct the account’s balance history in Sure."
+    assert_select_in html, "[data-zakah-hawl=found]", count: 0
   end
 
   test "warnings on the start date refer to assets and keep each account's history start in hawl" do

@@ -22,7 +22,7 @@
             <% end %>
           </div>
           <div class="flex flex-wrap items-center gap-2">
-            <% if year.provisional? %>
+            <% if year.provisional? && year.outcome != :unknown %>
               <%= render DS::Pill.new(label: t("zakah.history.not_recorded"), tone: :neutral, marker: false) %>
             <% end %>
             <%= render DS::Pill.new(label: t("zakah.history.status.#{year.status}", date: (format_date(year.paid_on) if year.paid?)),
@@ -53,7 +53,7 @@
           </p>
         <% end %>
 
-        <% if year.unchecked_days.to_i.positive? %>
+        <% if year.outcome != :unknown && year.unchecked_days.to_i.positive? %>
           <p class="text-xs text-secondary" data-zakah-unchecked-days>
             <%= t("zakah.history.unchecked_days", count: year.unchecked_days, total: year.total_days) %>
           </p>
