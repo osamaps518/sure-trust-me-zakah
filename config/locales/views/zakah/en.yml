@@ -8,6 +8,7 @@ en:
       label: "Ask the assistant: %{question}"
       nisab: How is my nisab calculated, and how close am I to reaching it?
       reset: Why did my hawl start again?
+      reset_broken: Why does my hawl year no longer count?
       review_account: "Why does %{account} need review for my zakah?"
       setup: How do I set up my zakah?
       start_found: What does reaching nisab on this date mean for my zakah?

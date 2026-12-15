@@ -17,6 +17,7 @@
               when :below_nisab then t("zakah.ask.nisab")
               when :incomplete then t("zakah.ask.gap", message: zakah_gap_message(blocker))
               when :year_due then t("zakah.ask.year_due", date: dated.(year.anniversary_on))
+              when :reset then t(hawl.found_start_on ? "zakah.ask.reset" : "zakah.ask.reset_broken")
               else t("zakah.ask.#{state}")
               end %>
 

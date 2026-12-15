@@ -251,6 +251,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
                        "That hawl year 2025-06-26 Began on 1 Muharram 1447 AH",
                        "A new hawl starts when your wealth reaches nisab again."
     assert_select "[data-zakah-actions]", count: 0
+    assert_asks "Why does my hawl year no longer count?"
   end
 
   test "a reset whose return to nisab can't be found gives a lower bound and the start-date form" do
@@ -274,6 +275,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
       assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_hawl_path, text: "Confirm your hawl start date"
       assert_select "button", count: 0
     end
+    assert_asks "Why does my hawl year no longer count?"
   end
 
   test "incomplete: the blocker's message, with no count when nothing follows it, and no popover" do

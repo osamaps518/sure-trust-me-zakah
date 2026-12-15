@@ -98,7 +98,7 @@ A step opens by itself when it has a reason of its own. In `setup`, with no acco
 
 The accounts form and the debts form save holding the lock the year recorder takes on the user's `zakah_settings` row (created first if missing), as the madhab dialog does. A refused save, in either form or the dialog, leaves no `zakah_settings` row behind: a row created for it is rolled back with it. An empty submission of either form redirects before creating one. An answer saved while the recorder walks a year waits for that year's row, so its `updated_at` is later than the row's and the next visit re-checks a year recorded `unknown` from the old answer (Completed years).
 
-The ask button beside the pill asks the state's question, under `zakah.ask`. In `year_due` it names the headline year's anniversary; in `incomplete` it quotes the blocker's message.
+The ask button beside the pill asks the state's question, under `zakah.ask`. In `year_due` it names the headline year's anniversary; in `incomplete` it quotes the blocker's message; in `reset` it asks why the hawl started again when a new start date was found, and otherwise why the hawl year no longer counts, as the headline says.
 
 The actions sit beside the headline and its text, and under them where the card is too narrow for both, as on a phone.
 
