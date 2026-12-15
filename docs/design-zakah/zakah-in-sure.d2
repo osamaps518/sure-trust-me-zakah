@@ -19,7 +19,8 @@ sure: Sure {
 
 zakah: Zakah {
   label.near: top-left
-  readers: "Zakah page and\nassistant tool"
+  page: "Zakah page"
+  assistant: "Assistant tool\nread-only"
   report: "Report\none answer, read-only"
   calculation: "Calculation\nwhat counts, debts,\nnisab, hawl"
   recorder: "Year recording job"
@@ -27,13 +28,18 @@ zakah: Zakah {
   prices: "Price import job"
 }
 
-sure.seams -> zakah.readers: lead to
+sure.seams -> zakah.page
+sure.seams -> zakah.assistant
 sure.books -> zakah.calculation: read
 sure.rates -> zakah.calculation: read
 sure.rates <- zakah.prices: imports rates
 zakah.calculation -> zakah.report
-zakah.report -> zakah.readers
+zakah.report -> zakah.page
+zakah.report -> zakah.assistant
 zakah.calculation -> zakah.recorder
 zakah.recorder -> zakah.tables: saves a year
 zakah.tables -> zakah.calculation
-zakah.readers -> zakah.tables: saves answers
+zakah.page -> zakah.tables: saves answers
+zakah.tables -> zakah.report: history
+zakah.page -> zakah.prices: queues if needed {style.stroke-dash: 4}
+zakah.page -> zakah.recorder: queues if needed {style.stroke-dash: 4}

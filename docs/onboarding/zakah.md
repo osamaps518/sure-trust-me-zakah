@@ -1,100 +1,96 @@
 # Estimating your Zakah
 
-Sure can estimate the zakah due on your wealth from the accounts you already track. This guide walks through one estimate, from turning the page on to reading the result.
+Sure uses the accounts you choose to estimate how close you are to nisab, when your zakah year ends and how much you owe. Once a year ends, you can review the calculation and record when you paid.
 
-> **Important:** The Zakah page is a **preview** feature. It gives an estimate from the balances and prices Sure knows. It is not a fatwa. Check anything you are unsure about with a scholar you trust.
+> Zakah is a preview feature. The estimate depends on the balances and prices available in Sure. It is not a fatwa. Check anything you are unsure about with a scholar you trust.
 
 ## 1. Open the Zakah page
 
-1. Go to **Settings → Preferences**.
-2. Turn on **preview features**. Zakah is a preview feature, so it stays hidden until you do.
-3. Turn on **Zakah** ("Show a Zakah page in the sidebar, under Portfolio").
-4. Click **Open the Zakah page**, under the toggle, or **Zakah** in the left sidebar. On a phone, open the account drawer with the button at the top left: **Zakah** is its first entry.
+1. Go to **Settings → Preferences** and turn on **Enable preview features**.
+2. Turn on **Zakah**, then select **Open the Zakah page**.
+3. To return later, select **Zakah** in the sidebar or open the account drawer on a phone.
 
-The page has a summary card at the top, then five numbered steps: **Assets**, **Total**, **Debts**, **Nisab** and **Hawl**. Each step opens when you click it. A step that needs your attention opens by itself and shows a **"N to review"** badge.
+The **Getting started** card guides you through your first estimate. Below it, open **Assets**, **Total**, **Debts**, **Nisab** or **Hawl** to check the details. A section with something to review opens automatically.
 
 ## 2. Choose your madhab
 
-The madhabs differ on a few rules, so pick yours first. Sure uses the **Maliki** view until you choose.
+Sure starts with the Maliki view. Select **Change my madhab** and use **Start from** to choose Hanafi, Maliki, Shafi'i or Hanbali. Check the choices for worn jewelry, debts and drops below nisab, then select **Save**.
 
-1. Click **Change my madhab** at the top right of the page. The **Your madhab** dialog opens with the choices you follow now.
-2. In **Start from**, pick Hanafi, Maliki, Shafi'i or Hanbali. The rules below fill in with that madhab's view:
-   - **Jewelry that is worn**: counted or not counted.
-   - **Debts you owe**: deducted in full, deducted after surplus assets, or not deducted.
-   - **Wealth drops below nisab during the hawl**: whether the hawl breaks.
-3. Click **Save** to follow that madhab. If you have a real need to, change one of the rules first: choices that match no madhab are saved as your own rules. You can give them a name in **Name for your own rules**; left empty, they are called "My rules".
-
-Each step on the page then shows which view it applied, with its sources.
+If you need to adjust a rule, the form shows which schools hold each view. A combination that matches no school is saved as **My rules** unless you give it a name. See [how the four schools differ](../zakah-rules.md#madhabs).
 
 ## 3. Choose your accounts
 
-Sure doesn't assume every account is yours, for example an account you manage for a parent.
+1. Select **Choose accounts** on the card. To change your choices later, open **Assets → Choose your accounts**.
+2. Tick **Mine** for your assets and debts. Leave accounts you manage for someone else unticked. If your rules set debts against surplus assets, include exempt assets such as your home or car too.
+3. Where the form asks for a **Kind**, pick the description that fits. For example, land bought to resell counts differently from your home. **Mixed, or not sure** leaves the estimate incomplete.
+4. Select **Save**. Open **Total** to check what each asset contributes.
 
-1. Open the **Assets** step and click **Choose your accounts**.
-2. Under **Assets**, tick **Mine** for each account you own.
-3. Investment, property and other-asset accounts also need a **Kind**, for example "Shares held for trading" or "My home, or land not bought to resell". The kind decides whether and how the account is zakatable. Choose **Mixed, or not sure** if you don't know.
-4. Under **Debts**, tick the debts that are yours.
-5. Click **Save**.
-
-The **Total** step then lists the zakatable value of each ticked asset, grouped by type, with the **Zakatable total** at the end.
-
-> **Tip:** Interest isn't zakatable. If a balance includes interest you earned, the Assets step reminds you to take that interest out.
+If Sure flags a new account, select **Review accounts**. A transfer into an account you haven't included can look like a drop in wealth.
 
 ## 4. Review your debts
 
-Open the **Debts** step to see what is deducted from your total. What happens depends on your madhab:
+Open **Debts** to check the deduction. The Hanafi and Hanbali views deduct debts in full. The Shafi'i view leaves them out.
 
-- **Hanafi and Hanbali** deduct your debts in full.
-- **Shafi'i** doesn't deduct them.
-- **Maliki** sets your debts against your **surplus** assets first. Click **Review your debts** and, for each ticked asset that isn't zakatable (your home or car, for example), say whether it is **a personal need** or **surplus to your needs**. Only the debt that surplus doesn't cover is deducted. The link shows only when you have ticked such an asset.
+Under the Maliki view, select **Review your debts** if you included any exempt assets. Say whether each meets a personal need or is surplus. Only debt left after applying the surplus reduces your zakatable wealth.
 
-Interest you owe is never deducted. If a debt includes interest, only the rest of it should count.
+Sure can't separate interest from a balance. Take earned interest out of your assets and exclude interest owed from your debts.
 
 ## 5. Check the nisab
 
-The **nisab** is the minimum wealth you must hold before zakah is due. Sure values it from the price of **85 g of gold** and **595 g of silver** and uses the lower of the two. The **Nisab** step shows both values, the price per gram and the date of the price.
+Nisab is the minimum wealth required for zakah. Open **Nisab** to compare the value of 85 g of gold with 595 g of silver. **Used** marks the lower value. Each price shows its date.
 
-Sure downloads gold, silver and exchange rate history the first time you open the page. While it does, the summary shows **Preparing your price history…**. Reload the page after a minute.
+If you see **Preparing your price history…**, wait a minute and select **Reload** in **Nisab**. If the download fails, reload after the retry time shown. If prices stay missing, check **Settings → Self-Hosting → Exchange Rate Provider**. The provider needs to supply both metals, including silver (XAG).
 
 ## 6. Confirm your hawl start
 
-The **hawl** is one full Hijri year your wealth must stay above the nisab. Zakah is due when that year completes.
+A hawl is one Hijri year. Sure looks for the day your net zakatable wealth reached nisab. Your madhab determines [which drops interrupt the year](../zakah-rules.md#madhabs).
 
-Sure looks through your balance history for the day your wealth first reached the nisab:
-
-- If it **found a date**, the summary says "Found hawl start …" and shows the anniversary that date would give. Click **Review the date to confirm**, then **Confirm this date** in the Hawl step, or **Use a different date** if your own records say otherwise.
-- If it **found no date**, click **Confirm your hawl start date** and enter the day your wealth first reached the nisab.
-
-The Hawl step then shows your start date and the day the hawl completes, side by side. Each has its Hijri date under it, for example "06-16-2026" over "1 Muharram 1448 AH". If your wealth falls below the nisab during the hawl, the step explains whether your madhab resets it.
+- **Nisab reached** shows the date Sure found. Select **Confirm this date** or **Use another date** if your records differ.
+- If Sure can't find the date, open **Hawl → Confirm your hawl start date** and enter it from your records.
+- If Sure asks what the date means for earlier years, [check the three choices](#change-the-start-date) before saving.
 
 ## 7. Read the summary
 
-Once every step is complete, the summary card at the top shows the result.
+| What you see | What to check |
+|---|---|
+| **Getting started** | Check your madhab and choose your accounts. |
+| **Nisab reached** | Confirm the proposed start or enter a different date. |
+| **Below nisab** | The amount still needed to reach nisab. |
+| **Hawl running** | The days left and the anniversary date. Any amount marked **So far** can change until then. |
+| **Hawl reset** | Check the date and balances when your wealth fell. Review any new accounts before confirming a new start. |
+| **Estimate incomplete** | Follow the first warning. **Choose a kind** updates an account's classification. **View account** lets you check missing balance history. |
+| **Zakah due** | Check the amount and the year it belongs to. The calculation uses wealth on that anniversary. |
 
-<img width="1366" height="857" alt="Zakah summary showing $500.00 due on $20,000.00 of net zakatable wealth, with a nisab of $595.00 valued in silver and a completed hawl." src="../screenshots/zakah-summary-desktop-light.webp" />
+If Sure cannot value an account and offers **Leave it out**, choosing it unticks the account. You can see the exclusion under **Assets → Left out** and include it again through **Choose your accounts**.
 
-From top to bottom:
+When the calculator icon appears, select it to see the figures behind the result. If AI chat is enabled, the **?** button asks the assistant about it.
 
-- **The status**: **Zakah due**, **Hawl pending**, **Below nisab** or **Estimate incomplete**.
-- **The amount**: here $500.00, which is 2.5% of the net zakatable wealth held on the hawl anniversary. When the hawl hasn't completed yet, this shows the anniversary date instead.
-- **Net zakatable wealth** (your zakatable total minus deducted debts) and the **Nisab**, with the metal it was valued in. While your wealth is below the nisab, a bar under them shows how close it is.
-- **The icon at the top right of the card** opens **How this amount was calculated** (or **Why no zakah is due**): the zakatable total, the debts deducted, the nisab and the 2.5% sum.
+The newest unpaid amount takes priority on the card for 28 days from the day Sure records it. After that, **See in zakah history** takes you to the unpaid year. The amount stays due.
 
-If AI chat is set up, the **?** button next to the status asks the assistant about your result.
+## 8. Review a year and record payment
 
-### When the estimate is incomplete
+**Zakah history** appears below the five sections once a year ends. Open **What counted** to check the saved madhab, nisab, net wealth and account values, when available.
 
-If Sure is missing something it needs, the status reads **Estimate incomplete** and the amount shows a dash instead of a guess. A **Review N items** link takes you to the first step with a problem.
+- **Not recorded yet** means the result can still change. Sure saves completed years in the background. Check for new accounts or missing prices if it stays this way.
+- **Not worked out yet** means the result is unknown. Check the reason shown. Later years that depend on this one have to wait.
+- **Nothing due** means the year ended without a payment due.
 
-<img width="1400" height="1257" alt="Incomplete Zakah estimate: gold and silver prices are unavailable, so the nisab and the hawl are unknown." src="../screenshots/zakah-guidance-price-retry.webp" />
+After you pay, select **Mark as paid** on the card or in history. Check the amount, enter **Date paid** and select **Mark as paid** again. This records the date without moving money. To correct it, choose **Undo → Undo payment** in history, then record the right date.
 
-In this example, Sure couldn't download gold and silver prices:
+## 9. Correct a saved year
 
-- The **Nisab** step warns that the gold and silver prices are unavailable for the date, so the nisab is **Unknown**. It also says when the page will try the download again.
-- Because the nisab is unknown, the **Hawl** step can't compare your wealth with it on that day.
+Updating your accounts or madhab leaves saved amounts unchanged. For example, if you forgot an account, include it first. Then select **Recalculate** in **Zakah history** on the earliest affected year. Check the preview for changed amounts and years that would disappear before selecting **Save these results**.
 
-**What to do:** wait until the time shown and reload the page. Sure retries the download, and the estimate completes once the prices arrive. If the hawl start is still unconfirmed, confirm it as in [step 6](#6-confirm-your-hawl-start).
+Recalculate uses your current answers. If that year or any later year is marked paid, you must undo those payment marks before recalculating. Keep the payment dates so you can record them again.
 
-If the prices never arrive, check **Settings → Self-Hosting → Exchange Rate Provider**. Gold and silver come only from **Twelve Data**, and its free plan doesn't include silver: Twelve Data says silver needs its Grow or Venture plan. Without a silver price the nisab stays unknown.
+### Change the start date
 
-Missing **balance history** works the same way. A warning such as "Savings has no balance history yet" or "Savings: its balance history starts on …" appears in the step it affects, with a **View account** link. Open the account and add its balance for the missing dates. If you know your wealth was above the nisab on your start date, you can also confirm the date from your own records.
+Open **Hawl → Change your start date**, enter the date and select **Save**. If Sure asks what the date means, choose the option that matches your records.
+
+| Choice | Effect |
+|---|---|
+| **I already paid those years** | Starts from the latest anniversary shown without adding earlier years to history. |
+| **Correct my original date** | Previews which years the corrected date would add, replace or remove. Check the preview before selecting **Save these results**. |
+| **Start a new hawl** | Starts a separate hawl. Sure first tries to record years under the old start that ended before the new date. This can add unpaid amounts to your history. |
+
+Only **Correct my original date** can move the start back across a recorded anniversary. If a paid year is in the way, Sure tells you which payment mark to undo.

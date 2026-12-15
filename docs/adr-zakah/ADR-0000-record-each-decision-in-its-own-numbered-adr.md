@@ -14,13 +14,17 @@ These ADRs were first kept outside the repo as notes for the demo. They now live
 
 - **One decision per file.**
 - **When to write one:** only when there was a real alternative and changing the decision later would cost something (a migration, rework, or results users already relied on). A choice nobody would question, or one that's cheap to undo, gets no ADR.
-- **Naming and numbering:** `ADR-NNNN-<the-decision-as-a-slug>.md`, numbered in order with four digits, never reused. The title states the decision, so the file list is the index. There is no README or index file.
-- **Sections, in order:** Status, Context, Decision, Alternatives considered, Consequences, Revisit when. One page at most. At least one real alternative and at least one real cost.
-- **Status flow:** Proposed → Accepted or Rejected. Rejected ADRs are kept. An accepted ADR is never edited: to change the decision, write a new ADR and mark the old one `Superseded by ADR-NNNN`, changing nothing else in it. This holds from the commit that brought the ADRs into the repo.
+- **Naming and numbering:** `ADR-NNNN-<the-decision-as-a-slug>.md`, numbered in order with four digits, never reused. Use a short title that states the decision. Keep the [topic index](README.md) up to date.
+- **Sections, in order:** Status, Context, Decision, Alternatives considered, Consequences, Revisit when. Aim for 150–300 words. Keep implementation details in the design docs. At least one real alternative and at least one real cost.
+- **Status flow:** Proposed → Accepted or Rejected. Rejected ADRs are kept. Except for the one-time consolidation below, an accepted ADR is never edited. To change the decision, write a new ADR and mark the old one `Superseded by ADR-NNNN`, changing nothing else in it. This holds from the commit that brought the ADRs into the repo.
 - **Never undo an ADR silently.** Code or docs that go against an accepted ADR need a new ADR first.
 - **Sources:** every claim comes from the project's sources. Fatwas are cited by language and number and linked, as the [Sources](../zakah-rules.md#sources) list does. Code is cited by repo-relative path, without line numbers. Team-round issues and pull requests are linked in the team repo, `osamaps518/sure`, because this repo's numbers name other things. A point from a working note links to where the same point is in `docs/zakah-rules.md` or `docs/onboarding/zakah.md`; where neither has it, its source reads "team round notes, not in the repo". An alternative the sources don't show being discussed is marked "(not recorded as discussed)".
 - **Docstrings cite the ADR behind them** in code written or changed from now on. Existing code gets no pass to add them.
 - **Design docs** go in `docs/design-zakah/`. Its index, `docs/design-zakah/README.md`, comes with the first design doc.
+
+### One-time editorial consolidation, 2026-12-15
+
+The owner approved this amendment and a rewrite of the second round's records for clarity. The original decisions stand. The [index](README.md) maps the three retired numbers to their new locations so earlier references in source comments and specs still make sense. The [original records](https://github.com/osamaps518/sure-trust-me-zakah/tree/6d70939645c31fb1060acde6577eddf582bad96e/docs/adr-zakah) remain in Git. Future changes to a decision still require a superseding ADR.
 
 ## Alternatives considered
 

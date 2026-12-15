@@ -1,14 +1,20 @@
 # Zakah in Sure
 
-A seam is a line in one of Sure's own files that mentions zakah. Each follows the pattern Sure uses for its own optional pages and does nothing while zakah is off. Why they stay in Sure's files and how the list is kept true: [ADR-0012](../adr-zakah/ADR-0012-a-seam-stays-in-sures-file-when-it-follows-sures-own-pattern-and-a-test-pins-the-list.md).
+Sure owns the accounts, balances, holdings and exchange rates. Zakah stores each user's account selections, settings and completed years in three tables of its own. [The calculation](the-calculation.md) reads both sets of data.
 
-Zakah also reads Sure's tables itself, and copies eight of Sure's rules to read them right. Each copy has a guard test ([below](#the-rules-zakah-copies-from-sure)).
+The page and the assistant read the same report. Only the page lets the user change their answers. A page request can also queue work in the background, even when the browser is prefetching the page. The dashed arrows show those requests.
 
-![Where zakah fits in Sure: zakah reads Sure's accounts, balances and exchange rates, keeps its answers and recorded years in its own tables, and writes back only exchange rates](zakah-in-sure.svg)
+![The page and read-only assistant share a report. The page can queue price imports and year recording.](zakah-in-sure.svg)
 
-The arrows show where data goes. Zakah reads Sure's accounts, balances and rates, and keeps the user's answers and the recorded years in its own tables. All it writes to Sure's data is exchange rates, through Sure's own importer (`ExchangeRate.import_provider_rates`). As after any import, Sure then syncs the accounts whose balances had no rate until now (`ExchangeRate::BalanceRefresh`), so a rate zakah asked for can correct a balance. What the calculation does is in [The calculation](the-calculation.md).
+Zakah never edits accounts, transactions or balances directly. It imports exchange rates, including gold and silver prices, through Sure's `ExchangeRate.import_provider_rates`. Sure can then update balances that depended on a missing rate through `ExchangeRate::BalanceRefresh`.
 
-## The seams
+Sure also stores the feature toggle in the user's preferences (`zakah_enabled`). The [price import job](../../app/jobs/zakah/price_history_import_job.rb) logs failures through Sure's `DebugLogEntry.capture`.
+
+Two kinds of tests protect this integration. One flags changes to the places where Sure mentions Zakah. The others compare [eight rules](#the-rules-zakah-copies-from-sure) that Zakah relies on when it reads Sure's data.
+
+## Integration points
+
+Zakah follows Sure's conventions for optional pages. The test calls each line that mentions Zakah in a shared file a *seam* ([ADR-0012](../adr-zakah/ADR-0012-limit-integration-points.md)). The navigation and assistant entries stay hidden when Zakah is off.
 
 | What | File | Lines |
 |---|---|---|
@@ -28,48 +34,28 @@ The arrows show where data goes. Zakah reads Sure's accounts, balances and rates
 | The toggle's tests | `test/controllers/settings/preferences_controller_test.rb` | 22 |
 | The user's methods' tests | `test/models/user_test.rb` | 16 |
 | The tool list's tests | `test/models/assistant_test.rb` | 4 |
+| Default madhab migration | `db/migrate/20261205140000_make_maliki_the_default_madhab.rb` | 3 |
+| Migration test | `test/migrations/make_maliki_the_default_madhab_migration_test.rb` | 4 |
 
-Two of zakah's own files mention it without saying so in their path, so the list holds them too: the migration that made Maliki the default madhab, `db/migrate/20261205140000_make_maliki_the_default_madhab.rb` (3), and its test, `test/migrations/make_maliki_the_default_madhab_migration_test.rb` (4).
+Foreign keys delete account selections when a user or account is deleted. Neither model needs an association to `zakah_account_settings`.
 
-Neither `User` nor `Account` has an association to `zakah_account_settings`: the foreign keys delete a user's or an account's answers with them (`db/schema.rb`).
+### Updating the list
 
-## The test
+`test/architecture/zakah_seams_test.rb` counts lines containing “zakah” in each file, ignoring case. It adds the two layout entries together. Update the table and the test's `SEAMS` list in the same commit when an integration point changes.
 
-`test/architecture/zakah_seams_test.rb` holds the list above as `SEAMS`: 17 files, each with its number of lines that contain `zakah` in any case (a file with two rows above is pinned at their sum). It reads every file under `app`, `bin`, `config`, `db`, `lib`, `spec`, `test` and `docs`, with no git, and skips:
+The test scans `app`, `bin`, `config`, `db`, `lib`, `spec`, `test` and `docs`. It skips paths containing “zakah”, `docs/reviews/` and `app/assets/builds/`. Other local files in those folders count even if Git ignores them.
 
-- a file whose path contains `zakah`: it is zakah's own;
-- `docs/reviews/` and `app/assets/builds/`, which git doesn't track.
+A new file mentioning Zakah, a missing listed file or a changed count fails the test. Changes outside those folders or edits that leave the count unchanged can pass. Reviewers still need to check what changed and how Sure behaves with Zakah disabled.
 
-It fails when an unlisted file mentions zakah, when a listed file's number differs, and when a listed file is gone or no longer mentions it. The message has one line per file at fault, for example:
+### One change that affects everyone
 
-```
-  app/models/family.rb: not listed, 1 found
-  config/routes.rb: 3 pinned, 4 found
-```
+After login, a delayed service worker response could overwrite the new session cookie with an older copy. Forms on the first page then failed with HTTP 422 until the user reloaded it.
 
-## What it can't tell
-
-- **What a line does.** It counts lines. That a changed seam still does nothing with zakah off is the reviewer's to check.
-- **Files it doesn't read.** The root's own files, `README.md` among them, and Sure's other folders (`.github/`, `public/`, `mobile/`, `desktop/`, `charts/`, `vendor/` and the rest). A seam there isn't noticed.
-- **A line moved within a file,** or one swapped for another in the same file: the number stays the same.
-
-Locally it also reads files git ignores under its folders, such as `docs/superpowers/`. One that mentions zakah fails the test on that machine only.
-
-## Changing the list
-
-A pull request that adds, removes or moves a seam changes `SEAMS` in the test and the table above in the same commit, and the reviewer reads the changed lines. A file renamed shows as two lines in the failure: the old path pinned with none found, and the new one not listed.
-
-## A fix in Sure that isn't a seam
-
-`app/controllers/pwa_controller.rb` has one line that changes Sure for everyone, with zakah on or off: its two responses, `/service-worker` and `/manifest`, no longer send the session cookie back. It doesn't mention zakah, so it isn't in `SEAMS` and no number moves. It is an exception to [ADR-0012](../adr-zakah/ADR-0012-a-seam-stays-in-sures-file-when-it-follows-sures-own-pattern-and-a-test-pins-the-list.md), for [issue 92](https://github.com/osamaps518/sure-trust-me-zakah/issues/92).
-
-- **The bug.** Sure keeps the session in a cookie, and almost every response sends it back as it was when that request started. Login empties it, and the first page puts the token its forms need in it. A request that starts before that page has answered, and answers after it, puts back a cookie without the token. The page's forms are then refused with a 422 until it is reloaded. The browser's check for a new service worker is such a request.
-- **What the line closes.** The service worker's request only. Neither response needs the session, so nothing is lost. `test/controllers/pwa_controller_test.rb` checks that neither sets the cookie.
-- **What stays open.** Every other request still sends its cookie back. One that starts before the first page has answered, from another open tab for example, can still cause the same 422. `/release_highlight` can spread a lost token to the next page: the first click asks for it, at the same time as the page that click opens. It is asked for by a page that has already answered, so it does no harm while the cookie still holds that page's token. The bug is less likely, not gone, and the fix hasn't been replayed in a browser.
+Sure's `PwaController` now omits the session cookie from both `/service-worker` and `/manifest`. Neither needs it. This [exception to the integration policy](https://github.com/osamaps518/sure-trust-me-zakah/issues/92) applies even with Zakah disabled. `test/controllers/pwa_controller_test.rb` checks both responses. Other concurrent requests, including those from another tab, can still cause the same race.
 
 ## The rules zakah copies from Sure
 
-Each guard asks Sure's code and zakah's copy the same question on the same data, in the same test, and asserts that they agree and give the values the criteria give (`journey.md`, Batch 4). No rate or price provider is configured, so Sure answers from stored rates and prices alone. The guards for rules 1 and 6 call Sure's public methods directly. Those for rules 2, 3, 4, 5 and 7 (AC54 to AC59) run a whole sync first, then read Sure's public methods and the rows its sync wrote. The pension guard reads `Investment::SUBTYPES` directly. So a guard fails when Sure changes the rule, and its message shows what Sure now answers. Why: [ADR-0013](../adr-zakah/ADR-0013-zakahs-reads-of-sures-internals-stay-where-they-are-and-each-rule-it-copies-has-a-guard-test.md).
+Each test checks both implementations against the same example and expected result ([ADR-0013](../adr-zakah/ADR-0013-test-copied-rules.md)). Rules 1 and 6 use Sure's public methods directly. Rules 2–5 and 7 run a sync first, using stored prices and rates. Rule 8 reads Sure's pension classifications.
 
 | # | Rule | Zakah's copy | Sure's rule | Guard |
 |---|---|---|---|---|
@@ -84,9 +70,11 @@ Each guard asks Sure's code and zakah's copy the same question on the same data,
 
 Code that copies another of Sure's rules adds a row here and a guard of its own.
 
-## Known limits no guard covers
+## Known gaps in test coverage
 
-- **Rule 2's copy differs from Sure in two cases,** outside the guard's examples. [Issue 49](https://github.com/osamaps518/sure-trust-me-zakah/issues/49) fixes both and adds them to the guard.
-  - A price Sure uses that zakah doesn't check. A trade with no price of its own takes the security's nearest stored price, including one from before the account's first balance row. If that price is in another currency with no rate, Sure values the holding at the number unconverted, and zakah names no gap: it checks prices only from the first row on.
-  - A trade price zakah checks that Sure doesn't use. A stored security price outranks a trade's own price on its date. With a foreign trade and a stored price in the account's currency on the same day, Sure's value is right, but zakah names a gap for the trade, so the estimate is incomplete when it needn't be.
-- **A linked account's rows before a day its holding was valued one to one.** Sure works a linked account's history back from the provider's balance, so a holding valued one to one on the anchor's day moves each earlier row by the same amount, back to an earlier opening anchor or reconciliation, which resets the cash on its own date (`Balance::ReverseCalculator#calculate`). Zakah checks each row against the holdings of its own date only, so it names no gap on those earlier days. Zakah copies no rule for this, so no guard can test it, and nothing fixes it yet (`journey.md`, Assumptions, Batch 4's criteria).
+[Issue #49](https://github.com/osamaps518/sure-trust-me-zakah/issues/49) tracks two cases where the price check in rule 2 differs from Sure.
+
+- **A missing rate goes unnoticed.** Sure can value a trade using a security price from before the account's first balance. Zakah checks prices only from that first balance onward, so it can miss a missing exchange rate for the earlier price.
+- **A valid estimate is blocked.** A stored price in the account's currency takes precedence over a foreign trade price on the same day. Zakah can still flag the missing conversion for the unused trade price.
+
+There is a separate risk for linked accounts. Sure reconstructs earlier balances from the provider's balance. If it valued a holding at a one-to-one exchange rate there, the error can carry back to an earlier opening balance or reconciliation (`Balance::ReverseCalculator#calculate`). Zakah checks each day's holdings in isolation and can miss the effect on earlier days.
