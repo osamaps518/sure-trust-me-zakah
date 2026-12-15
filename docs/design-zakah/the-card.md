@@ -98,7 +98,9 @@ The accounts form and the debts form save holding the lock the year recorder tak
 
 The ask button beside the pill asks the state's question, under `zakah.ask`. In `year_due` it names the headline year's anniversary; in `incomplete` it quotes the blocker's message.
 
-Under the headline, in every state but `setup`: the net and the nisab (with the nisab's ask button), the bar, and "Valued on" (not in `year_due`, nor while below nisab today). The ring shows only in `hawl_running`. The "How this amount was calculated" popover shows in `year_due`, and "Why no zakah is due" in `below_nisab` or `reset` when the running result is below nisab; never in `incomplete`, whose running result can be due while the card says it can't be worked out yet. The families estimate is `family_food`.
+The actions sit beside the headline and its text, and under them where the card is too narrow for both, as on a phone.
+
+Under the headline, in every state but `setup`: the net and the nisab as two tiles, smaller than a headline amount (`app/views/zakah/_stat.html.erb`: a label, the value and an optional small line, which for the nisab holds its metal and its ask button), the bar, and "Valued on" (not in `year_due`, nor while below nisab today). The ring shows only in `hawl_running`. The "How this amount was calculated" popover shows in `year_due`, and "Why no zakah is due" in `below_nisab` or `reset` when the running result is below nisab; never in `incomplete`, whose running result can be due while the card says it can't be worked out yet. The families estimate is `family_food`.
 
 In `year_due` with a recorded headline year, the net, nisab, bar and popover, and the rate under the headline, are the year's, from its record (`zakah_card_figures`). The record keeps no eligible debt, so that popover has no debt-and-surplus rows. A provisional year was worked out from the running cycle, so it shows the running cycle's figures.
 

@@ -343,6 +343,22 @@ class ZakahTest < ApplicationSystemTestCase
     assert_card_fits_the_phone
   end
 
+  test "Mark as paid sits beside the amount's text, and under it on a phone" do
+    seed_example_a(HAWL_TODAY)
+    sign_in @user
+    visit zakah_path
+
+    assert_selector "[data-zakah-summary=year_due] [data-zakah-actions]"
+    text, actions = text_and_actions
+    assert_operator actions["left"], :>=, text["right"]
+    assert_operator actions["top"], :<, text["bottom"]
+
+    resize_to_phone
+    text, actions = text_and_actions
+    assert_operator actions["top"], :>=, text["bottom"]
+    assert_card_fits_the_phone
+  end
+
   test "on a phone, the card with the longest text, a reset with an account never asked about, is no wider than the screen" do
     seed_example_j_moved
     sign_in_on_phone
@@ -364,9 +380,13 @@ class ZakahTest < ApplicationSystemTestCase
   end
 
   private
-    # Signs in, then sizes the viewport, not the window, to the phone: the window's frame takes some of its height.
     def sign_in_on_phone
       sign_in @user
+      resize_to_phone
+    end
+
+    # Sizes the viewport, not the window, to the phone: the window's frame takes some of its height.
+    def resize_to_phone
       page.current_window.resize_to(*PHONE)
       viewport = page.evaluate_script("[window.innerWidth, window.innerHeight]")
       window = page.current_window.size
@@ -377,6 +397,13 @@ class ZakahTest < ApplicationSystemTestCase
     def open_drawer
       find("[data-action='app-layout#openMobileSidebar']").click
       assert_selector "#{DRAWER} [data-testid=account-sidebar-tabs]"
+    end
+
+    # Where the card's text and its actions sit on the screen.
+    def text_and_actions
+      page.evaluate_script(<<~JS)
+        ["text", "actions"].map((name) => document.querySelector(`[data-zakah-${name}]`).getBoundingClientRect().toJSON())
+      JS
     end
 
     # The card's right edge, what overflows inside it, and how far the document and #main scroll sideways.

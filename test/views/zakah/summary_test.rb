@@ -91,6 +91,20 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[role=progressbar]", count: 0
   end
 
+  test "net and nisab are two tiles, each a label over its amount, with the metal and the ask button under the nisab" do
+    seed_example_a
+
+    render_summary
+
+    assert_select "[data-zakah-summary] [data-zakah-stat]", count: 2 do |(net, nisab)|
+      assert_equal "Net zakatable wealth $20,000.00", net.text.squish
+      assert_select net, ".privacy-sensitive[data-zakah-summary-net]", text: "$20,000.00"
+      assert_equal "Nisab $595.00 (silver)", nisab.text.squish
+      assert_select nisab, ".privacy-sensitive[data-zakah-summary-nisab]", text: "$595.00"
+      assert_select nisab, "input[name='chat[content]'][value=?]", I18n.t("zakah.ask.nisab")
+    end
+  end
+
   test "a provisional year due explains its amount from the total, the debts and the surplus to the rate" do
     seed_example_a
     { credit_card: [ 15_000, {} ], vehicle: [ 10_000, { debt_offset: "surplus" } ] }.each do |name, (balance, answers)|
