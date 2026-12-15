@@ -1,15 +1,17 @@
-# Zakah design docs
+# Zakah design
 
-What zakah's parts are, as built. Why they are that way is in the ADRs, in [`docs/adr-zakah/`](../adr-zakah/).
+| Question | Guide |
+|---|---|
+| Which data does Zakah read or change in Sure? | [Integration points, background jobs and tests](zakah-in-sure.md) |
+| How do balances become an amount due? | [The calculation, with a worked example](the-calculation.md) |
+| Which answer do the page and assistant show first? | [The card and its seven states](the-card.md) |
+| What happens after the anniversary? | [Recording, paying and correcting completed years](completed-years.md) |
 
-- [The calculation](the-calculation.md): how the accounts, the madhab's rules, the nisab and the hawl become one result, and which class does each part.
-- [Completed years](completed-years.md): a completed year's row and the record of what counted.
-- [The card](the-card.md): the state the zakah page's card leads with, the order the states are chosen in, and each fact the report gives for them.
-- [Zakah in Sure](zakah-in-sure.md): the lines in Sure's own files that mention zakah, and the test that pins them; a fix in Sure that isn't one of them; the eight rules zakah copies from Sure, each with the test that guards it; and the known limits no guard covers.
+The [decision records](../adr-zakah/) explain the trade-offs behind these choices.
 
-## The diagrams
+## Updating the diagrams
 
-Each diagram is a [D2](https://d2lang.com) file with its SVG beside it. The repo's README shows the same SVGs. After changing a `.d2` file, render it again from this folder (D2 0.11.0) and commit both:
+The completed-year lifecycle uses Mermaid directly in Markdown. The two diagrams in the project README use [D2](https://d2lang.com). After editing a source file, render it here with D2 0.11.0 and commit the SVG alongside it.
 
 ```sh
 d2 zakah-in-sure.d2
