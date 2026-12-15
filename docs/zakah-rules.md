@@ -10,6 +10,7 @@ Fatwas are cited by site, language and number. For example, `en/470932` is `http
 
 - [Who sees the page](#who-sees-the-page)
 - [How the estimate is worked out](#how-the-estimate-is-worked-out)
+- [Completed years and payments](#completed-years-and-payments)
 - [Rules](#rules)
 - [Sources](#sources)
 - [Assumptions](#assumptions)
@@ -22,7 +23,7 @@ Zakah is optional. The page is off by default and stays hidden until the user tu
 
 ## How the estimate is worked out
 
-The page has five steps (Assets, Total, Debts, Nisab, Hawl) and a summary:
+The five sections below the summary show the assets included, their total, the debts deducted, the nisab and the dates of the hawl.
 
 ```
 deductible = the debt your madhab deducts (see Debts)
@@ -30,7 +31,17 @@ net        = max(zakatable_total - deductible, 0)
 zakah      = net × 2.5%   when the hawl is complete and net >= nisab
 ```
 
-Everything is valued on the hawl anniversary (or today, while the hawl is still running). Otherwise the summary shows **Hawl pending**, **Below nisab** or **Estimate incomplete**, and lists what is missing. A missing value makes the estimate incomplete; it is never counted as 0.
+Sure uses today's values while the hawl is running and the anniversary's values when it ends. **Below nisab** shows the shortfall. **Hawl running** shows the days left. The amount shown so far can change before the anniversary. **Estimate incomplete** identifies the first missing input. Sure treats a missing value as unknown.
+
+## Completed years and payments
+
+**Zakah history** lists completed years, newest first. A year marked **Not recorded yet** still reflects the current accounts and answers. Opening the page requests automatic recording in the background. That can wait for prices or for a decision about a new account.
+
+The latest unpaid year can head the summary for 28 days from the date Sure records it. Older amounts remain due and link to history. **What counted** shows the saved madhab, nisab, net wealth and account values where available. Later changes to balances or answers leave a recorded amount unchanged.
+
+**Nothing due** ends that hawl without starting another. **Not worked out yet** means the result is unknown, and later years that depend on it must wait. A separately confirmed start after that anniversary can proceed.
+
+**Mark as paid** records a date for a due year. **Undo** clears that date and keeps the calculation. To correct a saved amount, [preview the affected years](onboarding/zakah.md#9-correct-a-saved-year) with **Recalculate**. It uses today's answers and is available only when that year and all later years are unpaid.
 
 ## Rules
 
@@ -89,7 +100,7 @@ The user ticks the debts that are theirs (`CreditCard`, `Loan` and `OtherLiabili
 | When it is checked | On the anniversary itself. Once the hawl completes, zakah is a debt, and paying late never cancels it. A nisab that rises after the anniversary changes nothing | ar/140241, ar/288091, ar/218485 |
 | Gold held as gold | The zakah owed is 2.5% of the grams; paid late in cash, it is valued at the gold price on the payment day | ar/140241 |
 
-A day the app can't value can't start a hawl. The app proposes a start only after a day valued below nisab. If the history runs out or has a gap first, it shows the earliest day it can check and asks the user to enter the start.
+A day the app can't value can't start a hawl. Sure searches back to the last day that broke the hawl under the selected madhab. It also stops at a saved anniversary with **Nothing due**, even if the balance has since changed. It can suggest only a qualifying date after that boundary. If the history runs out or has a gap first, it shows the earliest day it can check and asks the user to enter the start.
 
 ### Madhabs
 
@@ -109,7 +120,7 @@ Each step whose rule differs from the Maliki default shows one line naming the v
 
 ### Families estimate
 
-When zakah is due, the summary says how many families it could feed for a month, priced at Islamic Relief Australia's A$99 Ramadan food pack (a family of up to five for a month). This is a charity estimate, not a fiqh rule.
+When the summary shows an amount due, it can also estimate how many families that amount could feed for a month. Smaller amounts are shown as days for one family. Sure uses Islamic Relief Australia's A$99 Ramadan food pack for a family of up to five and the exchange rate available for the anniversary. The estimate is omitted if the rate is missing or the amount covers less than one day. This comparison has no effect on zakah due.
 
 ## Sources
 
@@ -131,7 +142,7 @@ Charity figures, not fiqh rulings:
 ## Assumptions
 
 - **The user owns what they tick.** Sure doesn't assume every account is the user's (it may be a parent's account they manage), and it can't tell intention, so the user ticks their accounts and gives each one a kind.
-- **Balances are right.** The estimate is only as good as the balances in Sure. Balance history is used to propose a hawl start, but it isn't trusted on its own: an account counts as 0 before its first balance row, and opening balances default to two years back. The user confirms the start date.
+- **Balances are right.** Sure proposes a hawl start from balance history and asks the user to confirm it. It treats days before an account's first balance as zero only if the history starts from a recorded zero. Otherwise those days are unknown.
 - **A Hijri day is a whole Gregorian date.** A Hijri day begins at sunset, but the dates users enter have no time of day.
 - **A missing day 30.** When the anniversary month has no 30th, the hawl ends on that month's last day. This is an app convention, not a fiqh ruling, and it still needs a scholar's confirmation. It can bring the anniversary forward by at most one day.
 - **Prices up to 5 days old.** Weekends and holidays have no prices, so a price up to 5 days older than the day is used.
@@ -145,7 +156,8 @@ Charity figures, not fiqh rulings:
 - **Pensions and crypto need review.** The page marks them and leaves the estimate incomplete while they are ticked. It doesn't treat stablecoins as cash or value crypto as trade goods, as some scholars do, because Islamweb gives no ruling.
 - **Rental property and work vehicles.** There is no kind for a rented home or a car used for work. Their value isn't counted; the rent or income counts only once it sits in a ticked bank account.
 - **Interest inside a balance.** The app can't separate earned interest from a balance, or interest owed from a debt. The user has to adjust those amounts.
-- **One hawl for all wealth.** The app doesn't offer a separate hawl for each salary or gain, and it doesn't support paying early (ta'jil) or tracking payments already made.
+- **One hawl for all wealth.** The app doesn't offer a separate hawl for each salary or gain. It records one payment date per completed year. It doesn't track instalments or calculate advance payments (ta'jil).
+- **Unpaid zakah from earlier years.** The calculator does not deduct an earlier year's unpaid zakah from the next year's wealth. This can overstate the later estimate under the Hanafi rules. See [how years depend on each other](design-zakah/completed-years.md#how-years-depend-on-each-other).
 - **Price history.** The page never calls a price provider. A background import downloads gold, silver and exchange-rate history the first time the page opens, and the estimate is incomplete until it arrives. There are no manual prices.
 - **Silver needs a paid price plan.** Gold and silver prices come from Twelve Data, the only exchange-rate provider in Sure that has them (Yahoo Finance and Frankfurter have neither). Its free plan refuses silver (XAG), and Twelve Data says silver needs its Grow or Venture plan. Every madhab's nisab compares both metals, so on a free key the nisab stays unknown and the estimate never completes.
 - **The calendar table has an end.** Dates outside the Umm al-Qura table are reported as a gap, not guessed.
@@ -166,6 +178,7 @@ Charity figures, not fiqh rulings:
 | Net wealth, debts and the formula | `app/models/zakah/net_wealth.rb`, `app/models/zakah/calculator.rb` |
 | Nisab and metal prices | `app/models/zakah/nisab.rb`, `app/models/zakah/metal_price.rb` |
 | Hawl and the Umm al-Qura calendar | `app/models/zakah/hawl.rb`, `app/models/zakah/calendars/umm_al_qura.rb`, `config/zakah/umm_al_qura.yml` |
+| Completed years and payments | `app/models/zakah/year_recorder.rb`, `app/models/zakah_year.rb` |
 | Families estimate | `app/models/zakah/family_food.rb` |
 | The AI chat tool | `app/models/assistant/function/get_zakah.rb` |
 
