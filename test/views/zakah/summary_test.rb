@@ -186,11 +186,12 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     assert_select "[data-zakah-summary=reset]" do
       assert_select "[data-zakah-reset-never-asked] + [data-zakah-text]", text: /\AOn 2025-10-01/
-      assert_select "[data-zakah-reset-never-asked]",
-                    text: "New savings was added since you chose your accounts. If money moved into it, the drop may not be real. " \
-                          "Choose for it first."
-      assert_select "[data-zakah-actions] a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "Review accounts"
-      assert_select "[data-zakah-actions] form", count: 0
+      assert_select "[data-zakah-headline] + [data-zakah-reset-never-asked]", text: /\AWarning:/ do
+        assert_select "p", text: "New savings was added since you chose your accounts. If money moved into it, the drop may not be real. " \
+                                 "Choose for it first."
+        assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "Review accounts"
+      end
+      assert_select "[data-zakah-actions]", count: 0
       assert_select "[data-zakah-answer=never_asked]", count: 0
     end
 
@@ -215,10 +216,10 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     render_summary
 
-    assert_select "[data-zakah-reset-never-asked]",
+    assert_select "[data-zakah-reset-never-asked] p",
                   text: "Gold box and New savings were added since you chose your accounts. If money moved into one of them, " \
                         "the drop may not be real. Choose for them first."
-    assert_select "[data-zakah-actions] a", text: "Review accounts"
+    assert_select "[data-zakah-reset-never-asked] a", text: "Review accounts"
   end
 
   test "a reset below nisab today waits for nisab, with no Confirm" do
@@ -381,7 +382,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_answer :madhab, "Your numbers follow Maliki. Change" do
       assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_madhab_path, text: "Change"
     end
-    assert_answer :counted, "Counting 1 account"
+    assert_answer :counted, "Counting 1 of 10 accounts"
 
     ZakahAccountSetting.where(user: @user).delete_all
     render_summary
@@ -390,7 +391,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[data-zakah-answer]", count: 0
   end
 
-  test "the count is every ticked account, debts included, and 0 with nothing ticked" do
+  test "the count is every ticked account of every account the user can see, debts included, and 0 with nothing ticked" do
     seed_example_a(today: Date.new(2026, 6, 6))
     card = accounts(:credit_card)
     ZakahAccountSetting.find_by!(user: @user, account: card).update!(included: true)
@@ -399,15 +400,20 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     render_summary
 
-    assert_answer :counted, "Counting 2 accounts"
+    assert_answer :counted, "Counting 2 of 10 accounts"
 
     ZakahAccountSetting.where(user: @user).update_all(included: false)
     render_summary
 
-    assert_answer :counted, "Counting 0 accounts"
+    assert_answer :counted, "Counting 0 of 10 accounts"
+
+    @user.family.accounts.where.not(id: card.id).update_all(status: "disabled")
+    render_summary
+
+    assert_answer :counted, "Counting 0 of 1 account"
   end
 
-  test "an account never asked about is named, with Review accounts, and only while one is" do
+  test "an account never asked about is named in a warning under the headline, with Review accounts, and only while one is" do
     seed_example_a
     render_summary
 
@@ -416,9 +422,11 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     seed_new_savings
     render_summary
 
-    assert_answer :never_asked, "New since you chose your accounts: New savings. It isn't counted until you choose. Review accounts" do
+    assert_select "[data-zakah-summary=year_due] [data-zakah-headline] + [data-zakah-answer=never_asked]", text: /\AWarning:/ do
+      assert_select "p", text: "New since you chose your accounts: New savings. It isn't counted until you choose."
       assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "Review accounts"
     end
+    assert_select "[data-zakah-actions] a", text: "Mark as paid"
   end
 
   test "a recorded year due names the madhab and count it was worked out under, not today's" do
@@ -520,7 +528,39 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_answer :left_out, "Left out: Bitcoin"
   end
 
+  test "left out names two accounts, and counts three with a link to the assets step" do
+    seed_example_a(today: Date.new(2026, 6, 6))
+    leave_out_crypto("Coins")
+    render_summary
+
+    assert_answer :left_out, "Left out: Bitcoin and Coins"
+
+    leave_out_crypto("Ether")
+    render_summary
+
+    assert_answer :left_out, "Left out: 3 accounts See them" do
+      assert_select "a[href='#zakah-step-assets'][data-turbo=false][data-action='click->zakah-disclosures#open']", text: "See them"
+    end
+  end
+
+  test "a recorded year due counts the accounts its record left out" do
+    seed_example_a(today: Date.new(2026, 6, 25))
+    %w[Coins Ether].each { |name| leave_out_crypto(name) }
+    record_on(HAWL_TODAY)
+    ZakahAccountSetting.where(user: @user).update_all(included: true)
+
+    render_summary
+
+    assert_answer :left_out, "Left out: 3 accounts See them"
+  end
+
   private
+    def leave_out_crypto(name)
+      account = Account.create!(family: @user.family, owner: @user, name: name, balance: 10, currency: "USD",
+                                accountable: Crypto.new, status: "active")
+      ZakahAccountSetting.create!(user: @user, account: account, included: false)
+    end
+
     def assert_explanation_row(key, value, label: nil)
       assert_select "[data-zakah-explanation-row=#{key}]" do
         assert_select "dt", text: label if label

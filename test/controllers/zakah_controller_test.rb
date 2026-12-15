@@ -116,7 +116,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "[data-controller=zakah-disclosures] > header" do
       assert_select "a", count: 1
-      assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_madhab_path, text: "Choose my madhab"
+      assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_madhab_path, text: "Change my madhab"
       assert_select "form", count: 0
     end
     assert_select "[data-zakah-rule-note]", count: 0
@@ -531,7 +531,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
       assert_select "[data-zakah-answer=madhab]", text: /\AYour numbers follow Maliki\.\s+Change\z/ do
         assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_madhab_path, text: "Change"
       end
-      assert_select "[data-zakah-answer=counted]", text: "Counting 1 account"
+      assert_select "[data-zakah-answer=counted]", text: "Counting 1 of 10 accounts"
     end
 
     visit_on(Date.new(2026, 6, 15))
@@ -741,10 +741,10 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-zakah-summary=reset]" do
       assert_select "[data-zakah-reset-never-asked] + [data-zakah-text]",
                     text: /no longer counts\. A new hawl starts when your wealth reaches nisab again\.\z/
-      assert_select "[data-zakah-reset-never-asked]",
+      assert_select "[data-zakah-reset-never-asked] p",
                     text: "New savings was added since you chose your accounts. If money moved into it, the drop may not be real. " \
                           "Choose for it first."
-      assert_select "[data-zakah-actions] a[href=?]", edit_zakah_accounts_path, text: "Review accounts"
+      assert_select "[data-zakah-reset-never-asked] a[href=?]", edit_zakah_accounts_path, text: "Review accounts"
       assert_select "form[action=?]", zakah_hawl_path, count: 0
     end
 
@@ -780,7 +780,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     tool = Assistant::Function::GetZakah.new(@user)
     get zakah_path
 
-    assert_select "header a[href=?][data-turbo-frame=modal]", edit_zakah_madhab_path, text: "Choose my madhab"
+    assert_select "header a[href=?][data-turbo-frame=modal]", edit_zakah_madhab_path, text: "Change my madhab"
     assert_select "[data-zakah-answer=madhab] a[href=?][data-turbo-frame=modal]", edit_zakah_madhab_path, text: "Change"
     get edit_zakah_madhab_path
     assert_response :success

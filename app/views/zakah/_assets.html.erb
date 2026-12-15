@@ -1,4 +1,4 @@
-<%# locals: (breakdown:, rules:, gap_groups:) %>
+<%# locals: (breakdown:, rules:, left_out:, gap_groups:) %>
 <% asset_lines = breakdown.asset_lines %>
 <%= render "zakah/step", key: :assets, title: t("zakah.assets.title"), gap_groups: gap_groups,
            figure: t("zakah.assets.selected", count: asset_lines.size) do %>
@@ -6,6 +6,17 @@
     <%= render "zakah/lines", lines: asset_lines, label: t("zakah.assets.table_label") %>
   <% else %>
     <p class="text-sm text-secondary"><%= t("zakah.assets.empty") %></p>
+  <% end %>
+  <% if left_out.any? %>
+    <h3 class="text-sm font-medium text-primary"><%= t("zakah.assets.left_out") %></h3>
+    <%= render DS::Table.new(rows: left_out, inset: true, label: t("zakah.assets.left_out"), data: { zakah_left_out: "" }) do |table| %>
+      <% table.with_column(t("zakah.lines.account"), row_header: true) do |(account, _)| %>
+        <span class="break-words"><%= account.name %></span>
+      <% end %>
+      <% table.with_column(t("zakah.assets.ruling")) do |(_, treatment)| %>
+        <%= render DS::Pill.new(label: zakah_treatment_label(treatment), tone: :gray, marker: false) %>
+      <% end %>
+    <% end %>
   <% end %>
   <%= zakah_rule_note(rules, :worn_jewelry) %>
 

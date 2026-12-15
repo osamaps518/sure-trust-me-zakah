@@ -93,7 +93,7 @@ A day the app can't value can't start a hawl. The app proposes a start only afte
 
 ### Madhabs
 
-The user picks a madhab with **Choose my madhab**, which opens one dialog: **Start from** fills the three choices below with a madhab's view, and the choices stay editable. Saved, three choices equal to a madhab's follow that madhab; any others are the user's own rules. Maliki is the default, and the app doesn't record whether the user chose it. The four schools differ here on three rules; everything else is shared and cites Islamweb.
+The user picks a madhab with **Change my madhab**, which opens one dialog: **Start from** fills the three choices below with a madhab's view, and the choices stay editable. Saved, three choices equal to a madhab's follow that madhab; any others are the user's own rules. Maliki is the default, and the app doesn't record whether the user chose it. The four schools differ here on three rules; everything else is shared and cites Islamweb.
 
 | Rule | Hanafi | Maliki | Shafi'i | Hanbali |
 |---|---|---|---|---|

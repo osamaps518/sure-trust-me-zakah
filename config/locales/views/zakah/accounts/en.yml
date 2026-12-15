@@ -25,7 +25,9 @@ en:
       empty: You haven't ticked any assets yet.
       interest_note: Interest isn't zakatable. All of it must be given away, and giving it away isn't zakah. If a balance here includes interest you earned, take that interest out of it.
       interest_title: Earned interest
+      left_out: Left out
       open_form: Choose your accounts
+      ruling: Ruling
       selected:
         one: 1 asset
         other: "%{count} assets"

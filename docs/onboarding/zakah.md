@@ -17,7 +17,7 @@ The page has a summary card at the top, then five numbered steps: **Assets**, **
 
 The madhabs differ on a few rules, so pick yours first. Sure uses the **Maliki** view until you choose.
 
-1. Click **Choose my madhab** at the top right of the page. The **Your madhab** dialog opens with the choices you follow now.
+1. Click **Change my madhab** at the top right of the page. The **Your madhab** dialog opens with the choices you follow now.
 2. In **Start from**, pick Hanafi, Maliki, Shafi'i or Hanbali. The rules below fill in with that madhab's view:
    - **Jewelry that is worn**: counted or not counted.
    - **Debts you owe**: deducted in full, deducted after surplus assets, or not deducted.

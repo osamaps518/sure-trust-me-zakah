@@ -6,7 +6,7 @@
 <% blocker = report.blocker %>
 <% preparing = blocker&.reason == :missing_metal_quote && report.prices&.importing %>
 <% below_today = hawl.below_nisab_today %>
-<% unasked = state == :reset ? report.never_asked_accounts.map(&:name) : [] %>
+<% unasked = state == :setup ? [] : report.never_asked_accounts.map(&:name) %>
 <% dated = ->(date) { zakah_date(date, report.calendar.from_date(date)) } %>
 <% private_amount = ->(money) { tag.span(format_money(money), class: "tabular-nums privacy-sensitive") } %>
 <% figures = zakah_card_figures(report) unless state == :setup %>
@@ -61,6 +61,15 @@
           <% end %>
         </p>
 
+        <% if unasked.any? %>
+          <%= tag.div(class: "py-2", data: state == :reset ? { zakah_reset_never_asked: "" } : { zakah_answer: "never_asked" }) do %>
+            <%= render DS::Alert.new(variant: :warning) do %>
+              <p><%= t(state == :reset ? ".reset.never_asked" : ".never_asked", count: unasked.size, names: unasked.to_sentence) %></p>
+              <%= render DS::Link.new(text: t("zakah.summary_answers.review_accounts"), href: edit_zakah_accounts_path, variant: :default, frame: :modal) %>
+            <% end %>
+          <% end %>
+        <% end %>
+
         <% text = case state
                   when :below_nisab
                     hawl.complete ? t("zakah.result.below_nisab", date: dated.(hawl.anniversary_on)) : t(".below_nisab.text", nisab: format_money(report.nisab.threshold))
@@ -85,11 +94,6 @@
                     end
                     [ t(".reset.text", date: dated.(drop.on), net: format_money(drop.net), nisab: format_money(drop.nisab), start: dated.(drop.start_on)), ending ].join(" ")
                   end %>
-        <% if unasked.any? %>
-          <p class="text-sm text-secondary" data-zakah-reset-never-asked>
-            <%= t(".reset.never_asked", count: unasked.size, names: unasked.to_sentence) %>
-          </p>
-        <% end %>
         <% if text %>
           <p class="<%= class_names("text-sm text-secondary", "privacy-sensitive": state == :reset) %>" data-zakah-text><%= text %></p>
         <% end %>
@@ -115,9 +119,7 @@
         <% when :setup %>
           <%= render DS::Link.new(text: t(".setup.choose_accounts"), href: edit_zakah_accounts_path, frame: :modal) %>
         <% when :start_found, :reset %>
-          <% if unasked.any? %>
-            <%= render DS::Link.new(text: t("zakah.summary_answers.review_accounts"), href: edit_zakah_accounts_path, frame: :modal) %>
-          <% elsif hawl.found_start_on %>
+          <% if hawl.found_start_on && (state == :start_found || unasked.empty?) %>
             <%= render DS::Button.new(text: t("zakah.hawl.confirm_found"), href: zakah_hawl_path, method: :patch,
                                       params: { zakah_setting: { hawl_start_on: hawl.found_start_on.iso8601 }, meaning: report.confirm_meaning }) %>
           <% end %>

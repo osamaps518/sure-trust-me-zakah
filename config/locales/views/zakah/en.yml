@@ -135,7 +135,7 @@ en:
         talfiq_note: Mixing views is allowed only for a real need, not to pick the easiest view each time.
         talfiq_source: Dar al-Ifta research 2393
         title: Your madhab
-      edit_custom: Choose my madhab
+      edit_custom: Change my madhab
       names:
         hanafi: Hanafi
         hanbali: Hanbali
@@ -219,6 +219,9 @@ en:
         more: "%{count} more to review"
         pill: Estimate incomplete
       net_wealth: Net zakatable wealth
+      never_asked:
+        one: 'New since you chose your accounts: %{names}. It isn''t counted until you choose.'
+        other: 'New since you chose your accounts: %{names}. They aren''t counted until you choose.'
       nisab: Nisab
       nisab_basis: "(%{metal})"
       other_year_html: "%{amount} due since %{date}."
@@ -255,12 +258,14 @@ en:
       counted:
         one: Counting 1 account
         other: Counting %{count} accounts
+      counted_of:
+        one: Counting %{counted} of 1 account
+        other: Counting %{counted} of %{count} accounts
       left_out: 'Left out: %{names}'
+      left_out_count: 'Left out: %{count} accounts'
       madhab: Your numbers follow %{madhab}.
-      never_asked:
-        one: 'New since you chose your accounts: %{names}. It isn''t counted until you choose.'
-        other: 'New since you chose your accounts: %{names}. They aren''t counted until you choose.'
       review_accounts: Review accounts
+      see_left_out: See them
     summary_explanation:
       below: On %{date}, your net zakatable wealth was below the nisab, so no zakah is due.
       deducted: Minus debts deducted

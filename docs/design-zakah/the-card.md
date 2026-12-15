@@ -49,8 +49,9 @@ These hold in every state, from today's answers:
 
 - `madhab_name`: the madhab's name, or the user's own rules' name, "My rules" when unnamed.
 - `counted_accounts_count`: every ticked account, debts and exempt ones included.
+- `visible_accounts_count`: every visible account the user can open, debts included, ticked or not.
 - `never_asked_accounts`: the visible accounts the user can open with no answer in the accounts form.
-- `left_out_accounts`: the unticked accounts whose ruling is "review", or whose kind needs a gold weight (Journey's D9, [ADR-0017](../adr-zakah/ADR-0017-leave-it-out-unticks-the-account-and-left-out-is-worked-out-from-ticks-and-rulings.md)). Worked out from the ticks and rulings, with no column. An account the user unticked for another reason is listed too when its ruling is one of these; any other unticked account is not.
+- `left_out_accounts`: the unticked accounts whose ruling is "review", or whose kind needs a gold weight (Journey's D9, [ADR-0017](../adr-zakah/ADR-0017-leave-it-out-unticks-the-account-and-left-out-is-worked-out-from-ticks-and-rulings.md)). Worked out from the ticks and rulings, with no column. An account the user unticked for another reason is listed too when its ruling is one of these; any other unticked account is not. `left_out_treatments` gives the same accounts, each with its ruling.
 
 The recorder writes the same two lists into a year's record, from the same two methods (`Zakah::Report.never_asked_accounts`, `Zakah::Report.left_out_accounts`).
 
@@ -103,16 +104,19 @@ In `year_due` with a recorded headline year, the net, nisab, bar and popover, an
 
 ### The answers behind the figure
 
-In every state but `setup`, the card ends with up to four lines (`app/views/zakah/_summary_answers.html.erb`, words under `zakah.summary_answers`), each only when it has something to say:
+In every state but `setup`, the card ends with up to three lines (`app/views/zakah/_summary_answers.html.erb`, words under `zakah.summary_answers`), each only when it has something to say:
 
 - "Your numbers follow %{madhab}." with Change, which opens the madhab dialog. Always shown: the app can't tell a user who chose Maliki from one who never looked (Journey's D8).
-- "Counting %{count} accounts": `counted_accounts_count`, so "Counting 0 accounts" when the form was saved with nothing ticked.
-- "New since you chose your accounts: %{names}." with Review accounts, which opens the accounts form: `never_asked_accounts`.
-- "Left out: %{names}": `left_out_accounts`.
+- "Counting %{counted} of %{count} accounts": `counted_accounts_count` of `visible_accounts_count`, so "Counting 0 of 10 accounts" when the form was saved with nothing ticked. Both count debts, so neither is the Assets step's number. It is text, not a ring: an account left unticked on purpose, such as a spouse's, isn't progress still to make.
+- "Left out: %{names}" for one or two `left_out_accounts`. For more, "Left out: %{count} accounts" with See them, which opens the Assets step: under the counted assets, its table "Left out" lists each with its ruling, however many there are.
 
-In `year_due` with a recorded headline year, the madhab, the count and Left out are the year's, from its record, since its amount was worked out under them. Change still opens the dialog, which changes the running cycle and later years, not that one. A provisional year shows today's. The new-accounts line is always today's.
+In `year_due` with a recorded headline year, the madhab, the count and Left out are the year's, from its record, since its amount was worked out under them. Change still opens the dialog, which changes the running cycle and later years, not that one. A provisional year shows today's. A recorded year says "Counting %{count} accounts", with no "of": its record holds what counted, not how many accounts there were. The Assets step always lists today's left-out accounts, so under a recorded year its table can differ from the card's count, or be missing.
 
-In `reset`, the new-accounts line gives way to the reset's own: before the reset's text, "%{names} was added since you chose your accounts. If money moved into it, the drop may not be real. Choose for it first." (or "were added", "one of them", "for them" for several), with Review accounts in place of Confirm this date or the start-date form. Confirming overwrites the only stored start, so it is offered only once every account is answered, ticked or not.
+### The accounts never asked about
+
+While there are any `never_asked_accounts`, every state but `setup` names them in a warning directly under the headline: "New since you chose your accounts: %{names}. It isn't counted until you choose." (or "They aren't" for several), with Review accounts, which opens the accounts form. They are always today's. It is a warning because no visit records a year while there is one ([ADR-0011](../adr-zakah/ADR-0011-the-recorder-waits-while-there-are-accounts-the-user-was-never-asked-about-and-mark-paid-records-anyway.md)).
+
+In `reset`, the warning says the reset's own sentence instead: "%{names} was added since you chose your accounts. If money moved into it, the drop may not be real. Choose for it first." (or "were added", "one of them", "for them" for several), with no Confirm this date or start-date form. Confirming overwrites the only stored start, so it is offered only once every account is answered, ticked or not.
 
 ### The other unpaid years
 

@@ -13,7 +13,7 @@
 
   <ol class="space-y-4">
     <% steps = {
-         assets: { breakdown: @report.breakdown, rules: @report.rules },
+         assets: { breakdown: @report.breakdown, rules: @report.rules, left_out: @report.left_out_treatments },
          total: { breakdown: @report.breakdown, rules: @report.rules },
          debts: { breakdown: @report.breakdown, net: @report.net, rules: @report.rules },
          nisab: { nisab: @report.nisab, rules: @report.rules, prices: @report.prices },
