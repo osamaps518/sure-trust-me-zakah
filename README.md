@@ -1,128 +1,129 @@
-[![Ask DeepWiki](https://img.shields.io/badge/Ask-DeepWiki-blue)](https://deepwiki.com/we-promise/sure)
-[![View performance data on Skylight](https://badges.skylight.io/typical/s6PEZSKwcklL.svg)](https://oss.skylight.io/app/applications/s6PEZSKwcklL)
-[![Dosu](https://raw.githubusercontent.com/dosu-ai/assets/main/dosu-badge.svg)](https://app.dosu.dev/a72bdcfd-15f5-4edc-bd85-ea0daa6c3adc/ask)
-[![Pipelock Security Scan](https://github.com/we-promise/sure/actions/workflows/pipelock.yml/badge.svg)](https://github.com/we-promise/sure/actions/workflows/pipelock.yml)
+# Zakah for Sure
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/we-promise/sure/main/docs/screenshots/dashboard-dark.webp">
-  <img alt="The Sure dashboard in two columns (cashflow, net worth, spending and outflows) beside the AI assistant answering a question about savings" src="https://raw.githubusercontent.com/we-promise/sure/main/docs/screenshots/dashboard-light.webp">
-</picture>
+A zakah calculator built into [Sure](https://github.com/we-promise/sure), an open-source personal finance app. Sure already knows your accounts, their daily balances and your investments, so the zakah page can answer the questions people open it with: have I reached nisab, how long until my zakah is due, and how much is it?
 
-<p align="center">
-  <!-- Keep these links. Translations will automatically update with the README. -->
-  <a href="https://readme-i18n.com/de/we-promise/sure">Deutsch</a> | 
-  <a href="https://readme-i18n.com/es/we-promise/sure">Español</a> | 
-  <a href="https://readme-i18n.com/fr/we-promise/sure">Français</a> | 
-  <a href="https://readme-i18n.com/ja/we-promise/sure">日本語</a> | 
-  <a href="https://readme-i18n.com/ko/we-promise/sure">한국어</a> | 
-  <a href="https://readme-i18n.com/pt/we-promise/sure">Português</a> | 
-  <a href="https://readme-i18n.com/ru/we-promise/sure">Русский</a> | 
-  <a href="https://readme-i18n.com/zh/we-promise/sure">中文</a>
-</p>
+You tick the accounts that are yours and pick your madhab. The app finds the day your wealth first reached nisab, counts one Hijri year from it once you confirm it, and says what is due. When it is missing something it needs, it says what, instead of guessing.
 
-# Sure: The personal finance app for everyone
+> It gives an estimate, not a fatwa. The rulings it applies, their sources and its known limits are in [`docs/zakah-rules.md`](docs/zakah-rules.md).
 
-<b>Get
-involved: [Discord](https://discord.gg/36ZGBsxYEK) • [Website](https://sure.am) • [Issues](https://github.com/we-promise/sure/issues)</b>
+A team of three built the first version in a 24-hour hackathon on 4-5 December 2026 ([the team's fork](https://github.com/osamaps518/sure)). This repo is my individual second round. Everything after the tag `team-baseline` is mine.
 
-> [!IMPORTANT]
-> This repository is a community fork of the now-abandoned Maybe Finance project. <br />
-> Learn more in their [final release](https://github.com/maybe-finance/maybe/releases/tag/v0.6.0) doc.
+## Demo
 
-## Backstory
+<!-- TODO: the demo video goes here once the UI cleanup is merged. -->
 
-The [Maybe Finance](https://github.com/maybe-finance/maybe) (archived/abandoned repo) team spent most of 2021–2022 building a full-featured personal finance and wealth management app. It even included an “Ask an Advisor” feature that connected users with a real CFP/CFA — all included with your subscription.
+## What I changed, and why
 
-The business end of things didn't work out, and so they stopped developing the app in mid-2023.
+This round asked for a stronger solution, not a bigger one. I started from what a user would find wrong with the page, then from what a maintainer of Sure would.
 
-After spending nearly $1 million on development (employees, contractors, data providers, infra, etc.), the team open-sourced the app. Their goal was to let users self-host it for free — and eventually launch a hosted version for a small fee.
+| What was weak | What I changed |
+|---|---|
+| **The page followed the order of the calculation, not the user's question.** With the hawl running, it led with a date and left you to work out the days. Below nisab, it never said how far. | The card at the top leads with the answer for the state you are in: how far from nisab, the days left, the amount due with its pay button, or what is missing and how to fix it ([#71](https://github.com/osamaps518/sure-trust-me-zakah/pull/71), [#93](https://github.com/osamaps518/sure-trust-me-zakah/pull/93)). |
+| **The page and the AI assistant could disagree.** For the same user, the page said $16,722.68 was due while the assistant said the hawl was still running. | One report works out the state. The page, the history and the assistant all read it, and none of them works anything out again ([#50](https://github.com/osamaps518/sure-trust-me-zakah/pull/50), [#71](https://github.com/osamaps518/sure-trust-me-zakah/pull/71)). |
+| **A completed year couldn't be trusted.** Opening the page is what saved it, and it kept an amount with nothing to say how it was reached. | A background job records each year once, with the accounts, rules and nisab behind the amount. Opening the page changes no zakah record ([#50](https://github.com/osamaps518/sure-trust-me-zakah/pull/50)). |
+| **A mistake in a past year couldn't be fixed.** A start date before a saved year was accepted, then ignored. | An unpaid year can be recalculated, with a preview before anything is saved. The start-date form asks what a date means when it reaches back over a completed year ([#73](https://github.com/osamaps518/sure-trust-me-zakah/pull/73)). |
+| **Sure could break zakah without anyone noticing.** Zakah copies eight of Sure's own rules to read its balances correctly, and only one copy was checked against Sure. | Each copied rule has a test that asks Sure and zakah the same question and fails when they differ ([#51](https://github.com/osamaps518/sure-trust-me-zakah/pull/51)). |
+| **Zakah leaked into Sure.** Its demo data was part of Sure's default demo data, which also loads for people who never open the page. | Sure's demo data is its own again. A test pins every line in Sure's files that mentions zakah, so a new one can't slip in ([#30](https://github.com/osamaps518/sure-trust-me-zakah/pull/30), [#51](https://github.com/osamaps518/sure-trust-me-zakah/pull/51)). |
+| **No link led to the page on a phone.** | It is in the phone's account drawer, and the card is designed for a phone's width ([#71](https://github.com/osamaps518/sure-trust-me-zakah/pull/71)). |
+| **The team round's last three pull requests were merged with failing checks,** and the reasons behind its decisions were on one laptop. | The failing tests are fixed, and the decisions are in the repo ([#30](https://github.com/osamaps518/sure-trust-me-zakah/pull/30)). |
 
-They actually did launch that hosted version … briefly.
+**What I left out on purpose:** new rulings, new asset types, zakah for a whole family, and an Arabic layout. Each would make the page bigger before it was right. The gaps I know about and haven't closed are in the [open issues](https://github.com/osamaps518/sure-trust-me-zakah/issues).
 
-That also didn’t work out — at least not as a sustainable B2C business — so now here we are: hosting a community-maintained fork to keep the codebase alive and see where this can go next.
+## Where zakah fits in Sure
 
-Join us!
+Zakah reads Sure's books and keeps its own. It never changes an account, a balance or a transaction. With zakah turned off, the lines it adds to Sure's files do nothing.
 
-## Hosting Sure
-
-Sure is a fully working personal finance app that can be [self hosted with Docker](docs/hosting/docker.md).
-Sure can be accessed from a browser, the macOS desktop app, the mobile app, API
-clients, and LLM agents. See [Sure Clients](docs/clients.md) for an overview.
-
-## Forking and Attribution
-
-This repo is a community fork of the archived Maybe Finance repo.
-You’re free to fork it under the AGPLv3 license — but we’d love it if you stuck around and contributed here instead.
-
-To stay compliant and avoid trademark issues:
-
-- Be sure to include the original [AGPLv3 license](https://github.com/maybe-finance/maybe/blob/main/LICENSE) and clearly state in your README that your fork is based on Maybe Finance but is **not affiliated with or endorsed by** Maybe Finance Inc.
-- "Maybe" is a trademark of Maybe Finance Inc. and therefore, use of it is NOT allowed in forked repositories (or the logo)
-
-## Performance Issues
-
-With data-heavy apps, inevitably, there are performance issues. We've set up a public dashboard showing the problematic requests seen on the demo site, along with the stacktraces to help debug them.
-
-[https://www.skylight.io/app/applications/s6PEZSKwcklL/recent/6h/endpoints](https://oss.skylight.io/app/applications/s6PEZSKwcklL/recent/6h/endpoints)
-
-Any contributions that help improve performance are very much welcome.
-
-## Local Development Setup
-
-**If you are trying to _self-host_ the app, [read this guide to get started](docs/hosting/docker.md).**
-
-The instructions below are for developers to get started with contributing to the app.
-
-### Requirements
-
-- See `.ruby-version` file for required Ruby version
-- PostgreSQL >9.3 (latest stable version recommended)
-- Redis > 5.4 (latest stable version recommended)
-
-### Getting Started
-```sh
-cd sure
-cp .env.local.example .env.local
-bin/setup
-bin/dev
-
-# Optionally, load demo data
-rake demo_data:default
+```mermaid
+flowchart LR
+  subgraph Sure
+    books[Accounts, daily balances, holdings]
+    fx[Exchange rates, with gold and silver]
+    seams[Routes, navigation, settings, assistant]
+  end
+  subgraph Zakah
+    readers[Zakah page and assistant tool]
+    report[The report: one answer, read-only]
+    tables[(Zakah's three tables)]
+    prices[Price import job]
+    recorder[Year recording job]
+  end
+  seams --> readers
+  readers --> report
+  books --> report
+  fx --> report
+  tables --> report
+  readers -. the page queues .-> prices
+  readers -. the page queues .-> recorder
+  prices --> fx
+  recorder --> tables
 ```
 
-Visit http://localhost:3000 to view the app.
+## How I worked
 
-If you loaded the optional demo data, log in with these credentials:
+Each batch of features went through five steps:
 
-- Email: `user@example.com`
-- Password: `Password1!`
+1. **Spec design.** Agree on the problem, choose a design and write down what was rejected, then split it into small issues with criteria that can be tested.
+2. **Spec review.** Other AI models try to break the spec before any code exists. Each finding is checked against the code, then fixed or rejected with evidence.
+3. **Test-driven implementation.** Each issue is built test-first against its criteria.
+4. **Review.** The whole batch is checked against its spec for scope, simplicity and bugs.
+5. **Pull request.** CI runs the full test suite, and the pull request matches each criterion to the test that proves it.
 
-For further instructions, see guides below.
+Two batches of small fixes had no spec, only issues that say what done means: the first one ([#30](https://github.com/osamaps518/sure-trust-me-zakah/pull/30)) and the page's polish ([#93](https://github.com/osamaps518/sure-trust-me-zakah/pull/93)).
 
-### Setup Guides
+The specs are in [`docs/specs-zakah/`](docs/specs-zakah/): [`project.md`](docs/specs-zakah/project.md) for the round and [`journey.md`](docs/specs-zakah/journey.md) for the page. I would normally delete a spec once its work is merged. These are kept only so you can review how the work was planned. They aren't documentation, and the code may have moved on from them.
 
-- [Mac dev setup](https://github.com/we-promise/sure/wiki/Mac-Dev-Setup-Guide)
-- [Linux dev setup](https://github.com/we-promise/sure/wiki/Linux-Dev-Setup-Guide)
-- [Windows dev setup](https://github.com/we-promise/sure/wiki/Windows-Dev-Setup-Guide)
-- Dev containers - visit [this guide](https://code.visualstudio.com/docs/devcontainers/containers)
+## The documentation
 
-### One-click Install
+| To find out | Read |
+|---|---|
+| How to use the page | [Estimating your Zakah](docs/onboarding/zakah.md) |
+| Which rulings apply, and their sources | [Zakah rules](docs/zakah-rules.md) |
+| What was built | The design docs |
+| Why it was built that way | The decision records (ADRs) |
 
-Render expects each button target branch to have a `render.yaml` at the repository root. The branch-ready Blueprint files live in `branches/<branch-name>/render.yaml` in a separate repo and can be copied to each corresponding branch root.
+**Design docs**, in [`docs/design-zakah/`](docs/design-zakah/):
 
-| Option | What it deploys | `latest` | `stable` |
-| --- | --- | --- | --- |
-| **Sure - No AI** | Sure web, Sidekiq worker, Render Postgres, and Render Key Value. AI tokens are intentionally blank. | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/we-promise/sure-render-templates/tree/sure-no-ai-latest) | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/we-promise/sure-render-templates/tree/sure-no-ai) |
-| **Sure - Simple AI** | Sure with OpenAI-backed AI settings, pgvector-ready Postgres, Sidekiq, and Render Key Value. Render prompts for the OpenAI token. | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/we-promise/sure-render-templates/tree/sure-simple-ai-latest) | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/we-promise/sure-render-templates/tree/sure-simple-ai) |
-| **Sure - External AI** | Sure with external assistant settings plus AlphaClaw, which manages the OpenClaw gateway on Render. | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/we-promise/sure-render-templates/tree/sure-external-ai-latest) | [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/we-promise/sure-render-templates/tree/sure-external-ai) |
+- [The card](docs/design-zakah/the-card.md): the seven states, the order they are chosen in, and what each one shows.
+- [Completed years](docs/design-zakah/completed-years.md): what a year's record holds, and how it is recorded, paid, recalculated and corrected.
+- [Zakah in Sure](docs/design-zakah/zakah-in-sure.md): every place zakah touches Sure's files, the rules it copies, and the tests that guard both.
 
-[![Run on PikaPods](https://www.pikapods.com/static/run-button.svg)](https://www.pikapods.com/pods?run=sure)
+**ADRs**, in [`docs/adr-zakah/`](docs/adr-zakah/). 0000 to 0007 record the team round's decisions, and 0008 to 0020 are this round's.
 
-[![Deploy on Hostim](https://hostim.dev/img/deploy-button.svg)](https://console.hostim.dev/dashboard?preview=1&modal=1&template=sure)
+| Topic | Decisions |
+|---|---|
+| The records themselves | [0000](docs/adr-zakah/ADR-0000-record-each-decision-in-its-own-numbered-adr.md) one decision per file |
+| The calculation | [0002](docs/adr-zakah/ADR-0002-hijri-dates-come-from-an-umm-al-qura-table-and-dates-outside-it-are-a-gap.md) the Hijri calendar, [0003](docs/adr-zakah/ADR-0003-rulings-come-from-a-madhab-with-closed-options-the-default-is-maliki-and-the-user-picks-one-of-four-or-their-own-rules.md) where rulings come from, [0004](docs/adr-zakah/ADR-0004-a-value-the-app-cant-know-makes-the-estimate-incomplete-never-zero.md) an unknown value is never zero, [0005](docs/adr-zakah/ADR-0005-the-user-ticks-their-accounts-each-at-100-percent-for-the-current-user-only.md) whose accounts count, [0006](docs/adr-zakah/ADR-0006-metal-prices-come-from-imported-xau-xag-rates-never-fetched-by-the-page-and-never-typed.md) gold and silver prices |
+| The hawl's start | [0001](docs/adr-zakah/ADR-0001-the-app-finds-the-hawl-start-from-account-data-and-the-user-confirms-it.md) the app finds it and the user confirms it, [0007](docs/adr-zakah/ADR-0007-zakah-is-calculated-only-from-a-confirmed-start-and-a-real-drop-below-nisab-resets-the-hawl.md) what resets it, [0020](docs/adr-zakah/ADR-0020-the-start-date-form-asks-what-a-date-means-and-only-correct-my-original-date-can-go-before-a-recorded-year.md) what changing it means |
+| Completed years | [0008](docs/adr-zakah/ADR-0008-a-years-row-gains-start-on-outcome-and-one-json-record-and-paid-on-replaces-paid-at.md) what a year stores, [0009](docs/adr-zakah/ADR-0009-one-service-records-completed-years-one-year-at-a-time-under-a-lock-in-the-familys-time-zone.md) the one service that writes it, [0010](docs/adr-zakah/ADR-0010-the-recorder-imports-every-days-prices-of-a-year-before-recording-it-and-the-record-counts-the-days-still-unchecked.md) and [0011](docs/adr-zakah/ADR-0011-the-recorder-waits-while-there-are-accounts-the-user-was-never-asked-about-and-mark-paid-records-anyway.md) what it waits for, [0018](docs/adr-zakah/ADR-0018-recalculate-previews-every-affected-year-and-saves-all-of-them-in-one-transaction-or-none.md) recalculating, [0019](docs/adr-zakah/ADR-0019-an-unknown-year-holds-back-only-the-cycle-that-chains-from-it-a-start-the-user-confirmed-after-its-anniversary-is-followed.md) a year that can't be worked out |
+| The card and its forms | [0014](docs/adr-zakah/ADR-0014-the-report-names-one-state-the-first-of-seven-in-a-fixed-order-that-applies.md) one state at a time, [0015](docs/adr-zakah/ADR-0015-a-due-year-leads-the-card-for-28-days-from-its-rows-created-at-and-every-get-of-the-page-queues-the-recording-prefetches-included.md) how long a due year leads, [0016](docs/adr-zakah/ADR-0016-the-madhab-is-chosen-in-one-dialog-the-three-choices-decide-what-is-stored-and-nothing-records-whether-it-was-chosen.md) choosing a madhab, [0017](docs/adr-zakah/ADR-0017-leave-it-out-unticks-the-account-and-left-out-is-worked-out-from-ticks-and-rulings.md) leaving an account out |
+| Living inside Sure | [0012](docs/adr-zakah/ADR-0012-a-seam-stays-in-sures-file-when-it-follows-sures-own-pattern-and-a-test-pins-the-list.md) where zakah may touch Sure's files, [0013](docs/adr-zakah/ADR-0013-zakahs-reads-of-sures-internals-stay-where-they-are-and-each-rule-it-copies-has-a-guard-test.md) guarding the rules it copies |
 
-## License and Trademarks
+## Try it
 
-Maybe and Sure are both distributed under
-an [AGPLv3 license](https://github.com/we-promise/sure/blob/main/LICENSE).
-- "Maybe" is a trademark of Maybe Finance, Inc.
-- "Sure" is not, and refers to this community fork.
+You need the Ruby version in `.ruby-version`, Node, PostgreSQL and Redis. Sure's [setup guides](https://github.com/we-promise/sure#setup-guides) cover each system.
+
+```sh
+cp .env.local.example .env.local
+bin/setup
+bin/rails demo_data:default   # Sure's own demo data, about two minutes
+bin/rails demo_data:zakah     # the zakah families, with made-up gold and silver prices
+bin/dev
+```
+
+Open http://localhost:3000, log in, and click **Zakah** in the sidebar. Each login opens in a different state. The password is always `Password1!`.
+
+| Login | What the page shows |
+|---|---|
+| `user@example.com` | A year's zakah is due, on Sure's full demo family |
+| `zakah-pending@example.com` | The hawl is running |
+| `zakah-found-start@example.com` | Nisab was reached, and the date found waits to be confirmed |
+| `zakah-debts-exceed-assets@example.com` | Below nisab |
+| `zakah-confirmed-start-resets@example.com` | A drop below nisab reset the hawl |
+
+With your own data, gold and silver prices come from Twelve Data, and silver needs one of its paid plans.
+
+## Sure, Maybe and the licence
+
+This is a copy of [Sure](https://github.com/we-promise/sure), itself a community fork of the archived [Maybe Finance](https://github.com/maybe-finance/maybe). It isn't affiliated with or endorsed by either. For Sure itself, including how to host it, read [its README](https://github.com/we-promise/sure#readme). "Maybe" is a trademark of Maybe Finance, Inc.
+
+Distributed under the [AGPLv3 licence](LICENSE), as Sure and Maybe are.
