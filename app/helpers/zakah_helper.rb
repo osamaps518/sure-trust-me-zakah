@@ -141,29 +141,17 @@ module ZakahHelper
 
   def zakah_amount(money) = money ? format_money(money) : t("zakah.unknown_amount")
 
-  # The card's bar, as percents of its width: the net's fill and the nisab's
-  # mark. The bar ends at the net, or a tenth past nisab when the net is less
-  # than that. Nil without a net or a positive nisab
-  # (docs/design-zakah/the-card.md).
+  # The card's bar below nisab, as percents of its width: the net's fill and
+  # the nisab's mark. The bar ends a tenth past nisab. Nil at or above nisab,
+  # and without a net or a positive nisab (docs/design-zakah/the-card.md).
   def zakah_wealth_bar(net, threshold)
-    return unless net && threshold&.positive?
+    return unless net && threshold&.positive? && net.amount < threshold.amount
 
-    maximum = [ net.amount, threshold.amount * BigDecimal("1.1") ].max
+    maximum = threshold.amount * BigDecimal("1.1")
     {
       net_percent: (net.amount / maximum * 100).clamp(0, 100).round(2).to_f,
-      threshold_percent: (threshold.amount / maximum * 100).clamp(0, 100).round(2).to_f,
-      reached: net.amount >= threshold.amount
+      threshold_percent: (threshold.amount / maximum * 100).round(2).to_f
     }
-  end
-
-  def zakah_hawl_progress(hawl, today)
-    return unless hawl.confirmed_start_on && hawl.anniversary_on
-
-    days = (hawl.anniversary_on - hawl.confirmed_start_on).to_i
-    return unless days.positive?
-
-    elapsed = (today - hawl.confirmed_start_on).to_i.clamp(0, days)
-    { days: days, elapsed: elapsed, percent: elapsed * 100 / days }
   end
 
   def zakah_treatment_label(treatment) = t("zakah.treatments.#{treatment || :unknown}")

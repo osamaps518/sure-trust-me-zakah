@@ -465,9 +465,8 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select "[data-zakah-step=total]", text: /\$30,000\.00/
     assert_select "[data-zakah-step=hawl]" do
-      assert_select "[data-zakah-hawl=found] dd", text: "26.06.2025"
-      assert_select "[data-zakah-hawl=anniversary]",
-                    text: "With this start date, your hawl anniversary is 16.06.2026 (1 Muharram 1448 AH)."
+      assert_select "[data-zakah-hawl=found] p", text: "26.06.2025"
+      assert_select "[data-zakah-hawl=anniversary]", text: /\AHawl would complete on\s+16\.06\.2026\s+1 Muharram 1448 AH\z/
       assert_select "form[action=?]", zakah_hawl_path, count: 0
     end
     assert_select "[data-zakah-summary=start_found]" do
@@ -483,7 +482,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     # The confirmed hawl is already complete. The page saves no year, so the
     # hawl still starts on the confirmed date and the year is not recorded yet.
     assert_equal HAWL_START_ON, @user.reload.zakah_setting.hawl_start_on
-    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=start] dd", text: "26.06.2025 (1 Muharram 1447 AH)"
+    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=start] p", text: "26.06.2025"
     assert_select "[data-zakah-summary=year_due] [data-zakah-headline]", text: "$500.00"
     assert_select "[data-zakah-history] [data-zakah-year=due]", text: /#{I18n.t("zakah.history.not_recorded")}/, count: 1
   end
@@ -1067,7 +1066,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     follow_redirect!
 
     assert_select "[data-zakah-step=hawl] [data-zakah-hawl=reset]", count: 0
-    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=start] dd", text: /29\.06\.2025/
+    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=start] p", text: "29.06.2025"
     assert_select "[data-zakah-summary=hawl_running] [data-zakah-text]", text: /\AYour hawl ends on 19\.06\.2026 /
   end
 
@@ -1128,12 +1127,8 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :success
     assert_select "[data-zakah-step=hawl] [data-zakah-hawl=reset]", count: 0
-    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=start] dd", text: "06-16-2026 (1 Muharram 1448 AH)"
-    assert_select "[data-zakah-summary=hawl_running]" do
-      # The card follows the new hawl, a day in.
-      assert_select "[role=progressbar][aria-valuenow='0']"
-      assert_select "p", text: /\A1 of \d+ days elapsed\z/
-    end
+    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=start] p", text: "06-16-2026"
+    assert_select "[data-zakah-summary=hawl_running] [data-zakah-text]", text: /\AYour hawl ends on 06-06-2027 /
     assert_select "[data-zakah-history]" do
       assert_select "[data-zakah-year=due]", count: 1
       assert_select "[data-zakah-year=due] p", text: "Due 06-16-2026 (1 Muharram 1448 AH)"
@@ -1307,7 +1302,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     def assert_reset_and_restart
       assert_select "[data-zakah-step=hawl]" do
         assert_select "[data-zakah-hawl=reset] p", text: /Your start date of 26\.06\.2025 no longer counts/
-        assert_select "[data-zakah-hawl=found] dd", text: "29.06.2025"
+        assert_select "[data-zakah-hawl=found] p", text: "29.06.2025"
         assert_select "form[action=?]", zakah_hawl_path, count: 0
         assert_select "[data-zakah-hawl=start]", count: 0
       end

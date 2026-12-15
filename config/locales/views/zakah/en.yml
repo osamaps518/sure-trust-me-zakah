@@ -208,7 +208,6 @@ en:
         pill: Below nisab
         text: Your hawl starts the day your net zakatable wealth reaches %{nisab}.
       first_year_only: This estimate covers only the first lunar year from your confirmed start date.
-      hawl_progress: "%{elapsed} of %{days} days elapsed"
       hawl_running:
         headline:
           one: 1 day left
@@ -256,7 +255,6 @@ en:
         other_date: Use another date
         pill: Nisab reached
       title: Zakah estimate
-      wealth_at_nisab: Net zakatable wealth reaches nisab
       wealth_below_nisab: Net zakatable wealth is below nisab
       year_due:
         pill: Zakah due

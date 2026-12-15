@@ -223,7 +223,7 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
     assert_equal [ Date.new(2026, 4, 19), Time.current ], [ setting.hawl_start_on, setting.hawl_confirmed_at ]
 
     assert_no_enqueued_jobs(only: Zakah::RecordYearsJob) { get zakah_path }
-    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=anniversary]", text: /\AHawl completes on 2027-04-09 /
+    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=anniversary]", text: /\AHawl completes on\s+2027-04-09\s/
     assert_select "[data-zakah-history] [data-zakah-year]", count: 0
   end
 
@@ -242,7 +242,7 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
 
     assert_equal Date.new(2026, 4, 19), @user.zakah_setting.reload.hawl_start_on
     get zakah_path
-    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=anniversary]", text: /\AHawl completes on 2027-04-09 /
+    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=anniversary]", text: /\AHawl completes on\s+2027-04-09\s/
     assert_equal [ %w[2023-05-22 unknown] ], listed_years
 
     seed_metal_quotes(HAWL_TODAY + 1, Date.new(2027, 4, 10))
@@ -291,7 +291,7 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
     get zakah_path
     assert_equal [ %w[2026-06-30 due] ], listed_years
     assert_select "[data-zakah-year] p.tabular-nums", text: "$750.00"
-    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=anniversary]", text: /\AHawl completes on 2027-06-20 /
+    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=anniversary]", text: /\AHawl completes on\s+2027-06-20\s/
   end
 
   test "a correction whose preview is out of date saves nothing and shows the new one" do
@@ -333,7 +333,7 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
       assert_select "*", text: "Not recorded yet", count: 0
       assert_select "[data-zakah-record]"
     end
-    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=anniversary]", text: /\AHawl completes on 2027-06-07 /
+    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=anniversary]", text: /\AHawl completes on\s+2027-06-07\s/
   end
 
   test "a date on or before the latest recorded anniversary is refused, not ignored" do
@@ -353,7 +353,7 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to zakah_path
     assert_equal HAWL_TODAY, @user.zakah_setting.reload.hawl_start_on
     get zakah_path
-    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=anniversary]", text: /\AHawl completes on 2027-06-07 /
+    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=anniversary]", text: /\AHawl completes on\s+2027-06-07\s/
   end
 
   test "already paid describes a date with no anniversary yet as the start itself" do
@@ -412,7 +412,7 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
     assert_redirected_to zakah_path
     get zakah_path
     assert_equal [], listed_years
-    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=anniversary]", text: /\AHawl completes on 2026-10-20 /
+    assert_select "[data-zakah-step=hawl] [data-zakah-hawl=anniversary]", text: /\AHawl completes on\s+2026-10-20\s/
   end
 
   test "Confirm on a start cleared with a paid year on record is refused by the paid year" do

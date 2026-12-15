@@ -17,7 +17,7 @@
          total: { breakdown: @report.breakdown, rules: @report.rules },
          debts: { breakdown: @report.breakdown, net: @report.net, rules: @report.rules },
          nisab: { nisab: @report.nisab, rules: @report.rules, prices: @report.prices },
-         hawl: { hawl: @report.hawl, history: @report.hawl_history, rules: @report.rules }
+         hawl: { hawl: @report.hawl, history: @report.hawl_history, rules: @report.rules, calendar: @report.calendar }
        } %>
     <% ZakahHelper::STEP_ORDER.each do |key| %>
       <%= tag.li class: ("@4xl:col-span-2" if key == :assets) do %>

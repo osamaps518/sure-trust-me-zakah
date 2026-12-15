@@ -174,20 +174,18 @@ class ZakahHelperTest < ActionView::TestCase
     assert_equal [ :total ], groups.dig(:nisab, :inherited)
   end
 
-  test "the wealth bar leaves room past the nisab mark, and the fill reaches it when the net reaches nisab" do
+  test "the wealth bar below nisab leaves room past the nisab mark" do
     threshold = Money.new(1000, "USD")
 
-    {
-      -50 => { net_percent: 0.0, threshold_percent: 90.91, reached: false },
-      0 => { net_percent: 0.0, threshold_percent: 90.91, reached: false },
-      990 => { net_percent: 90.0, threshold_percent: 90.91, reached: false },
-      1000 => { net_percent: 90.91, threshold_percent: 90.91, reached: true },
-      1045 => { net_percent: 95.0, threshold_percent: 90.91, reached: true },
-      1100 => { net_percent: 100.0, threshold_percent: 90.91, reached: true },
-      2000 => { net_percent: 100.0, threshold_percent: 50.0, reached: true }
-    }.each do |net, bar|
-      assert_equal bar, zakah_wealth_bar(Money.new(net, "USD"), threshold), "net #{net}"
+    { -50 => 0.0, 0 => 0.0, 990 => 90.0 }.each do |net, net_percent|
+      assert_equal({ net_percent: net_percent, threshold_percent: 90.91 }, zakah_wealth_bar(Money.new(net, "USD"), threshold), "net #{net}")
     end
+  end
+
+  test "there is no wealth bar at or above nisab" do
+    threshold = Money.new(1000, "USD")
+
+    [ 1000, 2000 ].each { |net| assert_nil zakah_wealth_bar(Money.new(net, "USD"), threshold), "net #{net}" }
   end
 
   test "the wealth bar requires known values and a positive threshold" do
@@ -195,19 +193,7 @@ class ZakahHelperTest < ActionView::TestCase
 
     assert_nil zakah_wealth_bar(nil, amount)
     assert_nil zakah_wealth_bar(amount, nil)
-    assert_nil zakah_wealth_bar(amount, Money.new(0, "USD"))
-  end
-
-  test "hawl progress clamps elapsed days to the actual confirmed interval" do
-    start = Date.new(2024, 4, 9)
-    anniversary = Date.new(2025, 3, 29)
-    hawl = Data.define(:confirmed_start_on, :anniversary_on).new(start, anniversary)
-
-    assert_equal({ days: 354, elapsed: 0, percent: 0 }, zakah_hawl_progress(hawl, start - 1))
-    assert_equal({ days: 354, elapsed: 177, percent: 50 }, zakah_hawl_progress(hawl, start + 177))
-    assert_equal({ days: 354, elapsed: 354, percent: 100 }, zakah_hawl_progress(hawl, anniversary + 10))
-    assert_nil zakah_hawl_progress(hawl.with(confirmed_start_on: nil), anniversary)
-    assert_nil zakah_hawl_progress(hawl.with(anniversary_on: start), anniversary)
+    assert_nil zakah_wealth_bar(Money.new(-5, "USD"), Money.new(0, "USD"))
   end
 
   test "the rate reads as a percentage without trailing zeros" do

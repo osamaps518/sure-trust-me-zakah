@@ -6,8 +6,8 @@ en:
       below_today_short: Below nisab today
       change_form: Change your start date
       choose_other_date: Use a different date
-      completed_on: Hawl completed on %{date}.
-      completes_on: Hawl completes on %{date}.
+      completed_on: Hawl completed on
+      completes_on: Hawl completes on
       confirm_found: Confirm this date
       edit:
         cant_remove: A zakah year has already ended, so your start date can't be removed. Choose a date.
@@ -54,4 +54,5 @@ en:
         corrected: Hawl start date corrected.
         removed: Hawl start date removed.
         saved: Hawl start date saved.
+      would_complete_on: Hawl would complete on
       wrong_history: If this history is wrong, correct the account’s balance history in Sure.

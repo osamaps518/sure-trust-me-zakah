@@ -47,9 +47,8 @@ class ZakahTest < ApplicationSystemTestCase
     visit zakah_path
 
     within("[data-zakah-step=hawl]") do
-      assert_selector "[data-zakah-hawl=found] dd", text: "26.06.2025"
-      assert_selector "[data-zakah-hawl=anniversary]",
-                      text: "With this start date, your hawl anniversary is 16.06.2026 (1 Muharram 1448 AH)."
+      assert_selector "[data-zakah-hawl=found] p", text: "26.06.2025"
+      assert_selector "[data-zakah-hawl=anniversary]", text: "Hawl would complete on\n16.06.2026\n1 Muharram 1448 AH"
       assert_no_button "Confirm this date"
     end
     within("[data-zakah-summary=start_found]") do
@@ -67,7 +66,7 @@ class ZakahTest < ApplicationSystemTestCase
 
     assert_selector "details#zakah-step-hawl:not([open])"
     find("#zakah-step-hawl > summary").send_keys(:enter)
-    assert_selector "details#zakah-step-hawl[open] [data-zakah-hawl=start] dd", text: "26.06.2025 (1 Muharram 1447 AH)"
+    assert_selector "details#zakah-step-hawl[open] [data-zakah-hawl=start]", text: "Your start date\n26.06.2025\n1 Muharram 1447 AH"
     assert_selector "[data-zakah-history] [data-zakah-year=due]", text: I18n.t("zakah.history.not_recorded")
     within("[data-zakah-step=hawl]") { click_link I18n.t("zakah.hawl.change_form") }
     within("dialog[open]") do
@@ -91,7 +90,7 @@ class ZakahTest < ApplicationSystemTestCase
     assert_equal HAWL_TODAY, @user.reload.zakah_setting.hawl_start_on
     open_step("hawl")
     assert_selector "[data-zakah-step=hawl] [data-zakah-hawl=anniversary]",
-                    text: "Hawl completes on 07.06.2027 (2 Muharram 1449 AH)."
+                    text: "Hawl completes on\n07.06.2027\n2 Muharram 1449 AH"
 
     within("[data-zakah-history] [data-zakah-year][data-zakah-anniversary='2026-06-16']") { click_link "Recalculate" }
     within("dialog[open]") do
@@ -336,7 +335,7 @@ class ZakahTest < ApplicationSystemTestCase
     assert_selector "turbo-frame#modal dialog[open]", text: I18n.t("accounts.new.title")
   end
 
-  test "on a phone, the drawer's first entry is Zakah, and it opens the card with the ring beside the text, no wider than the screen" do
+  test "on a phone, the drawer's first entry is Zakah, and it opens the card, no wider than the screen" do
     seed_example_a(Date.new(2026, 6, 6))
     sign_in_on_phone
     open_drawer
@@ -346,7 +345,7 @@ class ZakahTest < ApplicationSystemTestCase
     entry.click
 
     assert_current_path zakah_path
-    assert_selector "[data-zakah-summary=hawl_running] [role=progressbar]"
+    assert_selector "[data-zakah-summary=hawl_running] [data-zakah-headline]", text: "10 days left"
     assert_card_fits_the_phone
   end
 

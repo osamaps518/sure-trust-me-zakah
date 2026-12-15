@@ -11,7 +11,6 @@
 <% private_amount = ->(money) { tag.span(format_money(money), class: "tabular-nums privacy-sensitive") } %>
 <% figures = zakah_card_figures(report) unless state == :setup %>
 <% bar = figures && zakah_wealth_bar(figures[:net], figures[:nisab]) %>
-<% progress = zakah_hawl_progress(hawl, report.today) if state == :hawl_running %>
 <% explained = state == :year_due || (state.in?(%i[below_nisab reset]) && report.result.status == :below_nisab) %>
 <% question = case state
               when :below_nisab then t("zakah.ask.nisab")
@@ -40,10 +39,10 @@
     <% end %>
   </div>
 
-  <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-    <div class="min-w-0 flex-1 space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-3">
-        <div class="min-w-0 grow basis-64 space-y-1">
+  <div class="space-y-4">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0 grow basis-64 space-y-1">
+        <div class="flex flex-wrap items-center gap-3">
           <p class="<%= class_names("font-medium leading-tight text-primary", state.in?(%i[year_due below_nisab hawl_running]) ? "text-3xl" : "text-xl") %>" data-zakah-headline>
             <% case state %>
             <% when :setup %>
@@ -62,147 +61,141 @@
               <%= preparing ? t("zakah.nisab.preparing.message") : zakah_gap_message(blocker) %>
             <% end %>
           </p>
-
-          <% if unasked.any? %>
-            <div class="py-2" data-zakah-answer="never_asked">
-              <%= render DS::Alert.new(variant: :warning) do %>
-                <p class="wrap-anywhere"><%= t(state == :reset ? ".reset.never_asked" : ".never_asked", count: unasked.size, names: unasked.to_sentence) %></p>
-                <%= render DS::Link.new(text: t("zakah.summary_answers.review_accounts"), href: edit_zakah_accounts_path, variant: :default, frame: :modal) %>
-              <% end %>
+          <% if state == :year_due %>
+            <div class="flex" data-zakah-actions>
+              <%= render DS::Link.new(text: t("zakah.history.mark_paid"), href: new_zakah_year_payment_path(year.anniversary_on.iso8601),
+                                      frame: :modal, icon: "check") %>
             </div>
-          <% end %>
-
-          <% text = case state
-                    when :below_nisab
-                      hawl.complete ? t("zakah.result.below_nisab", date: dated.(hawl.anniversary_on)) : t(".below_nisab.text", nisab: format_money(report.nisab.threshold))
-                    when :start_found
-                      t("zakah.hawl.proposed_anniversary", date: dated.(hawl.anniversary_on)) if hawl.anniversary_on
-                    when :hawl_running
-                      if report.amount_so_far
-                        t(".hawl_running.so_far_html", date: dated.(hawl.anniversary_on), amount: private_amount.(report.amount_so_far))
-                      else
-                        t(".hawl_running.text", date: dated.(hawl.anniversary_on))
-                      end
-                    when :year_due
-                      [ t(".year_due.text", date: dated.(year.anniversary_on)), t("zakah.result.rate_of_net", rate: zakah_rate(figures[:rate])) ].join(" ")
-                    when :reset
-                      t(".reset.text") if hawl.found_start_on
-                    end %>
-          <% if text %>
-            <p class="text-sm text-secondary" data-zakah-text><%= text %></p>
-          <% end %>
-
-          <% if state == :reset %>
-            <% drop = hawl.reset %>
-            <% hijri = ->(date) { (day = report.calendar.from_date(date)) && zakah_hijri_date(day) } %>
-            <div class="flex flex-wrap gap-3 py-2" data-zakah-reset-facts>
-              <%= render "zakah/stat", label: t(".reset.fell"), value: format_date(drop.on),
-                                       detail: safe_join([ tag.p(hijri.(drop.on), class: "w-full"),
-                                                           tag.p(t(".reset.drop_html", net: private_amount.(drop.net), nisab: private_amount.(drop.nisab))) ], " ") %>
-              <%= render "zakah/stat", label: t(hawl.found_start_on ? ".reset.lost_year" : ".reset.lost_year_broken"), value: format_date(drop.start_on),
-                                       detail: t(".reset.began", date: hijri.(drop.start_on)) %>
-              <% if hawl.found_start_on %>
-                <%= render "zakah/stat", label: t(".reset.reached"), value: format_date(hawl.found_start_on), detail: hijri.(hawl.found_start_on) %>
-              <% else %>
-                <p class="min-w-40 flex-1 rounded-lg bg-surface-inset p-4 text-sm text-secondary">
-                  <% if below_today %>
-                    <%= t(".reset.below_today") %>
-                  <% else %>
-                    <%= t(".reset.not_found") %>
-                    <%= t("zakah.hawl.since_at_least", date: format_date(hawl.since_at_least_on)) if hawl.since_at_least_on %>
-                  <% end %>
-                </p>
-              <% end %>
-            </div>
-          <% end %>
-
-          <% if state == :setup %>
-            <ol class="list-decimal space-y-1 ps-5 text-sm text-secondary" data-zakah-setup-steps>
-              <li>
-                <%= t(".setup.madhab", madhab: report.madhab_name) %>
-                <%= render DS::Link.new(text: t(".setup.change_madhab"), href: edit_zakah_madhab_path, variant: :default, frame: :modal) %>
-              </li>
-              <li><%= t(".setup.accounts") %></li>
-              <li><%= t(".setup.start") %></li>
-            </ol>
-          <% end %>
-
-          <% if state == :incomplete && !preparing && report.blockers.size > 1 %>
-            <p class="text-sm text-secondary" data-zakah-more><%= t(".incomplete.more", count: report.blockers.size - 1) %></p>
           <% end %>
         </div>
 
-        <% actions = capture do %>
-          <% case state %>
-          <% when :setup %>
-            <%= render DS::Link.new(text: t(".setup.choose_accounts"), href: edit_zakah_accounts_path, frame: :modal) %>
-          <% when :start_found, :reset %>
-            <% if hawl.found_start_on && (state == :start_found || unasked.empty?) %>
-              <%= render DS::Button.new(text: t("zakah.hawl.confirm_found"), href: zakah_hawl_path, method: :patch,
-                                        params: { zakah_setting: { hawl_start_on: hawl.found_start_on.iso8601 }, meaning: report.confirm_meaning }) %>
+        <% if unasked.any? %>
+          <div class="py-2" data-zakah-answer="never_asked">
+            <%= render DS::Alert.new(variant: :warning) do %>
+              <p class="wrap-anywhere"><%= t(state == :reset ? ".reset.never_asked" : ".never_asked", count: unasked.size, names: unasked.to_sentence) %></p>
+              <%= render DS::Link.new(text: t("zakah.summary_answers.review_accounts"), href: edit_zakah_accounts_path, variant: :default, frame: :modal) %>
             <% end %>
-            <% if state == :start_found %>
-              <%= render DS::Link.new(text: t(".start_found.other_date"), href: edit_zakah_hawl_path, variant: :secondary, frame: :modal) %>
-            <% elsif unasked.empty? && !hawl.found_start_on && !below_today %>
-              <%= render DS::Link.new(text: t("zakah.hawl.open_form"), href: edit_zakah_hawl_path, variant: :secondary, frame: :modal) %>
-            <% end %>
-          <% when :year_due %>
-            <%= render DS::Link.new(text: t("zakah.history.mark_paid"), href: new_zakah_year_payment_path(year.anniversary_on.iso8601),
-                                    frame: :modal, icon: "check") %>
-          <% when :incomplete %>
-            <% if !preparing && (action = zakah_gap_action(blocker, year: report.blocker_year)) %>
-              <%= render(action[:method] ? DS::Button.new(variant: :secondary, **action) : DS::Link.new(variant: :secondary, **action)) %>
-            <% end %>
-          <% end %>
-        <% end %>
-        <% if actions.present? %>
-          <div class="flex flex-wrap items-center gap-2" data-zakah-actions><%= actions %></div>
-        <% end %>
-      </div>
-
-      <% if figures %>
-        <% basis = tag.p(t(".nisab_basis", metal: t("zakah.nisab.basis.#{figures[:basis]}"))) if figures[:basis] %>
-        <div class="flex flex-wrap gap-3">
-          <%= render "zakah/stat", label: t(".net_wealth"),
-                                   value: tag.span(zakah_amount(figures[:net]), class: "tabular-nums privacy-sensitive",
-                                                                                data: { zakah_summary_net: "" }) %>
-          <%= render "zakah/stat", label: t(".nisab"),
-                                   value: tag.span(zakah_amount(figures[:nisab]), class: "tabular-nums privacy-sensitive",
-                                                                                  data: { zakah_summary_nisab: "" }),
-                                   detail: safe_join([ basis, render("zakah/ask_button", question: t("zakah.ask.nisab")) ].compact) %>
-        </div>
-
-        <% if bar %>
-          <div class="relative h-1.5 overflow-hidden rounded-full bg-surface-inset" role="img"
-               aria-label="<%= t(bar[:reached] ? ".wealth_at_nisab" : ".wealth_below_nisab") %>">
-            <div class="h-full <%= bar[:reached] ? "bg-success" : "bg-current text-secondary" %>" style="width: <%= bar[:net_percent] %>%"></div>
-            <div class="absolute inset-y-0 left-0 right-0.5">
-              <div class="absolute inset-y-0 w-0.5 bg-current text-primary" style="left: <%= bar[:threshold_percent] %>%"></div>
-            </div>
           </div>
         <% end %>
 
-        <div class="space-y-1 text-sm text-secondary">
-          <% if state != :year_due && !below_today %>
-            <p data-zakah-valued-on><%= t("zakah.result.valued_on", date: format_date(report.valued_on)) %></p>
-          <% end %>
-          <% if !below_today && hawl.next_anniversary_reached && !year&.record.present? %>
-            <p><%= t(".first_year_only") %></p>
-          <% end %>
-        </div>
-      <% end %>
+        <% text = case state
+                  when :below_nisab
+                    hawl.complete ? t("zakah.result.below_nisab", date: dated.(hawl.anniversary_on)) : t(".below_nisab.text", nisab: format_money(report.nisab.threshold))
+                  when :start_found
+                    t("zakah.hawl.proposed_anniversary", date: dated.(hawl.anniversary_on)) if hawl.anniversary_on
+                  when :hawl_running
+                    if report.amount_so_far
+                      t(".hawl_running.so_far_html", date: dated.(hawl.anniversary_on), amount: private_amount.(report.amount_so_far))
+                    else
+                      t(".hawl_running.text", date: dated.(hawl.anniversary_on))
+                    end
+                  when :year_due
+                    [ t(".year_due.text", date: dated.(year.anniversary_on)), t("zakah.result.rate_of_net", rate: zakah_rate(figures[:rate])) ].join(" ")
+                  when :reset
+                    t(".reset.text") if hawl.found_start_on
+                  end %>
+        <% if text %>
+          <p class="text-sm text-secondary" data-zakah-text><%= text %></p>
+        <% end %>
 
-      <% unless state == :setup %>
-        <%= render "zakah/summary_answers", report: report %>
+        <% if state == :reset %>
+          <% drop = hawl.reset %>
+          <% hijri = ->(date) { (day = report.calendar.from_date(date)) && zakah_hijri_date(day) } %>
+          <div class="flex flex-wrap gap-3 py-2" data-zakah-reset-facts>
+            <%= render "zakah/stat", label: t(".reset.fell"), value: format_date(drop.on),
+                                     detail: safe_join([ tag.p(hijri.(drop.on), class: "w-full"),
+                                                         tag.p(t(".reset.drop_html", net: private_amount.(drop.net), nisab: private_amount.(drop.nisab))) ], " ") %>
+            <%= render "zakah/stat", label: t(hawl.found_start_on ? ".reset.lost_year" : ".reset.lost_year_broken"), value: format_date(drop.start_on),
+                                     detail: t(".reset.began", date: hijri.(drop.start_on)) %>
+            <% if hawl.found_start_on %>
+              <%= render "zakah/stat", label: t(".reset.reached"), value: format_date(hawl.found_start_on), detail: hijri.(hawl.found_start_on) %>
+            <% else %>
+              <p class="min-w-40 flex-1 rounded-lg bg-surface-inset p-4 text-sm text-secondary">
+                <% if below_today %>
+                  <%= t(".reset.below_today") %>
+                <% else %>
+                  <%= t(".reset.not_found") %>
+                  <%= t("zakah.hawl.since_at_least", date: format_date(hawl.since_at_least_on)) if hawl.since_at_least_on %>
+                <% end %>
+              </p>
+            <% end %>
+          </div>
+        <% end %>
+
+        <% if state == :setup %>
+          <ol class="list-decimal space-y-1 ps-5 text-sm text-secondary" data-zakah-setup-steps>
+            <li>
+              <%= t(".setup.madhab", madhab: report.madhab_name) %>
+              <%= render DS::Link.new(text: t(".setup.change_madhab"), href: edit_zakah_madhab_path, variant: :default, frame: :modal) %>
+            </li>
+            <li><%= t(".setup.accounts") %></li>
+            <li><%= t(".setup.start") %></li>
+          </ol>
+        <% end %>
+
+        <% if state == :incomplete && !preparing && report.blockers.size > 1 %>
+          <p class="text-sm text-secondary" data-zakah-more><%= t(".incomplete.more", count: report.blockers.size - 1) %></p>
+        <% end %>
+      </div>
+
+      <% actions = capture do %>
+        <% case state %>
+        <% when :setup %>
+          <%= render DS::Link.new(text: t(".setup.choose_accounts"), href: edit_zakah_accounts_path, frame: :modal) %>
+        <% when :start_found, :reset %>
+          <% if hawl.found_start_on && (state == :start_found || unasked.empty?) %>
+            <%= render DS::Button.new(text: t("zakah.hawl.confirm_found"), href: zakah_hawl_path, method: :patch,
+                                      params: { zakah_setting: { hawl_start_on: hawl.found_start_on.iso8601 }, meaning: report.confirm_meaning }) %>
+          <% end %>
+          <% if state == :start_found %>
+            <%= render DS::Link.new(text: t(".start_found.other_date"), href: edit_zakah_hawl_path, variant: :secondary, frame: :modal) %>
+          <% elsif unasked.empty? && !hawl.found_start_on && !below_today %>
+            <%= render DS::Link.new(text: t("zakah.hawl.open_form"), href: edit_zakah_hawl_path, variant: :secondary, frame: :modal) %>
+          <% end %>
+        <% when :incomplete %>
+          <% if !preparing && (action = zakah_gap_action(blocker, year: report.blocker_year)) %>
+            <%= render(action[:method] ? DS::Button.new(variant: :secondary, **action) : DS::Link.new(variant: :secondary, **action)) %>
+          <% end %>
+        <% end %>
+      <% end %>
+      <% if actions.present? %>
+        <div class="flex flex-wrap items-center gap-2" data-zakah-actions><%= actions %></div>
       <% end %>
     </div>
 
-    <% if progress %>
-      <% caption = t(".hawl_progress", elapsed: progress[:elapsed], days: progress[:days]) %>
-      <div class="flex shrink-0 items-center gap-2 text-xs text-secondary sm:flex-col">
-        <%= render DS::ProgressRing.new(percent: progress[:percent], tone: :neutral, label: caption) %>
-        <p aria-hidden="true"><%= caption %></p>
+    <% if figures %>
+      <% basis = tag.p(t(".nisab_basis", metal: t("zakah.nisab.basis.#{figures[:basis]}"))) if figures[:basis] %>
+      <div class="flex flex-wrap gap-3">
+        <%= render "zakah/stat", label: t(".net_wealth"),
+                                 value: tag.span(zakah_amount(figures[:net]), class: "tabular-nums privacy-sensitive",
+                                                                              data: { zakah_summary_net: "" }) %>
+        <%= render "zakah/stat", label: t(".nisab"),
+                                 value: tag.span(zakah_amount(figures[:nisab]), class: "tabular-nums privacy-sensitive",
+                                                                                data: { zakah_summary_nisab: "" }),
+                                 detail: safe_join([ basis, render("zakah/ask_button", question: t("zakah.ask.nisab")) ].compact) %>
       </div>
+
+      <% if bar %>
+        <div class="relative h-1.5 overflow-hidden rounded-full bg-surface-inset" role="img" aria-label="<%= t(".wealth_below_nisab") %>">
+          <div class="h-full bg-current text-secondary" style="width: <%= bar[:net_percent] %>%"></div>
+          <div class="absolute inset-y-0 left-0 right-0.5">
+            <div class="absolute inset-y-0 w-0.5 bg-current text-primary" style="left: <%= bar[:threshold_percent] %>%"></div>
+          </div>
+        </div>
+      <% end %>
+
+      <div class="space-y-1 text-sm text-secondary">
+        <% if state != :year_due && !below_today %>
+          <p data-zakah-valued-on><%= t("zakah.result.valued_on", date: format_date(report.valued_on)) %></p>
+        <% end %>
+        <% if !below_today && hawl.next_anniversary_reached && !year&.record.present? %>
+          <p><%= t(".first_year_only") %></p>
+        <% end %>
+      </div>
+    <% end %>
+
+    <% unless state == :setup %>
+      <%= render "zakah/summary_answers", report: report %>
     <% end %>
   </div>
 
