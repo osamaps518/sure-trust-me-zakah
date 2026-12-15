@@ -141,10 +141,14 @@ module ZakahHelper
 
   def zakah_amount(money) = money ? format_money(money) : t("zakah.unknown_amount")
 
+  # The card's bar, as percents of its width: the net's fill and the nisab's
+  # mark. The bar ends at the net, or a tenth past nisab when the net is less
+  # than that. Nil without a net or a positive nisab
+  # (docs/design-zakah/the-card.md).
   def zakah_wealth_bar(net, threshold)
     return unless net && threshold&.positive?
 
-    maximum = [ net.amount, threshold.amount ].max
+    maximum = [ net.amount, threshold.amount * BigDecimal("1.1") ].max
     {
       net_percent: (net.amount / maximum * 100).clamp(0, 100).round(2).to_f,
       threshold_percent: (threshold.amount / maximum * 100).clamp(0, 100).round(2).to_f,

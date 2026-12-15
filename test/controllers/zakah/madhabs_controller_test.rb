@@ -23,6 +23,15 @@ class Zakah::MadhabsControllerTest < ActionDispatch::IntegrationTest
     assert_equal MALIKI, checked_choices
   end
 
+  test "the dialog asks for the madhab first, then the three rules, and the name below them" do
+    get edit_zakah_madhab_path, headers: { "Turbo-Frame" => "modal" }
+
+    parts = css_select("dialog form").first.css("#start_from_trigger, [data-zakah-custom-rule], #zakah_setting_custom_madhab_name, " \
+                                                "a[href*='dar-alifta'], button[type=submit]")
+    assert_equal [ "start_from_trigger", "worn_jewelry", "debt_method", "hawl_break", "zakah_setting_custom_madhab_name", "a", "button" ],
+                 parts.map { |part| part["data-zakah-custom-rule"] || part["id"] || part.name }
+  end
+
   test "the old dialog's path is gone" do
     get "/zakah/custom_madhab/edit"
 

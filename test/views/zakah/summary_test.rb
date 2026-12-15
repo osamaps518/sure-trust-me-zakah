@@ -116,6 +116,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     render_summary
 
     assert_card :year_due, headline: "$375.00"
+    assert_select "button[aria-label='How this amount was calculated'] svg rect[width='16'][height='20']"
     assert_select "[data-zakah-explanation=due]" do
       assert_explanation_row :total, "$20,000.00"
       assert_explanation_row :eligible_debt, "$15,000.00"

@@ -9,8 +9,6 @@
         <%= render DS::Alert.new(message: @setting.errors.full_messages.to_sentence, variant: :error) %>
       <% end %>
 
-      <%= f.text_field :custom_madhab_name, label: t(".name"), maxlength: 50 %>
-
       <%# Outside the setting's scope, so it fills the choices below without being saved. %>
       <div data-action="change->zakah-custom-rules#startFrom">
         <%= fields do |start| %>
@@ -33,6 +31,8 @@
           </fieldset>
         <% end %>
       <% end %>
+
+      <%= f.text_field :custom_madhab_name, label: t(".name"), maxlength: 50 %>
 
       <%= render DS::Note.new do %>
         <p>

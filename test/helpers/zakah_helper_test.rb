@@ -174,12 +174,20 @@ class ZakahHelperTest < ActionView::TestCase
     assert_equal [ :total ], groups.dig(:nisab, :inherited)
   end
 
-  test "the wealth bar displays zero, equality and a threshold marker below the fill" do
-    threshold = Money.new(595, "USD")
+  test "the wealth bar leaves room past the nisab mark, and the fill reaches it when the net reaches nisab" do
+    threshold = Money.new(1000, "USD")
 
-    assert_equal({ net_percent: 0.0, threshold_percent: 100.0, reached: false }, zakah_wealth_bar(Money.new(0, "USD"), threshold))
-    assert_equal({ net_percent: 100.0, threshold_percent: 100.0, reached: true }, zakah_wealth_bar(threshold, threshold))
-    assert_equal({ net_percent: 100.0, threshold_percent: 50.0, reached: true }, zakah_wealth_bar(threshold * 2, threshold))
+    {
+      -50 => { net_percent: 0.0, threshold_percent: 90.91, reached: false },
+      0 => { net_percent: 0.0, threshold_percent: 90.91, reached: false },
+      990 => { net_percent: 90.0, threshold_percent: 90.91, reached: false },
+      1000 => { net_percent: 90.91, threshold_percent: 90.91, reached: true },
+      1045 => { net_percent: 95.0, threshold_percent: 90.91, reached: true },
+      1100 => { net_percent: 100.0, threshold_percent: 90.91, reached: true },
+      2000 => { net_percent: 100.0, threshold_percent: 50.0, reached: true }
+    }.each do |net, bar|
+      assert_equal bar, zakah_wealth_bar(Money.new(net, "USD"), threshold), "net #{net}"
+    end
   end
 
   test "the wealth bar requires known values and a positive threshold" do
