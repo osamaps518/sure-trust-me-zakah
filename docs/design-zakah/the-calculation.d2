@@ -1,0 +1,38 @@
+vars: {
+  d2-config: {
+    title: How zakah is worked out
+    layout-engine: tala
+    theme: 0
+    dark-theme: 200
+    pad: 20
+  }
+}
+
+direction: down
+
+accounts: "Your accounts\nticks, kinds, daily balances"
+madhab: "Your madhab\nevery ruling, with its sources"
+prices: "Gold and silver prices"
+
+calculation: The calculation {
+  label.near: top-left
+  counts: "What counts\nin full, cash only, exempt, or unknown"
+  net: "Net wealth\nwhat counts, minus the debts deducted"
+  nisab: "Nisab\nthe lower of gold and silver"
+  hawl: "Hawl\ncompares the two on each day:\nstart, resets, anniversary"
+  result: "Result\ndue, pending, below nisab, or incomplete"
+
+  counts -> net
+  net -> hawl
+  nisab -> hawl
+  hawl -> result
+}
+
+report: "Report\nfor the page and the assistant"
+recorder: "Year recorder\nsaves each completed year"
+
+accounts -> calculation.counts
+madhab -> calculation: rules
+prices -> calculation.nisab
+calculation.result -> report
+calculation.result -> recorder

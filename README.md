@@ -31,32 +31,19 @@ This round asked for a stronger solution, not a bigger one. I started from what 
 
 ## Where zakah fits in Sure
 
-Zakah reads Sure's books and keeps its own. It never changes an account, a balance or a transaction. With zakah turned off, the lines it adds to Sure's files do nothing.
+Zakah reads Sure's books and keeps its own. It never edits an account, a balance or a transaction. All it writes to Sure's data is exchange rates, gold and silver among them, through Sure's own importer. With zakah turned off, the lines it adds to Sure's files do nothing.
 
-```mermaid
-flowchart LR
-  subgraph Sure
-    books[Accounts, daily balances, holdings]
-    fx[Exchange rates, with gold and silver]
-    seams[Routes, navigation, settings, assistant]
-  end
-  subgraph Zakah
-    readers[Zakah page and assistant tool]
-    report[The report: one answer, read-only]
-    tables[(Zakah's three tables)]
-    prices[Price import job]
-    recorder[Year recording job]
-  end
-  seams --> readers
-  readers --> report
-  books --> report
-  fx --> report
-  tables --> report
-  readers -. the page queues .-> prices
-  readers -. the page queues .-> recorder
-  prices --> fx
-  recorder --> tables
-```
+![Where zakah fits in Sure: zakah reads Sure's accounts, balances and exchange rates, keeps its answers and recorded years in its own tables, and writes back only exchange rates](docs/design-zakah/zakah-in-sure.svg)
+
+The lines in Sure's files that lead to zakah, and the tests that guard them, are in [Zakah in Sure](docs/design-zakah/zakah-in-sure.md).
+
+### How zakah is worked out
+
+The rulings come from the madhab, and the code follows whichever one you picked. When something can't be worked out, the result is incomplete and says why. It never counts as zero.
+
+![How zakah is worked out: accounts, the madhab's rules and metal prices become net wealth and nisab, the hawl compares them day by day, and the result goes to the report and the year recorder](docs/design-zakah/the-calculation.svg)
+
+Each part, and the code behind it, is in [The calculation](docs/design-zakah/the-calculation.md).
 
 ## How I worked
 
@@ -78,16 +65,21 @@ The specs are in [`docs/specs-zakah/`](docs/specs-zakah/): [`project.md`](docs/s
 |---|---|
 | How to use the page | [Estimating your Zakah](docs/onboarding/zakah.md) |
 | Which rulings apply, and their sources | [Zakah rules](docs/zakah-rules.md) |
-| What was built | The design docs |
-| Why it was built that way | The decision records (ADRs) |
+| What was built | [The design docs](#design-docs) |
+| Why it was built that way | [The decision records (ADRs)](#decision-records) |
 
-**Design docs**, in [`docs/design-zakah/`](docs/design-zakah/):
+### Design docs
 
+In [`docs/design-zakah/`](docs/design-zakah/):
+
+- [The calculation](docs/design-zakah/the-calculation.md): how the accounts, the madhab's rules, the nisab and the hawl become one result.
 - [The card](docs/design-zakah/the-card.md): the seven states, the order they are chosen in, and what each one shows.
 - [Completed years](docs/design-zakah/completed-years.md): what a year's record holds, and how it is recorded, paid, recalculated and corrected.
 - [Zakah in Sure](docs/design-zakah/zakah-in-sure.md): every place zakah touches Sure's files, the rules it copies, and the tests that guard both.
 
-**ADRs**, in [`docs/adr-zakah/`](docs/adr-zakah/). 0000 to 0007 record the team round's decisions, and 0008 to 0020 are this round's.
+### Decision records
+
+In [`docs/adr-zakah/`](docs/adr-zakah/). 0000 to 0007 record the team round's decisions, and 0008 to 0020 are this round's.
 
 | Topic | Decisions |
 |---|---|

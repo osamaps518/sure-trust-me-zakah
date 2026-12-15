@@ -1,0 +1,39 @@
+vars: {
+  d2-config: {
+    title: Where zakah fits in Sure
+    layout-engine: tala
+    theme: 0
+    dark-theme: 200
+    pad: 20
+  }
+}
+
+direction: down
+
+sure: Sure {
+  label.near: top-left
+  seams: "Routes, navigation,\npreferences, assistant"
+  books: "Accounts, daily balances,\nholdings" {shape: cylinder}
+  rates: "Exchange rates, with\ngold and silver" {shape: cylinder}
+}
+
+zakah: Zakah {
+  label.near: top-left
+  readers: "Zakah page and\nassistant tool"
+  report: "Report\none answer, read-only"
+  calculation: "Calculation\nwhat counts, debts,\nnisab, hawl"
+  recorder: "Year recording job"
+  tables: "Answers, hawl start,\nrecorded years" {shape: cylinder}
+  prices: "Price import job"
+}
+
+sure.seams -> zakah.readers: lead to
+sure.books -> zakah.calculation: read
+sure.rates -> zakah.calculation: read
+sure.rates <- zakah.prices: imports rates
+zakah.calculation -> zakah.report
+zakah.report -> zakah.readers
+zakah.calculation -> zakah.recorder
+zakah.recorder -> zakah.tables: saves a year
+zakah.tables -> zakah.calculation
+zakah.readers -> zakah.tables: saves answers

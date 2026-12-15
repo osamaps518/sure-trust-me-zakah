@@ -4,6 +4,10 @@ A seam is a line in one of Sure's own files that mentions zakah. Each follows th
 
 Zakah also reads Sure's tables itself, and copies eight of Sure's rules to read them right. Each copy has a guard test ([below](#the-rules-zakah-copies-from-sure)).
 
+![Where zakah fits in Sure: zakah reads Sure's accounts, balances and exchange rates, keeps its answers and recorded years in its own tables, and writes back only exchange rates](zakah-in-sure.svg)
+
+The arrows show where data goes. Zakah reads Sure's accounts, balances and rates, and keeps the user's answers and the recorded years in its own tables. All it writes to Sure's data is exchange rates, through Sure's own importer (`ExchangeRate.import_provider_rates`). As after any import, Sure then syncs the accounts whose balances had no rate until now (`ExchangeRate::BalanceRefresh`), so a rate zakah asked for can correct a balance. What the calculation does is in [The calculation](the-calculation.md).
+
 ## The seams
 
 | What | File | Lines |
