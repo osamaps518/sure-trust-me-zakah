@@ -164,9 +164,13 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     render_summary
 
     assert_card :reset, pill: "Hawl reset", headline: "Your hawl started again",
-                        text: "On 2025-10-01 (9 Rabi al-Thani 1447 AH) your net zakatable wealth fell to $200.00, below the nisab of " \
-                              "$595.00, so the year that began on 2025-06-26 (1 Muharram 1447 AH) no longer counts. It reached nisab " \
-                              "again on 2025-10-31 (9 Jumada al-Ula 1447 AH)."
+                        text: "Your wealth fell below nisab, so that year no longer counts."
+    assert_reset_facts "Fell below nisab 2025-10-01 9 Rabi al-Thani 1447 AH $200.00, nisab $595.00",
+                       "Year that no longer counts 2025-06-26 Began on 1 Muharram 1447 AH",
+                       "Reached nisab again 2025-10-31 9 Jumada al-Ula 1447 AH"
+    assert_select "[data-zakah-reset-facts] .privacy-sensitive" do |amounts|
+      assert_equal %w[$200.00 $595.00], amounts.map(&:text)
+    end
     assert_select "[data-zakah-actions]" do
       assert_select "form[action=?] button", zakah_hawl_path, text: "Confirm this date"
       assert_select "form input[name='zakah_setting[hawl_start_on]'][value='2025-10-31']"
@@ -199,7 +203,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     render_summary
 
     assert_select "[data-zakah-summary=reset]" do
-      assert_select "[data-zakah-reset-never-asked] + [data-zakah-text]", text: /\AOn 2025-10-01/
+      assert_select "[data-zakah-reset-never-asked] + [data-zakah-text] + [data-zakah-reset-facts]", text: /2025-10-01.*2025-10-31/m
       assert_select "[data-zakah-headline] + [data-zakah-reset-never-asked]", text: /\AWarning:/ do
         assert_select "p", text: "New savings was added since you chose your accounts. If money moved into it, the drop may not be real. " \
                                  "Choose for it first."
@@ -241,7 +245,9 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     render_summary
 
-    assert_select "[data-zakah-summary=reset] [data-zakah-text]", text: /no longer counts\. A new hawl starts when your wealth reaches nisab again\.\z/
+    assert_reset_facts "Fell below nisab 2025-10-01 9 Rabi al-Thani 1447 AH $200.00, nisab $595.00",
+                       "Year that no longer counts 2025-06-26 Began on 1 Muharram 1447 AH",
+                       "A new hawl starts when your wealth reaches nisab again."
     assert_select "[data-zakah-actions]", count: 0
   end
 
@@ -257,8 +263,9 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     render_summary
 
-    assert_select "[data-zakah-summary=reset] [data-zakah-text]",
-                  text: /no longer counts\. The day it reached nisab again can't be found\. Above nisab since at least 2025-07-03\.\z/
+    assert_reset_facts "Fell below nisab 2025-06-28 3 Muharram 1447 AH $400.00, nisab $595.00",
+                       "Year that no longer counts 2025-06-26 Began on 1 Muharram 1447 AH",
+                       "The day it reached nisab again can't be found. Above nisab since at least 2025-07-03."
     assert_select "[data-zakah-actions]" do
       assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_hawl_path, text: "Confirm your hawl start date"
       assert_select "button", count: 0
@@ -601,6 +608,13 @@ class Zakah::SummaryViewTest < ActionView::TestCase
         assert_select "span", text: pill if pill
         assert_select "[data-zakah-headline]", text: headline
         assert_select "[data-zakah-text]", text: text if text
+      end
+    end
+
+    # What a reset's row of facts says, in order: two tiles, then the third or the sentence in its place.
+    def assert_reset_facts(*facts)
+      assert_select "[data-zakah-summary=reset] [data-zakah-reset-facts] > *" do |shown|
+        assert_equal facts, shown.map { |fact| fact.text.squish }
       end
     end
 

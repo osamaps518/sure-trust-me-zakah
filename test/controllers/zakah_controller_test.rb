@@ -720,10 +720,12 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-zakah-summary=reset]" do
       assert_select "span", text: "Hawl reset"
       assert_select "[data-zakah-headline]", text: "Your hawl started again"
-      assert_select "[data-zakah-text]",
-                    text: "On 2025-10-01 (9 Rabi al-Thani 1447 AH) your net zakatable wealth fell to $200.00, below the nisab of " \
-                          "$595.00, so the year that began on 2025-06-26 (1 Muharram 1447 AH) no longer counts. It reached nisab " \
-                          "again on 2025-10-31 (9 Jumada al-Ula 1447 AH)."
+      assert_select "[data-zakah-text]", text: "Your wealth fell below nisab, so that year no longer counts."
+      assert_select "[data-zakah-reset-facts] [data-zakah-stat]" do |facts|
+        assert_equal [ "Fell below nisab 2025-10-01 9 Rabi al-Thani 1447 AH $200.00, nisab $595.00",
+                       "Year that no longer counts 2025-06-26 Began on 1 Muharram 1447 AH",
+                       "Reached nisab again 2025-10-31 9 Jumada al-Ula 1447 AH" ], facts.map { |fact| fact.text.squish }
+      end
       assert_select "[data-zakah-actions] form[action=?] button", zakah_hawl_path, text: "Confirm this date"
     end
 
@@ -739,8 +741,8 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     get zakah_path
 
     assert_select "[data-zakah-summary=reset]" do
-      assert_select "[data-zakah-reset-never-asked] + [data-zakah-text]",
-                    text: /no longer counts\. A new hawl starts when your wealth reaches nisab again\.\z/
+      assert_select "[data-zakah-reset-never-asked] + [data-zakah-text] + [data-zakah-reset-facts]",
+                    text: /A new hawl starts when your wealth reaches nisab again\.\s*\z/
       assert_select "[data-zakah-reset-never-asked] p",
                     text: "New savings was added since you chose your accounts. If money moved into it, the drop may not be real. " \
                           "Choose for it first."
@@ -1060,7 +1062,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-zakah-step=hawl] form[action=?]", zakah_hawl_path, count: 0
     assert_select "[data-zakah-step=nisab] li p", text: "Silver price unavailable for this date."
     assert_select "[data-zakah-summary=reset]" do
-      assert_select "[data-zakah-text]", text: /no longer counts\. The day it reached nisab again can't be found\. Above nisab since at least 03\.07\.2025\.\z/
+      assert_select "[data-zakah-reset-facts]", text: /The day it reached nisab again can't be found\. Above nisab since at least 03\.07\.2025\.\s*\z/
       assert_select "[data-zakah-actions] a[href=?][data-turbo-frame=modal]", edit_zakah_hawl_path, text: "Confirm your hawl start date"
       assert_select "[data-zakah-actions] form", count: 0
     end
@@ -1081,8 +1083,8 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-zakah-step=hawl] [data-zakah-hawl=reset] p", text: /\$400\.00, below the nisab of \$595\.00/
     assert_select "[data-zakah-step=hawl] [data-zakah-hawl=below_today]",
                   text: "Your wealth is below nisab today. There is no current hawl start date."
-    assert_select "[data-zakah-summary=reset] [data-zakah-text]",
-                  text: /\AOn 28\.06\.2025 .* fell to \$400\.00, .* A new hawl starts when your wealth reaches nisab again\.\z/
+    assert_select "[data-zakah-summary=reset] [data-zakah-reset-facts]",
+                  text: /28\.06\.2025.*\$400\.00, nisab \$595\.00.*A new hawl starts when your wealth reaches nisab again\.\s*\z/m
     assert_select "[data-zakah-summary=reset] [data-zakah-actions]", count: 0
   end
 
@@ -1275,7 +1277,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
         assert_select "[data-zakah-hawl=start]", count: 0
       end
       assert_select "[data-zakah-summary=reset]" do
-        assert_select "[data-zakah-text]", text: /It reached nisab again on 29\.06\.2025 \(.+ AH\)\.\z/
+        assert_select "[data-zakah-reset-facts] [data-zakah-stat]", text: /\AReached nisab again\s+29\.06\.2025\s+.+ AH\z/
         assert_select "form[action=?] input[name='zakah_setting[hawl_start_on]'][value='2025-06-29']", zakah_hawl_path
       end
     end

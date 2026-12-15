@@ -68,7 +68,7 @@ A recorded `Zakah::Report::Year` gives three of these from its own record: `madh
 | `start_found` | The date found | Its anniversary | Confirm this date; Use another date |
 | `hawl_running` | `days_left` | When the hawl ends, and `amount_so_far` when there is one | |
 | `year_due` | The headline year's amount | Since when it is due, and the rate | Mark as paid, for that year |
-| `reset` | Your hawl started again | The drop, then: the date found again; or below nisab today; or that the date can't be found, with "Above nisab since at least" when known | Confirm this date when a date was found; the start-date form when none can be |
+| `reset` | Your hawl started again | That the wealth fell below nisab, then the facts as tiles (below) | Confirm this date when a date was found; the start-date form when none can be |
 | `incomplete` | `blocker`'s message | "N more to review", the rest of `blockers`, as text | The blocker's way out (below) |
 
 Confirm this date sends `PATCH /zakah/hawl` with the date found and `meaning` from `Zakah::Report#confirm_meaning`: `new_hawl`, or `correct` when the date found is on or before the latest recorded anniversary, which shows the correction's preview first. It is on the card only: the hawl step keeps the date found, its anniversary and the link to the start-date form, and has no button of its own, so the card's rules for Confirm are written once.
@@ -99,6 +99,8 @@ The accounts form and the debts form save holding the lock the year recorder tak
 The ask button beside the pill asks the state's question, under `zakah.ask`. In `year_due` it names the headline year's anniversary; in `incomplete` it quotes the blocker's message.
 
 The actions sit beside the headline and its text, and under them where the card is too narrow for both, as on a phone.
+
+A reset's facts are three tiles (`app/views/zakah/_stat.html.erb`), always on the card and before its action: Confirm this date overwrites the only stored start, so the reason is read first. "Fell below nisab" is `hawl.reset.on`, with the net and the nisab of that day; "Year that no longer counts" is the broken hawl's start; "Reached nisab again" is the date found. With no date found, a sentence takes the third tile's place: that a new hawl starts when the wealth reaches nisab again, while below nisab today; or that the day can't be found, with "Above nisab since at least" when known. Each date has its Hijri date under it.
 
 Under the headline, in every state but `setup`: the net and the nisab as two tiles, smaller than a headline amount (`app/views/zakah/_stat.html.erb`: a label, the value and an optional small line, which for the nisab holds its metal and its ask button), the bar, and "Valued on" (not in `year_due`, nor while below nisab today). The ring shows only in `hawl_running`. The "How this amount was calculated" popover shows in `year_due`, and "Why no zakah is due" in `below_nisab` or `reset` when the running result is below nisab; never in `incomplete`, whose running result can be due while the card says it can't be worked out yet. The families estimate is `family_food`.
 

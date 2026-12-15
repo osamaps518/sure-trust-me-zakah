@@ -74,7 +74,7 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
     assert_equal 0, ZakahYear.count
     get zakah_path
     assert_select "[data-zakah-history] [data-zakah-year]", count: 0
-    assert_select "[data-zakah-summary=reset] [data-zakah-text]", text: /\AOn 2025-10-01 .* It reached nisab again on 2025-10-31/
+    assert_select "[data-zakah-summary=reset] [data-zakah-reset-facts]", text: /Fell below nisab\s+2025-10-01.*Reached nisab again\s+2025-10-31/m
   end
 
   test "a paid year is never touched, and Recalculate isn't offered on it or before it" do

@@ -359,6 +359,24 @@ class ZakahTest < ApplicationSystemTestCase
     assert_card_fits_the_phone
   end
 
+  test "Confirm this date sits beside a reset's facts, and under them on a phone" do
+    seed_example_j_moved
+    create_balance(account: accounts(:depository), date: Date.new(2025, 10, 31), balance: 10_000)
+    ZakahAccountSetting.create!(user: @user, account: Account.find_by!(name: "New savings"), included: false)
+    sign_in @user
+    visit zakah_path
+
+    assert_selector "[data-zakah-summary=reset] [data-zakah-reset-facts] [data-zakah-stat]", count: 3
+    facts, actions = boxes("reset-facts", "actions")
+    assert_operator actions["left"], :>=, facts["right"]
+    assert_operator actions["top"], :<, facts["bottom"]
+
+    resize_to_phone
+    facts, actions = boxes("reset-facts", "actions")
+    assert_operator actions["top"], :>=, facts["bottom"]
+    assert_card_fits_the_phone
+  end
+
   test "on a phone, the card with the longest text, a reset with an account never asked about, is no wider than the screen" do
     seed_example_j_moved
     sign_in_on_phone
@@ -400,9 +418,12 @@ class ZakahTest < ApplicationSystemTestCase
     end
 
     # Where the card's text and its actions sit on the screen.
-    def text_and_actions
+    def text_and_actions = boxes("text", "actions")
+
+    # Where the card's parts sit on the screen, each named by its data-zakah- hook.
+    def boxes(*names)
       page.evaluate_script(<<~JS)
-        ["text", "actions"].map((name) => document.querySelector(`[data-zakah-${name}]`).getBoundingClientRect().toJSON())
+        #{names.to_json}.map((name) => document.querySelector(`[data-zakah-${name}]`).getBoundingClientRect().toJSON())
       JS
     end
 
