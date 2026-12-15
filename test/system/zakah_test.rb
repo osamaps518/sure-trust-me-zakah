@@ -456,6 +456,26 @@ class ZakahTest < ApplicationSystemTestCase
     assert_card_fits_the_phone
   end
 
+  test "on a phone, the accounts form stacks each account with nothing sideways, and saves its answers" do
+    enable_zakah
+    account = accounts(:investment)
+    sign_in_on_phone
+    visit edit_zakah_accounts_path
+
+    within("dialog[open]") { assert_text I18n.t("zakah.accounts.edit.title") }
+    assert_form_fits_the_phone
+
+    within("dialog[open]") do
+      find("label[for='#{dom_id(account, :zakah_included)}']").click
+      select I18n.t("zakah.asset_kinds.trading"), from: dom_id(account, :zakah_asset_kind)
+      click_button I18n.t("zakah.save")
+    end
+
+    assert_text I18n.t("zakah.accounts.update.saved")
+    setting = ZakahAccountSetting.find_by!(user: @user, account: account)
+    assert_equal [ true, "trading" ], [ setting.included, setting.asset_kind ]
+  end
+
   test "on a phone, the drawer has no Zakah entry with zakah off, or without preview features" do
     sign_in_on_phone
     open_drawer
@@ -527,6 +547,31 @@ class ZakahTest < ApplicationSystemTestCase
       assert_operator widths["card"], :<=, 0, widths.inspect
       assert_operator widths["doc"], :<=, 0, widths.inspect
       assert_operator widths["main"], :<=, 0, widths.inspect
+    end
+
+    # How far the document, #main and every scroll box in the open dialog scroll sideways, and each
+    # account's name, switch, kind select and ruling text that sits outside the screen or its section.
+    def assert_form_fits_the_phone
+      widths = page.evaluate_script(<<~JS)
+        (() => {
+          const doc = document.documentElement, main = document.getElementById("main");
+          const dialog = document.querySelector("dialog[open]");
+          const scrollers = [...dialog.querySelectorAll("*")].filter((box) => ["auto", "scroll"].includes(getComputedStyle(box).overflowX));
+          const outside = [...dialog.querySelectorAll("form section")].flatMap((section) => {
+            const frame = section.getBoundingClientRect();
+            return [...section.querySelectorAll("tr span, tr label, tr select")].filter((part) => {
+              const box = part.getBoundingClientRect();
+              return box.width > 0 && (box.left < Math.max(frame.left, 0) || box.right > Math.min(frame.right, doc.clientWidth));
+            }).map((part) => part.textContent.trim() || part.id || part.htmlFor);
+          });
+          return { doc: doc.scrollWidth - doc.clientWidth, main: main.scrollWidth - main.clientWidth,
+                   scrollers: scrollers.map((box) => box.scrollWidth - box.clientWidth), outside: outside };
+        })()
+      JS
+
+      assert_operator widths["scrollers"].size, :>=, 2, widths.inspect
+      assert_equal [ 0, 0, [ 0 ] * widths["scrollers"].size, [] ],
+                   widths.values_at("doc", "main", "scrollers", "outside"), widths.inspect
     end
 
     # Example A read on today, with its start confirmed and every other account answered.
