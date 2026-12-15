@@ -918,7 +918,7 @@ Each sub-issue:
 
 ### Batch 2: The card leads with each state's answer
 
-- **Status:** Approved
+- **Status:** Merged
 - **Parent issue:** #57
 - **Planned at:** `dc5a4ec22` (`main`, with Batches 1 and 4 merged; the spec branch changes no app code)
 - **Order:** 2.1 first. Then 2.2 and 2.3 in parallel: 2.3 needs 2.1, 2.2 shares `config/locales/views/zakah/en.yml` with 2.1, and the two share no file. Then 2.4, 2.5, 2.6 and 2.7, in turn: each changes the card's partial, the zakah locale file or the design doc of the one before.
@@ -1221,7 +1221,7 @@ Each sub-issue:
 
 ### Batch 3: A recorded year can be corrected
 
-- **Status:** Approved
+- **Status:** Merged
 - **Parent issue:** #65
 - **Planned at:** `dc5a4ec22` (`main`, with Batches 1 and 4 merged; the spec branch changes no app code)
 - **Order:** built once Batch 2's PR is merged, on its code (Sequence). 3.1, 3.2, 3.3, 3.4 and 3.5, in turn. 3.2 and 3.3 don't need each other, but every sub-issue adds to `docs/design-zakah/completed-years.md`, and 3.1, 3.3 and 3.4 all change the recorder and its test file.
