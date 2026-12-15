@@ -136,7 +136,9 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     date_format = @user.family.date_format
     shown_on = date_format.present? ? quoted_on.strftime(date_format) : I18n.l(quoted_on)
     assert_select "[data-zakah-metal=gold]", text: /#{Regexp.escape(shown_on)}/
-    assert_select "[data-zakah-nisab-value=silver]", text: I18n.t("zakah.nisab.grams_value", grams: 595, amount: I18n.t("zakah.unknown_amount"))
+    assert_select "[data-zakah-nisab-value=silver]", text: I18n.t("zakah.unknown_amount")
+    assert_select "[data-zakah-metal=silver]", text: /595 g\s*\z/
+    assert_select "[data-zakah-metal]", text: /Used/, count: 0
   end
 
   test "step 4 shows both cached nisab values and the lower threshold without reloading quotes" do
@@ -156,9 +158,13 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     get zakah_path
 
     assert_response :success
-    assert_select "[data-zakah-metal=gold] dt", text: I18n.t("zakah.metals.gold")
-    assert_select "dd [data-zakah-nisab-value=gold]", text: /85 g: #{Regexp.escape(Money.new(8_500, currency).format)}/
-    assert_select "dd [data-zakah-nisab-value=silver]", text: /595 g: #{Regexp.escape(Money.new(595, currency).format)}/
+    assert_select "[data-zakah-metal=gold] [data-zakah-stat] p", text: I18n.t("zakah.metals.gold")
+    assert_select "[data-zakah-nisab-value=gold]", text: Money.new(8_500, currency).format
+    assert_select "[data-zakah-nisab-value=silver]", text: Money.new(595, currency).format
+    assert_select "[data-zakah-metal=gold]", text: /85 g × #{Regexp.escape(Money.new(100, currency).format)} per gram/
+    assert_select "[data-zakah-metal=silver]", text: /595 g × #{Regexp.escape(Money.new(1, currency).format)} per gram/
+    assert_select "[data-zakah-metal]", text: /Used/, count: 1
+    assert_select "[data-zakah-metal=silver]", text: /Used/
     assert_select "[data-zakah-nisab=threshold]",
                   text: I18n.t("zakah.nisab.threshold.lower", amount: Money.new(595, currency).format, metal: "silver")
   end

@@ -4,23 +4,24 @@
 <%= render "zakah/step", key: :nisab, title: t("zakah.nisab.title"), figure: figure, private_figure: !pending, gap_groups: gap_groups do %>
   <p class="text-sm text-secondary"><%= t("zakah.nisab.explanation") %></p>
 
-  <dl class="space-y-1">
-    <% nisab.metal_values.each do |value| %>
-      <%= render DS::DetailRow.new(label: t("zakah.metals.#{value.metal}"), data: { zakah_metal: value.metal }) do |row| %>
-        <% row.with_value do %>
-          <span class="block tabular-nums privacy-sensitive" data-zakah-nisab-value="<%= value.metal %>">
-            <%= t("zakah.nisab.grams_value", grams: value.grams, amount: zakah_amount(value.amount)) %>
-          </span>
-          <% if value.per_gram %>
-            <span class="block text-xs text-secondary">
-              <span class="tabular-nums privacy-sensitive"><%= t("zakah.nisab.per_gram", price: format_money(value.per_gram)) %></span>
-              <%= t("zakah.nisab.quoted_on", date: format_date(value.quoted_on)) %>
-            </span>
-          <% end %>
-        <% end %>
-      <% end %>
+  <div class="grid grid-cols-1 gap-3 @lg:grid-cols-2">
+    <% nisab.metal_values.each do |metal| %>
+      <% amount = tag.span(zakah_amount(metal.amount), class: "tabular-nums privacy-sensitive", data: { zakah_nisab_value: metal.metal }) %>
+      <% used = render(DS::Pill.new(label: t("zakah.nisab.used"), tone: :success, marker: false)) if metal.metal == nisab.basis %>
+      <% detail = if metal.per_gram
+                    t("zakah.nisab.price_html", grams: metal.grams,
+                                                date: tag.span(format_date(metal.quoted_on), class: "whitespace-nowrap"),
+                                                price: tag.span(format_money(metal.per_gram), class: "tabular-nums privacy-sensitive"))
+                  else
+                    t("zakah.nisab.grams", grams: metal.grams)
+                  end %>
+      <div class="flex" data-zakah-metal="<%= metal.metal %>">
+        <%= render "zakah/stat", label: t("zakah.metals.#{metal.metal}"),
+                                 value: tag.span(safe_join([ amount, used ].compact), class: "flex flex-wrap items-center gap-2"),
+                                 detail: tag.p(detail) %>
+      </div>
     <% end %>
-  </dl>
+  </div>
 
   <% if nisab.threshold %>
     <p class="text-sm font-medium text-primary privacy-sensitive" data-zakah-nisab="threshold">

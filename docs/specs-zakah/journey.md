@@ -81,7 +81,7 @@ The owner's answers of 2026-12-12, from the ideas round held before this spec. S
 - Naming which account fell when a hawl is reset (Extras).
 - The phone layout beyond the summary card: the five steps and the forms (Extras).
 - A setup wizard, or a stored "setup finished" mark. The first visit's order comes from the card's own states.
-- Reworking the five steps. They stay below the card as the working-out, and change only where the card takes something over from them or a line states a rule wrongly.
+- Reworking the five steps. They stay below the card as the working-out, and change only where the card takes something over from them or a line states a rule wrongly. One exception, by the owner on 2026-12-15 (#83): on a wide page the four steps after Assets sit two by two. It changes where they sit, not what they say.
 - Performance work beyond what `project.md` D4 and D6 remove (`project.md`, Non-goals).
 - Year comparison, monthly savings and a printed report, from the team round's list of later features.
 

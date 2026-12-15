@@ -254,6 +254,23 @@ class ZakahTest < ApplicationSystemTestCase
     end
   end
 
+  test "on a wide page the four steps after Assets sit two by two, and on a phone all five are stacked" do
+    enable_zakah
+    @user.update!(show_sidebar: false, show_ai_sidebar: false)
+    sign_in @user
+    visit zakah_path
+
+    assert_equal STEPS, rendered_steps
+    assets, total, debts, nisab, hawl = step_boxes
+    assert_in_delta assets["width"], debts["right"] - total["left"], 1
+    assert_equal [ total["top"], nisab["top"] ], [ debts["top"], hawl["top"] ]
+    assert_operator debts["left"], :>, total["right"]
+    assert_operator nisab["top"], :>, total["bottom"]
+
+    resize_to_phone
+    step_boxes.each_cons(2) { |above, below| assert_operator below["top"], :>=, above["bottom"] }
+  end
+
   test "choosing Hanafi in Start from checks its three choices, and saving stores Hanafi" do
     enable_zakah
     sign_in @user
@@ -415,6 +432,11 @@ class ZakahTest < ApplicationSystemTestCase
     def open_drawer
       find("[data-action='app-layout#openMobileSidebar']").click
       assert_selector "#{DRAWER} [data-testid=account-sidebar-tabs]"
+    end
+
+    # Where each step sits on the screen, in order.
+    def step_boxes
+      page.evaluate_script("[...document.querySelectorAll('[data-zakah-step]')].map((step) => step.getBoundingClientRect().toJSON())")
     end
 
     # Where the card's text and its actions sit on the screen.
