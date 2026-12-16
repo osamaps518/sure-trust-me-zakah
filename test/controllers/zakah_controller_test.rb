@@ -1277,7 +1277,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_select "a[href=?]", zakah_path, count: 0
   end
 
-  test "the nav shows Zakah under Portfolio, desktop only, with the preview dot" do
+  test "the nav shows Zakah under Portfolio, and after Plan in the phone's bottom bar, with the preview dot" do
     set_preferences("preview_features_enabled" => true, "zakah_enabled" => true)
 
     get root_path
@@ -1289,7 +1289,8 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
       assert_select "p", text: I18n.t("layouts.application.nav.zakah")
       assert_select "span[role=img][title=?]", I18n.t("shared.preview")
     end
-    assert_select "nav[data-viewport-target=bottomNav] a[href=?]", zakah_path, count: 0
+    mobile = css_select("nav[data-viewport-target=bottomNav] a").map { |link| link["href"] }
+    assert_includes mobile.each_cons(2).to_a, [ plan_path, zakah_path ]
   end
 
   private
