@@ -6,7 +6,7 @@ class ZakahTest < ApplicationSystemTestCase
 
   STEPS = %w[assets total debts nisab hawl].freeze
   PHONE = [ 390, 844 ].freeze
-  DRAWER = "[data-app-layout-target=mobileSidebar]".freeze
+  BOTTOM_BAR = "nav[data-viewport-target=bottomNav]".freeze
 
   setup do
     @user = users(:family_admin)
@@ -381,14 +381,15 @@ class ZakahTest < ApplicationSystemTestCase
     assert_selector "turbo-frame#modal dialog[open]", text: I18n.t("accounts.new.title")
   end
 
-  test "on a phone, the drawer's first entry is Zakah, and it opens the card, no wider than the screen" do
+  test "on a phone, Zakah follows Plan in the bottom bar, and it opens the card, no wider than the screen" do
     seed_example_a(Date.new(2026, 6, 6))
     sign_in_on_phone
-    open_drawer
 
-    entry = find("#{DRAWER} a", match: :first)
-    assert_equal I18n.t("layouts.application.nav.zakah"), entry.text
-    entry.click
+    names = all("#{BOTTOM_BAR} a", minimum: 1).map(&:text)
+    plan, zakah = %w[plan zakah].map { |key| I18n.t("layouts.application.nav.#{key}") }
+    assert_equal zakah, names[names.index(plan) + 1]
+    assert_bottom_bar_fits_the_phone
+    find("#{BOTTOM_BAR} a[href='#{zakah_path}']").click
 
     assert_current_path zakah_path
     assert_selector "[data-zakah-summary=hawl_running] [data-zakah-headline]", text: "10 days left"
@@ -597,15 +598,15 @@ class ZakahTest < ApplicationSystemTestCase
     assert_equal "surplus", ZakahAccountSetting.find_by!(user: @user, account: vehicle).debt_offset
   end
 
-  test "on a phone, the drawer has no Zakah entry with zakah off, or without preview features" do
+  test "on a phone, the bottom bar has no Zakah entry with zakah off, or without preview features" do
     sign_in_on_phone
-    open_drawer
-    assert_no_selector "#{DRAWER} a[href='#{zakah_path}']"
+    assert_selector "#{BOTTOM_BAR} a[href='#{transactions_path}']"
+    assert_no_selector "#{BOTTOM_BAR} a[href='#{zakah_path}']"
 
     @user.update!(preferences: @user.preferences.merge("zakah_enabled" => true, "preview_features_enabled" => false))
     visit root_path
-    open_drawer
-    assert_no_selector "#{DRAWER} a[href='#{zakah_path}']"
+    assert_selector "#{BOTTOM_BAR} a[href='#{budgets_path}']"
+    assert_no_selector "#{BOTTOM_BAR} a[href='#{zakah_path}']"
   end
 
   private
@@ -623,9 +624,17 @@ class ZakahTest < ApplicationSystemTestCase
       assert_equal PHONE, page.evaluate_script("[window.innerWidth, window.innerHeight]")
     end
 
-    def open_drawer
-      find("[data-action='app-layout#openMobileSidebar']").click
-      assert_selector "#{DRAWER} [data-testid=account-sidebar-tabs]"
+    # Every entry of the bottom bar is inside the screen and none overlaps the next.
+    def assert_bottom_bar_fits_the_phone
+      edges = page.evaluate_script(<<~JS)
+        [...document.querySelectorAll(#{"#{BOTTOM_BAR} a".to_json})].flatMap((entry) => {
+          const box = entry.getBoundingClientRect();
+          return [box.left, box.right];
+        })
+      JS
+      assert_equal edges.sort, edges
+      assert_operator edges.first, :>=, 0
+      assert_operator edges.last, :<=, PHONE.first
     end
 
     # Whether the middle of an element's first line, the first tag in it, is in view with nothing over it.

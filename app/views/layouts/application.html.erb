@@ -41,11 +41,6 @@ end %>
         <div class="mb-2">
           <%= icon("x", as_button: true, data: { action: "app-layout#closeMobileSidebar" }) %>
         </div>
-        <% if (drawer_item = zakah_nav_item) %>
-          <div class="mb-2 w-fit">
-            <%= render "layouts/shared/nav_item", **drawer_item %>
-          </div>
-        <% end %>
       <% end %>
 
       <%= render(

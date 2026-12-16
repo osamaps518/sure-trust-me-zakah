@@ -178,8 +178,7 @@ module ApplicationHelper
 
   # The Zakah page, under Portfolio. Only for users who turned it on in
   # Preferences, and preview-gated on top: hidden without the flag,
-  # violet-dotted with it. Kept out of the phone's bottom bar like Portfolio,
-  # since the bar is full: the layout puts it at the top of the account drawer.
+  # violet-dotted with it. Unlike Portfolio, it is in the phone's bottom bar too.
   def zakah_nav_item
     return nil unless Current.user&.zakah_enabled?
 
@@ -189,8 +188,7 @@ module ApplicationHelper
         path: zakah_path,
         icon: "hand-coins",
         icon_custom: false,
-        active: page_active?(zakah_path),
-        desktop_only: true
+        active: page_active?(zakah_path)
       }
     )
   end

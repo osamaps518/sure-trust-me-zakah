@@ -18,7 +18,7 @@ The page once showed **$16,722.68 due** while the assistant told the same user t
 
 | Problem | What changed |
 |---|---|
-| Users had to interpret dates and figures themselves. | The card shows the shortfall, days left, amount due or next action. The page is also accessible from the phone's account drawer. |
+| Users had to interpret dates and figures themselves. | The card shows the shortfall, days left, amount due or next action. The page is also accessible from the phone's bottom bar. |
 | The page and assistant could disagree. | [One report](docs/adr-zakah/ADR-0014-share-one-report.md) decides which answer comes first for both. |
 | Users couldn't explain or correct a past amount. | Each new record preserves the accounts, rules and figures behind it. Users can record payments and preview corrections. |
 | A Sure update could silently change the estimate. | Tests track where Zakah touches Sure and compare eight shared rules on representative examples. |

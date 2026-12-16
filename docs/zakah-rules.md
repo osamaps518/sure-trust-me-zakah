@@ -164,7 +164,7 @@ Charity figures, not fiqh rulings:
 - **Combining gold and silver.** The app always combines them for nisab. The Shafi'i school doesn't, but paper money makes that hard to apply, so it is left out.
 - **The default madhab is fixed.** It is Maliki for everyone, not chosen by country.
 - **English only.** There is no Arabic or right-to-left layout.
-- **Only the card is fitted to a phone.** A phone opens the page from the account drawer, and the summary card fits a 390 px screen. The five steps and the forms aren't checked at that width.
+- **Only the card is fitted to a phone.** A phone opens the page from the bottom bar, and the summary card fits a 390 px screen. The five steps and the forms aren't checked at that width.
 - **The AI chat explains, it doesn't decide.** The chat's zakah tool answers only from the page's report and its sources, never calculates zakah or extends a ruling, and suggests asking a scholar otherwise.
 
 ## Where the rules live in the code
