@@ -14,7 +14,7 @@ A user can owe zakah for last year even if their wealth has since fallen below n
 | `start_found` | A suggested start and its anniversary | Confirm the date or choose another |
 | `incomplete` | The first reason the estimate cannot be completed | Resolve that issue where possible |
 | `below_nisab` | The shortfall on the valuation date | None |
-| `hawl_running` | Days left and, while wealth meets nisab, an estimate that can change before the anniversary | None |
+| `hawl_running` | Days left and the end date. While wealth meets nisab, the first of three tiles is an estimate at current figures, marked as one that can change. Otherwise there are two tiles and no placeholder | None |
 
 Saving all accounts unticked counts as answering. After a reset, the card asks users to review unanswered accounts before offering a date change. A transfer into a new account could explain the apparent drop. When a reset finds no new start, the card says only what is known: a new hawl starts when wealth reaches nisab again, only while below nisab today; that wealth could not be compared with nisab today, when it couldn't; otherwise that the day it reached nisab again can't be found. The Hawl step follows the same rule. Confirming a suggested date on or before a recorded anniversary opens a correction preview.
 
@@ -44,6 +44,17 @@ Older records without a start date never take priority. Other unpaid amounts app
 
 ## Which figures explain the amount
 
-A recorded amount uses that year's currency, rules, account count, exclusions and figures. The steps below the card and the warning about unanswered accounts always reflect today's answers. A provisional year uses today's answers with balances and prices from its anniversary. Account counts include debts and exempt accounts.
+A recorded amount uses that year's currency, rules, account count and figures. The steps below the card and the warning about unanswered accounts always reflect today's answers. A provisional year uses today's answers with balances and prices from its anniversary. Account counts include debts and exempt accounts.
+
+The card's footer says what the figures rest on:
+
+| Headline | Footer |
+| --- | --- |
+| A year with a saved record | That year's rules, with the saved name of custom rules, and its account count. **View this year's record** opens that year's **What counted** in history and focuses it |
+| A provisional year or any other state after setup | The valuation date, the madhab with **Change**, and how many accounts count. A due year already gives its date, and wealth below nisab today hides the valuation date |
+
+The saved footer shows no current settings, so nobody reads **Change** as editing that year. The madhab form stays available from **Change my madhab** at the top of the page. What the year left out is in its record, since today's Assets may list other accounts. ([PR 105](https://github.com/osamaps518/sure-trust-me-zakah/pull/105))
+
+Elsewhere the footer names the accounts **Left out** lists, or with three or more counts them and links to Assets. It calls them some of the accounts not counted, as other unticked accounts may need no review.
 
 The assistant gets the same state, days left, shortfall and estimate from `get_zakah`. To explain a recorded amount it uses `due_year.record`. The top-level figures describe the current hawl and may even use a different currency. The tool returns up to eight years, accounts and gaps each, with flags indicating more. Filtering by account name leaves the totals unchanged.

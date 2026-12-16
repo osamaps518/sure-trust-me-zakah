@@ -40,12 +40,13 @@ class Zakah::HawlViewTest < ActionView::TestCase
       @rules = rules
       html = render_hawl(status)
 
-      assert_select_in html, "#zakah-step-hawl p", text: at_ends
+      assert_select_in html, "#zakah-step-hawl p", text: at_ends, count: 1
+      assert_select_in html, "[data-zakah-rule-note]", count: 0
       assert_no_match "never falls below", html
     end
   end
 
-  test "the step ends with the hawl's sources, closed, with the rule note's among them and no link in the note" do
+  test "the step ends with the hawl's sources, closed, with those of the rule that breaks it" do
     seed_checking_balances(@user, HAWL_TODAY => 1000)
 
     html = render_hawl(status)
@@ -56,7 +57,6 @@ class Zakah::HawlViewTest < ActionView::TestCase
     @rules = Zakah::Madhabs::Hanafi.new
     html = render_hawl(status)
 
-    assert_select_in html, "[data-zakah-rule-note] a", count: 0
     assert_select_in html, "[data-zakah-sources=hawl] a", text: /\AIslamicPortal 175831/
     assert_select_in html, "[data-zakah-sources=hawl] [data-zakah-source-ruling] p", text: /losing all of it breaks it/
   end

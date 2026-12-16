@@ -235,7 +235,7 @@ class ZakahHelperTest < ActionView::TestCase
                      text: /\AIslamweb fatwa 470932 \(English\)/, count: 2
   end
 
-  test "Assets lists the rulings of the counted lines' kinds and of interest, and the jewelry its rule note names" do
+  test "Assets lists the rulings of the counted lines' kinds and of interest, and jewelry's only when it is counted" do
     lines = %i[vehicle depository depository].map { |key| ruling_line(key) } + [ ruling_line(nil) ]
 
     html = zakah_step_sources(:assets, Zakah::Madhabs::Maliki.new, lines: lines)
@@ -245,7 +245,7 @@ class ZakahHelperTest < ActionView::TestCase
                  css_select_in(html, "[data-zakah-source-ruling] p").map { |text| text.text.squish }
     assert_select_in html, "summary", text: "Sources (3)"
 
-    html = zakah_step_sources(:assets, Zakah::Madhabs::Hanafi.new, lines: [])
+    html = zakah_step_sources(:assets, Zakah::Madhabs::Hanafi.new, lines: [ ruling_line(:worn_jewelry) ])
 
     assert_equal [ "Worn jewelry is zakatable, at its value.", "Interest you earn isn't zakah: give all of it away." ],
                  css_select_in(html, "[data-zakah-source-ruling] p").map { |text| text.text.squish }
@@ -267,9 +267,7 @@ class ZakahHelperTest < ActionView::TestCase
     rules = Zakah::Madhabs::Hanafi.new
     notes = {
       worn_jewelry: "Hanafi view: worn jewelry is zakatable. It counts at the account's value.",
-      debt_method: "Hanafi view: debts you owe are deducted in full.",
-      hawl_break: "Hanafi view: nisab is needed only at the start and end of the hawl. " \
-                  "A dip in between doesn't break it; losing all your wealth does."
+      debt_method: "Hanafi view: debts you owe are deducted in full."
     }
 
     notes.each do |rule, sentence|
@@ -278,7 +276,7 @@ class ZakahHelperTest < ActionView::TestCase
       assert_select_in html, "[data-zakah-rule-note]", text: sentence
       assert_select_in html, "a", count: 0
     end
-    assert_select_in zakah_step_sources(:assets, rules), "a[href='https://www.islamweb.net/en/fatwa/82925/']"
+    assert_select_in zakah_step_sources(:assets, rules, lines: [ ruling_line(:worn_jewelry) ]), "a[href='https://www.islamweb.net/en/fatwa/82925/']"
     assert_select_in zakah_step_sources(:debts, rules), "a[href='https://www.dar-alifta.org/ar/fatwa/details/15928']"
     rules.hawl_break.sources.each { |source| assert_select_in zakah_step_sources(:hawl, rules), "a[href=?]", source.url }
   end

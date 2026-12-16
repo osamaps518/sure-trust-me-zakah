@@ -84,11 +84,7 @@
                   when :start_found
                     t("zakah.hawl.proposed_anniversary", date: dated.(hawl.anniversary_on)) if hawl.anniversary_on
                   when :hawl_running
-                    if report.amount_so_far
-                      t(".hawl_running.so_far_html", date: dated.(hawl.anniversary_on), amount: private_amount.(report.amount_so_far))
-                    else
-                      t(".hawl_running.text", date: dated.(hawl.anniversary_on))
-                    end
+                    t(".hawl_running.text", date: dated.(hawl.anniversary_on))
                   when :year_due
                     [ t(".year_due.text", date: dated.(year.anniversary_on)), t("zakah.result.rate_of_net", rate: zakah_rate(figures[:rate])) ].join(" ")
                   when :reset
@@ -168,6 +164,14 @@
     <% if figures %>
       <% basis = tag.p(t(".nisab_basis", metal: t("zakah.nisab.basis.#{figures[:basis]}"))) if figures[:basis] %>
       <div class="flex flex-wrap gap-3">
+        <% if report.amount_so_far %>
+          <div class="flex w-full sm:contents">
+            <%= render "zakah/stat", label: t(".estimate"),
+                                     value: tag.span(format_money(report.amount_so_far), class: "tabular-nums privacy-sensitive",
+                                                                                         data: { zakah_summary_estimate: "" }),
+                                     detail: t(".estimate_note") %>
+          </div>
+        <% end %>
         <%= render "zakah/stat", label: t(".net_wealth"),
                                  value: tag.span(zakah_amount(figures[:net]), class: "tabular-nums privacy-sensitive",
                                                                               data: { zakah_summary_net: "" }) %>
@@ -186,14 +190,9 @@
         </div>
       <% end %>
 
-      <div class="space-y-1 text-sm text-secondary">
-        <% if state != :year_due && !below_today %>
-          <p data-zakah-valued-on><%= t("zakah.result.valued_on", date: format_date(report.valued_on)) %></p>
-        <% end %>
-        <% if !below_today && hawl.next_anniversary_reached && !year&.record.present? %>
-          <p><%= t(".first_year_only") %></p>
-        <% end %>
-      </div>
+      <% if !below_today && hawl.next_anniversary_reached && !year&.record.present? %>
+        <p class="text-sm text-secondary"><%= t(".first_year_only") %></p>
+      <% end %>
     <% end %>
 
     <% unless state == :setup %>

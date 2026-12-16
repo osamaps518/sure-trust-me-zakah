@@ -278,9 +278,11 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
     end
 
     assert_response :unprocessable_entity
-    assert_lines "2026-06-16: removed, because your zakah years now count from 2025-07-10",
-                 "2026-06-30: new, $750.00",
-                 "2027-06-06: removed, because your zakah years now count from 2025-07-10"
+    assert_lines "2026-06-16 Recorded $500.00 Updated Removed because your zakah years now count from 2025-07-10",
+                 "2026-06-30 Recorded No record Updated $750.00 Added",
+                 "2027-06-06 Recorded $750.00 Updated Removed because your zakah years now count from 2025-07-10"
+    assert_select "dialog h2", text: "Your hawl"
+    assert_select "[data-zakah-paid-unchanged]", count: 0
     assert_select "input[type=radio][name=meaning][value=correct][checked]"
     assert_select "button[type=submit]", text: "Save these results"
 
@@ -301,7 +303,7 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
 
     assert_response :unprocessable_entity
     assert_select "[role=alert], dialog", text: /Something changed since you opened this\. Check the new results\./
-    assert_lines "2026-06-16: removed, because your zakah years now count from 2025-07-10"
+    assert_lines "2026-06-16 Recorded $500.00 Updated Removed because your zakah years now count from 2025-07-10"
     assert_equal HAWL_START_ON, @user.zakah_setting.reload.hawl_start_on
     assert_equal [ HAWL_ANNIVERSARY_ON ], @user.zakah_years.pluck(:anniversary_on)
   end
@@ -404,7 +406,7 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
     assert_no_changes -> { saved_state } do
       correct("2025-10-31")
     end
-    assert_lines "2026-06-16: removed, because your zakah years now count from 2025-10-31"
+    assert_lines "2026-06-16 Recorded Not worked out yet Updated Removed because your zakah years now count from 2025-10-31"
     assert_select "button[type=submit]", text: "Save these results"
 
     correct("2025-10-31", digest: shown_digest)
@@ -478,7 +480,7 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
   test "Save these results saves only the correction shown: another answer, or an empty date, shows the form again" do
     seed_example_a
     correct("2025-06-26")
-    assert_lines "2026-06-16: new, $500.00"
+    assert_lines "2026-06-16 Recorded No record Updated $500.00 Added"
     assert_select "input[type=date][name='zakah_setting[hawl_start_on]'][value='2025-06-26'][readonly]"
     assert_select "input[type=radio][name=meaning][disabled]", count: 3
     assert_select "input[type=hidden][name=meaning][value=correct]"
@@ -511,7 +513,7 @@ class Zakah::HawlControllerTest < ActionDispatch::IntegrationTest
 
     correct("2025-06-26")
 
-    assert_lines "2026-06-16: $500.00 → $500.00"
+    assert_lines "2026-06-16 Recorded $500.00 Updated $500.00"
     assert_select "[data-zakah-recalculation-message]", count: 0
 
     correct("2026-06-17")

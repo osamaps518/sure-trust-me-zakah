@@ -99,6 +99,13 @@ class Zakah::HistoryViewTest < ActionView::TestCase
     end
   end
 
+  test "what counted has an id of its own in each year with a record, and a year without one has none" do
+    render_history(recorded("due", due_amount: 500, record: full_record), recorded("due", on: Date.new(2025, 6, 26), due_amount: 250))
+
+    assert_select "#zakah-year-2026-06-16 details#zakah-record-2026-06-16[data-zakah-record] summary", text: "What counted"
+    assert_select "[id^=zakah-record-]", count: 1
+  end
+
   test "what counted leaves out the debt lines when no debt was deducted, and empty account lists" do
     render_history(recorded("due", due_amount: 500, record: full_record))
 

@@ -56,7 +56,7 @@ A hawl is one Hijri year. Sure looks for the day your net zakatable wealth reach
 | **Getting started** | Check your madhab and choose your accounts. |
 | **Nisab reached** | Confirm the proposed start or enter a different date. |
 | **Below nisab** | The amount still needed to reach nisab. |
-| **Hawl running** | The days left and the anniversary date. Any amount marked **So far** can change until then. |
+| **Hawl running** | The days left and the anniversary date. **Estimated zakah** uses current figures and can change until then. |
 | **Hawl reset** | Check the date and balances when your wealth fell. Review any new accounts before confirming a new start. |
 | **Estimate incomplete** | Follow the first warning. **Choose a kind** updates an account's classification. **View account** lets you check missing balance history. |
 | **Zakah due** | Check the amount and the year it belongs to. The calculation uses wealth on that anniversary. |
@@ -79,7 +79,7 @@ After you pay, select **Mark as paid** on the card or in history. Check the amou
 
 ## 9. Correct a saved year
 
-Updating your accounts or madhab leaves saved amounts unchanged. For example, if you forgot an account, include it first. Then select **Recalculate** in **Zakah history** on the earliest affected year. Check the preview for changed amounts and years that would disappear before selecting **Save these results**.
+Updating your accounts or madhab leaves saved amounts unchanged. For example, if you forgot an account, include it first. Then select **Recalculate** in **Zakah history** on the earliest affected year. Check the preview for changed amounts and years that would disappear before selecting **Save changes**.
 
 Recalculate uses your current answers. If that year or any later year is marked paid, you must undo those payment marks before recalculating. Keep the payment dates so you can record them again.
 

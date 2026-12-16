@@ -27,10 +27,14 @@ class Zakah::RecalculationsController < ApplicationController
 
   private
     # The report's year whose anniversary is the ISO date in the path, while
-    # Recalculate is offered on it. Not found for any other date.
+    # Recalculate is offered on it, and whether any of the report's years is
+    # paid. Not found for any other date.
     def set_year
-      @year = Zakah::Report.new(Current.user).years.find { |year| year.anniversary_on.iso8601 == params[:year_anniversary_on] }
+      years = Zakah::Report.new(Current.user).years
+      @year = years.find { |year| year.anniversary_on.iso8601 == params[:year_anniversary_on] }
       raise ActiveRecord::RecordNotFound unless @year&.recalculable?
+
+      @any_paid = years.any? { |year| year.status == :paid }
     end
 
     def recorder = Zakah::YearRecorder.new(Current.user)

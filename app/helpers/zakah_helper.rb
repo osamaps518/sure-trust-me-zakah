@@ -22,6 +22,9 @@ module ZakahHelper
 
   def zakah_year_anchor(anniversary_on) = "zakah-year-#{anniversary_on.iso8601}"
 
+  # The id of a year's "What counted" in the history.
+  def zakah_record_anchor(anniversary_on) = "zakah-record-#{anniversary_on.iso8601}"
+
   def zakah_step_number(key) = STEP_ORDER.index(key) + 1
 
   def zakah_hawl_figure(hawl)
@@ -109,7 +112,7 @@ module ZakahHelper
   # when Save would write nothing (docs/design-zakah/completed-years.md).
   def zakah_recalculation_kind(preview)
     changes = preview.changes
-    if changes.any? { |change| change.removal || change.before.outcome != change.after.outcome || change.before.due != change.after.due }
+    if zakah_changed_years_count(preview).positive?
       :lines
     elsif changes.any? { |change| change.before != change.after || change.record_differs }
       :same_results
@@ -118,19 +121,20 @@ module ZakahHelper
     end
   end
 
-  # A line of a preview: a year before and after, a year a corrected start
-  # adds, or why a year is removed. Dates are in the family's format,
-  # without the Hijri date.
-  def zakah_recalculation_line(change)
-    date = format_date(change.anniversary_on)
-    if (removal = change.removal)
-      t("zakah.recalculations.lines.removed.#{removal.reason}", date: date, on: format_date(removal.on))
-    elsif change.before.nil?
-      t("zakah.recalculations.lines.added", date: date, after: zakah_outcome_label(change.after))
-    else
-      t("zakah.recalculations.lines.change", date: date, before: zakah_outcome_label(change.before),
-                                             after: zakah_outcome_label(change.after))
+  # How many years of Recalculate's preview are removed or come out with
+  # another outcome or amount.
+  def zakah_changed_years_count(preview)
+    preview.changes.count do |change|
+      change.removal || change.before.outcome != change.after.outcome || change.before.due != change.after.due
     end
+  end
+
+  # A year's result in a preview: its amount, hidden in privacy mode, when
+  # due, else its status in the history's words.
+  def zakah_preview_outcome(outcome)
+    return t("zakah.history.status.#{outcome.outcome}") unless outcome.outcome == :due
+
+    tag.span(format_money(outcome.due), class: "privacy-sensitive whitespace-nowrap")
   end
 
   # An id for the <dialog> of a form that a save answered with 422 shows
@@ -198,9 +202,9 @@ module ZakahHelper
 
   def zakah_madhab_name(key) = t("zakah.madhabs.names.#{key}")
 
-  # One line under a card when the rules followed differ from the default
-  # madhab's on a rule (worn_jewelry, debt_method or hawl_break): what the rule
-  # is and whose view it is. Its sources are in the step's (zakah_step_sources).
+  # One line in a step when the rules followed differ from the default
+  # madhab's on a rule (worn_jewelry or debt_method): what the rule is and
+  # whose view it is. Its sources are in the step's (zakah_step_sources).
   def zakah_rule_note(rules, rule)
     return unless zakah_rule_differs?(rules, rule)
 
@@ -213,9 +217,8 @@ module ZakahHelper
   # A step's closed Sources disclosure (zakah/sources): each ruling the step
   # (assets, total, debts, nisab or hawl) follows, in plain words, with the
   # links to its sources. Assets lists the rulings of its lines' kinds
-  # (Zakah::NetWealth::Line#ruling_key), worn jewelry's when its rule note
-  # shows, and earned interest's. A ruling with no source adds no line; nil
-  # when none of the step's rulings cites one.
+  # (Zakah::NetWealth::Line#ruling_key) and earned interest's. A ruling with
+  # no source adds no line; nil when none of the step's rulings cites one.
   def zakah_step_sources(step, rules, lines: [])
     rulings = zakah_step_rulings(step, rules, lines).filter_map do |text, ruling|
       { text: text, sources: ruling.sources.uniq } if ruling.sources.any?
@@ -316,7 +319,6 @@ module ZakahHelper
       case step
       when :assets
         keys = lines.map(&:ruling_key)
-        keys << :worn_jewelry if zakah_rule_differs?(rules, :worn_jewelry)
         assets = rules.assets.select { |key, _| keys.include?(key) }.map do |key, ruling|
           [ t(key == :worn_jewelry ? "zakah.sources.rulings.assets.worn_jewelry.#{ruling.value}" : "zakah.sources.rulings.assets.#{key}"), ruling ]
         end
@@ -339,12 +341,6 @@ module ZakahHelper
     end
 
     def zakah_open_account?(subject) = subject.is_a?(Account) && subject.persisted? && !subject.pending_deletion?
-
-    # A year's result in a preview: its amount when due, else its status in
-    # the history's words.
-    def zakah_outcome_label(outcome)
-      outcome.outcome == :due ? format_money(outcome.due) : t("zakah.history.status.#{outcome.outcome}")
-    end
 
     def zakah_gap_owner(gap)
       return AMOUNT_OWNERS.fetch(gap.subject, :hawl) if gap.reason == :missing_amount

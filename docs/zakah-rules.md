@@ -31,7 +31,7 @@ net        = max(zakatable_total - deductible, 0)
 zakah      = net × 2.5%   when the hawl is complete and net >= nisab
 ```
 
-Sure uses today's values while the hawl is running and the anniversary's values when it ends. **Below nisab** shows the shortfall. **Hawl running** shows the days left. The amount shown so far can change before the anniversary. **Estimate incomplete** identifies the first missing input. Sure treats a missing value as unknown.
+Sure uses today's values while the hawl is running and the anniversary's values when it ends. **Below nisab** shows the shortfall. **Hawl running** shows the days left. **Estimated zakah** uses current figures and can change before the anniversary. **Estimate incomplete** identifies the first missing input. Sure treats a missing value as unknown.
 
 ## Completed years and payments
 
@@ -114,7 +114,7 @@ The user picks a madhab with **Change my madhab**, which opens one dialog: **Sta
 
 Sources: jewelry en/82925 (Hanafi), ar/208903 and en/516292 (the others). Debts Dar al-Ifta 15928, which covers all four. Hawl IslamicPortal 175831 and IslamOnline (Hanafi), en/151353 and IslamOnline (the others).
 
-Each step whose rule differs from the Maliki default shows one line naming the view. Every step ends with a closed **Sources** list: each ruling the step follows, in plain words, with links to its sources. The Assets step lists only the kinds of asset the user counts.
+Where the rule on debts or worn jewelry differs from the Maliki default, its step shows one line naming the view; the jewelry line shows only when the user counts jewelry. The Hawl step says what breaks the hawl in its own explanation. Every step ends with a closed **Sources** list: each ruling the step follows, in plain words, with links to its sources. The Assets step lists the ruling on earned interest and those of the kinds of asset the user counts. Jewelry the user counts is listed even where it isn't zakatable, because the ruling explains why it adds nothing.
 
 **Your own rules.** Choices that match no madhab are saved as the user's own rules, with an optional name ("My rules" when left empty). Each option is a view one of the madhabs holds and keeps that madhab's sources. The rate, nisab and calendar can't be changed. The form notes that mixing views (talfiq) is allowed only for a real need, not to pick the easiest view each time (Dar al-Ifta research 2393).
 
