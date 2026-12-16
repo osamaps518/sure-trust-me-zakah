@@ -1,7 +1,42 @@
 <%# locals: (changes:) %>
-<%# A preview's lines, one per change: Recalculate's dialog and the start-date form's correction (docs/design-zakah/completed-years.md). %>
-<ul class="space-y-1 text-sm text-primary">
-  <% changes.each do |change| %>
-    <li class="tabular-nums privacy-sensitive" data-zakah-recalculation-line><%= zakah_recalculation_line(change) %></li>
-  <% end %>
-</ul>
+<%# A preview's table, one row per year: Recalculate's dialog and the start-date form's correction. On a phone each year stacks its labelled values (docs/design-zakah/completed-years.md). %>
+<% cell = "text-left max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:px-3 max-sm:py-1 sm:px-4 sm:py-3 sm:text-right sm:align-top" %>
+<div class="rounded-xl bg-container-inset p-1">
+  <div class="rounded-lg bg-container shadow-border-xs overflow-hidden">
+    <table class="w-full border-separate border-spacing-0 text-sm text-primary tabular-nums max-sm:block">
+      <thead class="max-sm:hidden">
+        <tr>
+          <% %w[year recorded updated].each do |column| %>
+            <th scope="col" class="<%= class_names("px-4 py-3 border-b border-divider text-xs uppercase font-medium text-secondary bg-container-inset", column == "year" ? "text-left" : "text-right") %>"><%= t(".#{column}") %></th>
+          <% end %>
+        </tr>
+      </thead>
+      <tbody class="max-sm:block">
+        <% changes.each_with_index do |change, index| %>
+          <% rule = "sm:border-t sm:border-subdued" if index.positive? %>
+          <tr class="<%= class_names("max-sm:block max-sm:py-2", ("max-sm:border-t max-sm:border-subdued" if index.positive?)) %>" data-zakah-recalculation-line>
+            <th scope="row" class="<%= class_names("px-3 py-1 sm:px-4 sm:py-3 text-left align-top font-medium whitespace-nowrap max-sm:block", rule) %>"><%= format_date(change.anniversary_on) %></th>
+            <td class="<%= class_names(cell, rule) %>">
+              <span class="text-secondary sm:hidden"><%= t(".recorded") %></span>
+              <span><%= change.before ? zakah_preview_outcome(change.before) : t(".no_record") %></span>
+            </td>
+            <td class="<%= class_names(cell, rule) %>">
+              <span class="text-secondary sm:hidden"><%= t(".updated") %></span>
+              <span class="max-sm:text-right">
+                <% if change.removal %>
+                  <%= t(".removed") %>
+                  <span class="block text-xs text-secondary text-balance"><%= t(".removed_because.#{change.removal.reason}", on: format_date(change.removal.on)) %></span>
+                <% else %>
+                  <%= zakah_preview_outcome(change.after) %>
+                  <% unless change.before %>
+                    <span class="block text-xs text-secondary"><%= t(".added") %></span>
+                  <% end %>
+                <% end %>
+              </span>
+            </td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  </div>
+</div>

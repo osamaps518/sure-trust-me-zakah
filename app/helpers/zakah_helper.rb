@@ -109,7 +109,7 @@ module ZakahHelper
   # when Save would write nothing (docs/design-zakah/completed-years.md).
   def zakah_recalculation_kind(preview)
     changes = preview.changes
-    if changes.any? { |change| change.removal || change.before.outcome != change.after.outcome || change.before.due != change.after.due }
+    if zakah_changed_years_count(preview).positive?
       :lines
     elsif changes.any? { |change| change.before != change.after || change.record_differs }
       :same_results
@@ -118,19 +118,20 @@ module ZakahHelper
     end
   end
 
-  # A line of a preview: a year before and after, a year a corrected start
-  # adds, or why a year is removed. Dates are in the family's format,
-  # without the Hijri date.
-  def zakah_recalculation_line(change)
-    date = format_date(change.anniversary_on)
-    if (removal = change.removal)
-      t("zakah.recalculations.lines.removed.#{removal.reason}", date: date, on: format_date(removal.on))
-    elsif change.before.nil?
-      t("zakah.recalculations.lines.added", date: date, after: zakah_outcome_label(change.after))
-    else
-      t("zakah.recalculations.lines.change", date: date, before: zakah_outcome_label(change.before),
-                                             after: zakah_outcome_label(change.after))
+  # How many years of Recalculate's preview are removed or come out with
+  # another outcome or amount.
+  def zakah_changed_years_count(preview)
+    preview.changes.count do |change|
+      change.removal || change.before.outcome != change.after.outcome || change.before.due != change.after.due
     end
+  end
+
+  # A year's result in a preview: its amount, hidden in privacy mode, when
+  # due, else its status in the history's words.
+  def zakah_preview_outcome(outcome)
+    return t("zakah.history.status.#{outcome.outcome}") unless outcome.outcome == :due
+
+    tag.span(format_money(outcome.due), class: "privacy-sensitive whitespace-nowrap")
   end
 
   # An id for the <dialog> of a form that a save answered with 422 shows
@@ -337,12 +338,6 @@ module ZakahHelper
     end
 
     def zakah_open_account?(subject) = subject.is_a?(Account) && subject.persisted? && !subject.pending_deletion?
-
-    # A year's result in a preview: its amount when due, else its status in
-    # the history's words.
-    def zakah_outcome_label(outcome)
-      outcome.outcome == :due ? format_money(outcome.due) : t("zakah.history.status.#{outcome.outcome}")
-    end
 
     def zakah_gap_owner(gap)
       return AMOUNT_OWNERS.fetch(gap.subject, :hawl) if gap.reason == :missing_amount

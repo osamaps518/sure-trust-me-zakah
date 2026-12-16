@@ -128,9 +128,9 @@ class ZakahTest < ApplicationSystemTestCase
     assert_selector "dialog[open] [data-zakah-recalculation-line]", count: 3
     within("dialog[open]") do
       assert_equal [
-        "2026-06-16: removed, because your zakah years now count from 2025-07-10",
-        "2026-06-30: new, $750.00",
-        "2027-06-06: removed, because your zakah years now count from 2025-07-10"
+        "2026-06-16 $500.00 Removed because your zakah years now count from 2025-07-10",
+        "2026-06-30 No record $750.00 Added",
+        "2027-06-06 $750.00 Removed because your zakah years now count from 2025-07-10"
       ], all("[data-zakah-recalculation-line]").map { |line| line.text.squish }
       click_button "Save these results"
     end
@@ -163,15 +163,38 @@ class ZakahTest < ApplicationSystemTestCase
     visit zakah_path
 
     within("[data-zakah-history] [data-zakah-year][data-zakah-anniversary='2026-06-16']") { click_link "Recalculate" }
-    within("dialog[open]") { assert_text "2026-06-16: removed, because the hawl broke on 2025-10-01" }
+    within("dialog[open]") { assert_text(/2026-06-16\s+\$500\.00\s+Removed\s+because the hawl broke on 2025-10-01/) }
 
     [ Date.new(2025, 9, 1), Date.new(2025, 8, 1) ].each do |drop|
       create_balance(account: accounts(:depository), date: drop, balance: 100)
-      within("dialog[open]") { click_button "Save these results" }
+      within("dialog[open]") { click_button "Save changes" }
 
-      assert_selector "dialog[open]", text: "2026-06-16: removed, because the hawl broke on #{drop.iso8601}"
+      assert_selector "dialog[open]", text: /2026-06-16\s+\$500\.00\s+Removed\s+because the hawl broke on #{drop.iso8601}/
       within("dialog[open]") { assert_text I18n.t("zakah.recalculations.create.changed") }
     end
+  end
+
+  test "Recalculate's preview fits a phone with large amounts, Tab reaches its buttons, and Escape closes it unsaved" do
+    seed_example_a(Date.new(2027, 6, 7))
+    Zakah::YearRecorder.new(@user).record_pending
+    accounts(:depository).balances.find_by!(date: HAWL_ANNIVERSARY_ON).update!(balance: 98_765_432_109, cash_balance: 98_765_432_109,
+                                                                               start_cash_balance: 98_765_432_109)
+    sign_in_on_phone
+    visit zakah_path
+
+    within("[data-zakah-history] [data-zakah-anniversary='2026-06-16']") { click_link "Recalculate" }
+
+    assert_selector "dialog[open] h2", text: "Review changes"
+    assert_equal [ "2026-06-16 Recorded $500.00 Updated $2,469,135,802.73", "2027-06-06 Recorded $750.00 Updated $750.00" ],
+                 all("[data-zakah-recalculation-line]").map { |line| line.text.squish }
+    assert_preview_fits_the_phone
+    find("dialog[open] button[aria-label='#{I18n.t("ds.dialog.close")}']").send_keys(:tab)
+    assert_equal I18n.t("shared.cancel"), page.active_element.text
+    page.active_element.send_keys(:tab)
+    assert_equal "Save changes", page.active_element.text
+    page.active_element.send_keys(:escape)
+    assert_no_selector "dialog[open]"
+    assert_equal [ 500, 750 ], @user.zakah_years.order(:anniversary_on).pluck(:due_amount)
   end
 
   test "closing Recalculate's Nothing changes shows a year worked out after the page was opened" do
@@ -621,6 +644,27 @@ class ZakahTest < ApplicationSystemTestCase
       assert_operator widths["card"], :<=, 0, widths.inspect
       assert_operator widths["doc"], :<=, 0, widths.inspect
       assert_operator widths["main"], :<=, 0, widths.inspect
+    end
+
+    # How far the document and the open dialog's scroll boxes scroll sideways, and each part of the
+    # preview's table that sits outside the table.
+    def assert_preview_fits_the_phone
+      widths = page.evaluate_script(<<~JS)
+        (() => {
+          const doc = document.documentElement, dialog = document.querySelector("dialog[open]");
+          const scrollers = [doc, ...dialog.querySelectorAll("*")].filter((box) => box === doc || ["auto", "scroll"].includes(getComputedStyle(box).overflowX));
+          const table = dialog.querySelector("table").getBoundingClientRect();
+          const outside = [...dialog.querySelectorAll("tbody th, tbody span")].filter((part) => {
+            const box = part.getBoundingClientRect();
+            return box.left < table.left || box.right > table.right;
+          }).map((part) => part.textContent.trim());
+          return { sideways: Math.max(...scrollers.map((box) => box.scrollWidth - box.clientWidth)), outside: outside,
+                   table_right: table.right, screen: doc.clientWidth };
+        })()
+      JS
+
+      assert_equal [ 0, [] ], widths.values_at("sideways", "outside"), widths.inspect
+      assert_operator widths["table_right"], :<=, widths["screen"], widths.inspect
     end
 
     # How far the document, #main and every scroll box in the open dialog scroll sideways, and each

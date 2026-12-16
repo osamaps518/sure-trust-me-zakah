@@ -79,7 +79,7 @@ After you pay, select **Mark as paid** on the card or in history. Check the amou
 
 ## 9. Correct a saved year
 
-Updating your accounts or madhab leaves saved amounts unchanged. For example, if you forgot an account, include it first. Then select **Recalculate** in **Zakah history** on the earliest affected year. Check the preview for changed amounts and years that would disappear before selecting **Save these results**.
+Updating your accounts or madhab leaves saved amounts unchanged. For example, if you forgot an account, include it first. Then select **Recalculate** in **Zakah history** on the earliest affected year. Check the preview for changed amounts and years that would disappear before selecting **Save changes**.
 
 Recalculate uses your current answers. If that year or any later year is marked paid, you must undo those payment marks before recalculating. Keep the payment dates so you can record them again.
 

@@ -29,19 +29,27 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
     get new_zakah_year_recalculation_path("2026-06-16")
 
     assert_response :success
-    assert_select "h2", text: "Recalculate with your answers today"
+    assert_dialog "Recalculate with your answers today"
     assert_dialog_says "Nothing changes."
     assert_select "dialog[data-ds--dialog-reload-on-close-value=true]", count: 1
 
     patch zakah_accounts_path, params: { accounts: { savings.account_id => { included: "1" } } }
     get new_zakah_year_recalculation_path("2026-06-16")
 
-    assert_lines "2026-06-16: $500.00 → $625.00", "2027-06-06: $750.00 → $875.00"
+    assert_lines "2026-06-16 Recorded $500.00 Updated $625.00", "2027-06-06 Recorded $750.00 Updated $875.00"
     assert_select "dialog[data-ds--dialog-reload-on-close-value=true]", count: 0
-    assert_select "button[type=submit]", text: "Save these results"
+    assert_dialog "Review changes", says: "Your current answers would change 2 unpaid years.", submit: "Save changes"
+    assert_select "dialog table thead th[scope=col]" do |headers|
+      assert_equal %w[Year Recorded Updated], headers.map { |header| header.text.squish }
+    end
+    assert_select "[data-zakah-recalculation-line] th[scope=row]", text: "2026-06-16"
+    assert_equal %w[$500.00 $625.00 $750.00 $875.00],
+                 css_select("[data-zakah-recalculation-line] .privacy-sensitive").map { |amount| amount.text.strip }
+    assert_select "[data-zakah-paid-unchanged]", count: 0
     digest = shown_digest
     get new_zakah_year_recalculation_path("2027-06-06")
-    assert_lines "2027-06-06: $750.00 → $875.00"
+    assert_lines "2027-06-06 Recorded $750.00 Updated $875.00"
+    assert_dialog "Review changes", says: "Your current answers would change 1 unpaid year.", submit: "Save changes"
     assert_equal [ "$750.00", "$500.00" ], history_amounts
 
     post zakah_year_recalculation_path("2026-06-16"), params: { preview_digest: digest }
@@ -64,7 +72,7 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
 
     get new_zakah_year_recalculation_path("2026-06-16")
 
-    assert_lines "2026-06-16: removed, because the hawl broke on 2025-10-01"
+    assert_lines "2026-06-16 Recorded $500.00 Updated Removed because the hawl broke on 2025-10-01"
     digest = shown_digest
     get zakah_path
     assert_equal [ "$500.00" ], history_amounts
@@ -106,7 +114,8 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
 
     get new_zakah_year_recalculation_path("2027-06-06")
 
-    assert_lines "2027-06-06: $750.00 → $875.00"
+    assert_lines "2027-06-06 Recorded $750.00 Updated $875.00"
+    assert_select "[data-zakah-paid-unchanged]", text: "Paid years will stay unchanged."
 
     post zakah_year_recalculation_path("2027-06-06"), params: { preview_digest: shown_digest }
 
@@ -118,7 +127,7 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
     savings = seed_example_q
     patch zakah_accounts_path, params: { accounts: { savings.account_id => { included: "1" } } }
     get new_zakah_year_recalculation_path("2026-06-16")
-    assert_lines "2026-06-16: $500.00 → $625.00", "2027-06-06: $750.00 → $875.00"
+    assert_lines "2026-06-16 Recorded $500.00 Updated $625.00", "2027-06-06 Recorded $750.00 Updated $875.00"
     digest = shown_digest
     patch zakah_accounts_path, params: { accounts: { savings.account_id => { included: "0" } } }
 
@@ -147,7 +156,7 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
     patch zakah_accounts_path, params: { accounts: { savings.id => { included: "1" } } }
     get new_zakah_year_recalculation_path("2026-06-16")
 
-    assert_lines "2026-06-16: $500.00 → $625.00"
+    assert_lines "2026-06-16 Recorded $500.00 Updated $625.00"
   end
 
   test "example V: while prices import the dialog says so and has no Save" do
@@ -175,7 +184,7 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
     get new_zakah_year_recalculation_path("2026-06-16")
 
     assert_dialog_says "The results stay the same, but what counted for them has changed."
-    assert_select "button[type=submit]", text: "Save these results"
+    assert_dialog "Recalculate with your answers today", submit: "Save these results"
     digest = shown_digest
 
     post zakah_year_recalculation_path("2026-06-16"), params: { preview_digest: digest }
@@ -202,8 +211,8 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
 
     get new_zakah_year_recalculation_path("2026-06-16")
 
-    assert_lines "2026-06-16: removed, because the hawl broke on 2025-10-01",
-                 "2027-06-06: removed, because the hawl broke on 2025-10-01"
+    assert_lines "2026-06-16 Recorded $500.00 Updated Removed because the hawl broke on 2025-10-01",
+                 "2027-06-06 Recorded $750.00 Updated Removed because the hawl broke on 2025-10-01"
   end
 
   test "example S: a year that now has nothing due, and the year after it removed" do
@@ -213,7 +222,9 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
 
     get new_zakah_year_recalculation_path("2026-06-16")
 
-    assert_lines "2026-06-16: $500.00 → Nothing due", "2027-06-06: removed, because nothing was due on 2026-06-16"
+    assert_lines "2026-06-16 Recorded $500.00 Updated Nothing due",
+                 "2027-06-06 Recorded $750.00 Updated Removed because nothing was due on 2026-06-16"
+    assert_dialog "Review changes", says: "Your current answers would change 2 unpaid years.", submit: "Save changes"
   end
 
   test "example T: a year that now can't be worked out, and the year after it removed" do
@@ -223,17 +234,19 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
 
     get new_zakah_year_recalculation_path("2026-06-16")
 
-    assert_lines "2026-06-16: $500.00 → Not worked out yet", "2027-06-06: removed, because 2026-06-16 can't be worked out yet"
+    assert_lines "2026-06-16 Recorded $500.00 Updated Not worked out yet",
+                 "2027-06-06 Recorded $750.00 Updated Removed because 2026-06-16 can't be worked out yet"
   end
 
-  test "a year that stays the same keeps its line beside one that changes" do
+  test "a year that stays the same keeps its line beside one that changes, and isn't counted" do
     seed_example_b
     savings = seed_account("New savings", { Date.new(2025, 6, 1) => 0, Date.new(2026, 7, 1) => 5000 })
     ZakahAccountSetting.create!(user: @user, account: savings, included: true)
 
     get new_zakah_year_recalculation_path("2026-06-16")
 
-    assert_lines "2026-06-16: $500.00 → $500.00", "2027-06-06: $750.00 → $875.00"
+    assert_lines "2026-06-16 Recorded $500.00 Updated $500.00", "2027-06-06 Recorded $750.00 Updated $875.00"
+    assert_dialog "Review changes", says: "Your current answers would change 1 unpaid year.", submit: "Save changes"
   end
 
   test "a year Recalculate isn't offered on, or a date that isn't one, is not found" do
@@ -301,7 +314,7 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
 
     get new_zakah_year_recalculation_path("2026-06-16")
 
-    assert_lines "2026-06-16: Nothing due → $25.00"
+    assert_lines "2026-06-16 Recorded Nothing due Updated $25.00"
   end
 
   private
@@ -369,11 +382,19 @@ class Zakah::RecalculationsControllerTest < ActionDispatch::IntegrationTest
       assert_equal lines, css_select("[data-zakah-recalculation-line]").map { |line| line.text.squish }
     end
 
+    # The dialog's title, the sentence under it, and its Save button's words.
+    def assert_dialog(title, says: nil, submit: nil)
+      assert_select "dialog[id^=zakah-recalculation] header h2", text: title
+      assert_equal [ says ].compact, css_select("dialog[id^=zakah-recalculation] header p").map { |sentence| sentence.text.squish }
+      assert_equal [ submit ].compact, css_select("dialog form[action*=recalculation] button[type=submit]").map { |button| button.text.squish }
+    end
+
     # The dialog's one message, in place of the lines and with no Save.
     def assert_dialog_says(message)
       assert_select "[data-zakah-recalculation-message]", text: message
       assert_select "[data-zakah-recalculation-line]", count: 0
-      assert_select "button[type=submit]", text: "Save these results", count: 0 unless message.start_with?("The results stay the same")
+      assert_select "[data-zakah-paid-unchanged]", count: 0
+      assert_select "dialog form[action*=recalculation] button[type=submit]", count: 0 unless message.start_with?("The results stay the same")
     end
 
     def assert_never_asked

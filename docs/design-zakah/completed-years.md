@@ -68,6 +68,8 @@ After confirmation, `DELETE /zakah/years/:anniversary_on/payment` clears only `p
 | Only the start, currency or record changed | The user can save the revised details even if the amount stayed the same |
 | Nothing changed | No save action. Closing the dialog refreshes the page in case a job updated it |
 
+When a year's outcome or amount changes, or a year is removed, the dialog is titled **Review changes**. It says how many unpaid years would change, counting only those years, and that paid years stay unchanged if the user has any. A table lists every affected year with its recorded and updated result, including a year whose result stays the same. Amounts are hidden in privacy mode. Nothing due, an unknown result and a removal with its reason are written in words, never as a zero or a difference. On a phone each year stacks its two labelled values. When no result changes, the dialog shows one sentence instead of the table (#TBD).
+
 `POST /zakah/years/:anniversary_on/recalculation` sends the preview's SHA-256 digest. It covers row IDs, anniversaries, old and new outcomes, amounts, currencies, starts, removals and the proposed records, including whether they differ. The recorder locks the user's settings and year rows and repeats the calculation. A different digest returns a fresh preview with 422. An ineligible year returns 404. Neither saves changes.
 
 On a match the recorder applies all changes in one transaction. It deletes removed years and updates the others in place, preserving their IDs and `created_at`.
@@ -84,7 +86,7 @@ On a match the recorder applies all changes in one transaction. It deletes remov
 
 Only a correction may set a start on or before the latest recorded anniversary. **Confirm this date** on [the card](the-card.md) selects a correction in that case and a new hawl otherwise. See [ADR-0020](../adr-zakah/ADR-0020-ask-what-a-new-start-means.md).
 
-A correction calculates successive years while each is due. It includes a final year with nothing due or an unknown outcome, and omits a broken hawl. The preview shows additions, replacements and removals. It uses the same checks as Recalculate, adding the proposed start, stored start and confirmation timestamp to the digest. Saving recreates every affected row with a new ID and `created_at`, even if its anniversary stayed the same.
+A correction calculates successive years while each is due. It includes a final year with nothing due or an unknown outcome, and omits a broken hawl. The preview stays in the start-date form and lists additions, replacements and removals in the table that [Recalculate](#recalculating-a-year) uses. An added year has "No record" as its recorded result. It uses the same checks as Recalculate, adding the proposed start, stored start and confirmation timestamp to the digest. Saving recreates every affected row with a new ID and `created_at`, even if its anniversary stayed the same.
 
 Each choice saves the start and all year changes together. Waiting for prices or answers rolls back the changes. A requested price import stays queued so it can supply the missing data.
 

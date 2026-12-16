@@ -176,14 +176,25 @@ en:
         changed: Something changed since you opened this. Check the new results.
         saved: Recalculated years saved.
       lines:
-        added: "%{date}: new, %{after}"
-        change: "%{date}: %{before} → %{after}"
-        removed:
-          hawl_broke: "%{date}: removed, because the hawl broke on %{on}"
-          nothing_due: "%{date}: removed, because nothing was due on %{on}"
-          start_corrected: "%{date}: removed, because your zakah years now count from %{on}"
-          unknown: "%{date}: removed, because %{on} can't be worked out yet"
+        added: Added
+        no_record: No record
+        recorded: Recorded
+        removed: Removed
+        removed_because:
+          hawl_broke: because the hawl broke on %{on}
+          nothing_due: because nothing was due on %{on}
+          start_corrected: because your zakah years now count from %{on}
+          unknown: because %{on} can't be worked out yet
+        updated: Updated
+        year: Year
       new:
+        changes:
+          description:
+            one: Your current answers would change 1 unpaid year.
+            other: Your current answers would change %{count} unpaid years.
+          paid_unchanged: Paid years will stay unchanged.
+          submit: Save changes
+          title: Review changes
         never_asked: "Choose for these accounts first: %{names}."
         nothing_changes: Nothing changes.
         prices_importing: Prices for these years are still coming in. Try again in a few minutes.
