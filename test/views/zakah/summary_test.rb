@@ -79,14 +79,14 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[data-zakah-headline]", text: "1 day left"
   end
 
-  test "year due: the amount with Mark as paid for that year right after it, then its date and rate" do
+  test "year due: the amount, its date and rate, and Mark as paid for that year beside the footer" do
     seed_example_a
 
     render_summary
 
     assert_card :year_due, pill: "Zakah due", headline: "$500.00",
                            text: "Due since 2026-06-16 (1 Muharram 1448 AH). 2.5% of the net zakatable wealth held that day."
-    assert_select "[data-zakah-headline] + [data-zakah-actions] a[href=?][data-turbo-frame=modal]", new_zakah_year_payment_path("2026-06-16"),
+    assert_select "[data-zakah-answers] + [data-zakah-actions] a[href=?][data-turbo-frame=modal]", new_zakah_year_payment_path("2026-06-16"),
                   text: "Mark as paid"
     assert_select "[data-zakah-actions]", count: 1
     assert_asks "How was my zakah for the year due 2026-06-16 (1 Muharram 1448 AH) worked out?"
@@ -217,7 +217,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
 
     assert_select "[data-zakah-summary=reset]" do
       assert_select "[data-zakah-answer=never_asked] + [data-zakah-text] + [data-zakah-reset-facts]", text: /2025-10-01.*2025-10-31/m
-      assert_select "div:has(> [data-zakah-headline]) + [data-zakah-answer=never_asked]", text: /\AWarning:/ do
+      assert_select "[data-zakah-headline] + [data-zakah-answer=never_asked]", text: /\AWarning:/ do
         assert_select "p", text: "New savings was added since you chose your accounts. If money moved into it, the drop may not be real. " \
                                  "Choose for it first."
         assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "Review accounts"
@@ -483,7 +483,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     seed_new_savings
     render_summary
 
-    assert_select "[data-zakah-summary=year_due] div:has(> [data-zakah-headline]) + [data-zakah-answer=never_asked]", text: /\AWarning:/ do
+    assert_select "[data-zakah-summary=year_due] [data-zakah-headline] + [data-zakah-answer=never_asked]", text: /\AWarning:/ do
       assert_select "p", text: "New since you chose your accounts: New savings. It isn't counted until you choose."
       assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_accounts_path, text: "Review accounts"
     end
@@ -686,7 +686,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
       seed_new_savings
       render_summary
 
-      assert_select "[data-zakah-summary=#{state}] div:has(> [data-zakah-headline]) + [data-zakah-answer=never_asked] a[href=?]",
+      assert_select "[data-zakah-summary=#{state}] [data-zakah-headline] + [data-zakah-answer=never_asked] a[href=?]",
                     edit_zakah_accounts_path, text: "Review accounts"
     end
 
