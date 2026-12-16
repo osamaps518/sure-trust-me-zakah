@@ -39,13 +39,18 @@ module Zakah::NetWealth::MissingRates
 
   # Trades whose price is in another currency. PortfolioCache converts a
   # trade's price without the trade's explicit rate, so only a stored rate
-  # helps. A trade with no units sets no price.
+  # helps. A trade with no units sets no price, and a price stored for the
+  # trade's day outranks the trade's (prices_since checks that one). Units at
+  # no price take the security's nearest price, converted on the trade's day:
+  # any stored price in another currency counts as that one.
   def self.trades_since(ids, through)
     Entry.joins(:account)
       .joins("INNER JOIN trades ON entries.entryable_type = 'Trade' AND trades.id = entries.entryable_id")
       .where(account_id: ids, date: ..through)
-      .where("trades.qty <> 0 AND UPPER(trades.currency) <> UPPER(accounts.currency)")
-      .where(no_stored_rate("trades.currency", "entries.date"))
+      .where("trades.qty <> 0")
+      .where("NOT EXISTS (SELECT 1 FROM security_prices WHERE security_prices.security_id = trades.security_id AND security_prices.date = entries.date)")
+      .where("(#{unconverted("trades.currency", "entries.date")}) OR (#{unpriced_units} AND #{unconverted_price_stored})",
+        labels: Holding::PortfolioCache::UNPRICED_SHARE_LABELS)
       .group(:account_id).minimum(:date)
   end
 
@@ -64,9 +69,31 @@ module Zakah::NetWealth::MissingRates
       .joins("INNER JOIN accounts ON accounts.id = held.account_id")
       .where(date: ..through)
       .where("security_prices.date >= (SELECT MIN(balances.date) FROM balances WHERE balances.account_id = held.account_id)")
-      .where("UPPER(security_prices.currency) <> UPPER(accounts.currency)")
-      .where(no_stored_rate("security_prices.currency", "security_prices.date"))
+      .where(unconverted("security_prices.currency", "security_prices.date"))
       .group("held.account_id").minimum(:date)
+  end
+
+  # SQL: the trade has no price as Holding::PortfolioCache#unpriced_trade?
+  # defines it. Binds :labels.
+  def self.unpriced_units
+    "COALESCE(trades.price, 0) <= 0 AND trades.investment_activity_label IN (:labels)"
+  end
+
+  # SQL: the trade's security has a stored price, of any date, that can't be
+  # converted on the trade's day.
+  def self.unconverted_price_stored
+    <<~SQL.squish
+      EXISTS (
+        SELECT 1 FROM security_prices
+        WHERE security_prices.security_id = trades.security_id
+          AND #{unconverted("security_prices.currency", "entries.date")}
+      )
+    SQL
+  end
+
+  # SQL: the currency isn't the account's, and no rate is stored for the date.
+  def self.unconverted(currency, date)
+    "UPPER(#{currency}) <> UPPER(accounts.currency) AND #{no_stored_rate(currency, date)}"
   end
 
   # SQL: the text is a plain decimal above zero. Regex only: a cast inside
@@ -95,5 +122,6 @@ module Zakah::NetWealth::MissingRates
       )
     SQL
   end
-  private_class_method :entries_since, :trades_since, :prices_since, :no_usable_rate, :positive_number, :no_stored_rate
+  private_class_method :entries_since, :trades_since, :prices_since, :unpriced_units, :unconverted_price_stored,
+    :unconverted, :no_usable_rate, :positive_number, :no_stored_rate
 end

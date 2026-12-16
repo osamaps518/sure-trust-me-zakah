@@ -60,7 +60,7 @@ Each test checks both implementations against the same example and expected resu
 | # | Rule | Zakah's copy | Sure's rule | Guard |
 |---|---|---|---|---|
 | 1 | Which entries the balance sync reads (settled, no split parents, none after today), and which it drops for lack of a rate | `MissingRates.entries_since`, `app/models/zakah/net_wealth/missing_rates.rb` | `Balance::SyncCache#entries_scope` and its conversion, `app/models/balance/sync_cache.rb` | `test/models/zakah/net_wealth/missing_rates_test.rb` |
-| 2 | A trade's or a security's price that can't be converted keeps its number | `MissingRates.trades_since` and `prices_since`, the same file | `Holding::PortfolioCache#get_price`, `app/models/holding/portfolio_cache.rb` | `test/models/zakah/net_wealth/missing_rates_test.rb` |
+| 2 | A trade's or a security's price that can't be converted keeps its number. A price stored for a trade's day outranks the trade's, and units at no price take the security's nearest price | `MissingRates.trades_since` and `prices_since`, the same file | `Holding::PortfolioCache#get_price`, `#load_prices` and `#price_unpriced_trade_days`, `app/models/holding/portfolio_cache.rb` | `test/models/zakah/net_wealth/missing_rates_test.rb` |
 | 3 | A holding with no rate is valued one to one inside the balance row | `Zakah::NetWealth#unconverted_holding_gaps`, `app/models/zakah/net_wealth.rb` | `Balance::SyncCache#get_holdings_value` and `#unconvertible_holding_count`, `app/models/balance/sync_cache.rb` | `test/models/zakah/net_wealth_test.rb` |
 | 4 | Balance rows are read in the account's own currency | `Zakah::NetWealth::History#row_on` (its `balances`), `app/models/zakah/net_wealth/history.rb` | `Balance::ChartSeriesBuilder#balance_series`'s currency filter, `app/models/balance/chart_series_builder.rb` | `test/models/zakah/net_wealth/history_test.rb` |
 | 5 | An account's first row starts from a recorded balance (a linked account's, or a manual one's opening anchor on or before it), or else from an assumed zero | `History#first_row`, the same file | For a manual account, `Balance::ForwardCalculator#opening_starting_balances`, `app/models/balance/forward_calculator.rb`; for a linked one, `Balance::ReverseCalculator#calculate`, `app/models/balance/reverse_calculator.rb` | `test/models/zakah/net_wealth/history_test.rb` |
@@ -72,9 +72,9 @@ Code that copies another of Sure's rules adds a row here and a guard of its own.
 
 ## Known gaps in test coverage
 
-[Issue #49](https://github.com/osamaps518/sure-trust-me-zakah/issues/49) tracks two cases where the price check in rule 2 differs from Sure.
+For units added at no price, such as a transfer in, zakah doesn't repeat Sure's search for the nearest price (rule 2). It flags the day when the security has any stored price in another currency, no price stored for that day, and no exchange rate for that day. This differs from Sure in two ways:
 
-- **A missing rate goes unnoticed.** Sure can value a trade using a security price from before the account's first balance. Zakah checks prices only from that first balance onward, so it can miss a missing exchange rate for the earlier price.
-- **A valid estimate is blocked.** A stored price in the account's currency takes precedence over a foreign trade price on the same day. Zakah can still flag the missing conversion for the unused trade price.
+- **A valid estimate can be blocked.** The nearest price may be in the account's currency while another stored price is not.
+- **A missing rate can go unnoticed.** The nearest price may come from another trade or from the provider's holdings, not from a stored price. If it had an exchange rate on its own day but there is none on the day the units arrived, zakah flags nothing.
 
 There is a separate risk for linked accounts. Sure reconstructs earlier balances from the provider's balance. If it valued a holding at a one-to-one exchange rate there, the error can carry back to an earlier opening balance or reconciliation (`Balance::ReverseCalculator#calculate`). Zakah checks each day's holdings in isolation and can miss the effect on earlier days.
