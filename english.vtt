@@ -1,0 +1,261 @@
+WEBVTT
+
+00:01.140 --> 00:04.460
+When I open Zakah, two questions
+come to mind.
+
+00:04.930 --> 00:06.730
+How many days until my zakah is due?
+
+00:06.900 --> 00:10.280
+And if I haven’t reached nisab yet,
+how much more do I need?
+
+00:10.870 --> 00:12.670
+In the version we built as a team,
+
+00:12.820 --> 00:15.170
+I had to subtract the days that had passed
+
+00:15.300 --> 00:17.160
+from the length of the lunar year
+
+00:17.220 --> 00:18.900
+to see how many days I had left.
+
+00:19.180 --> 00:22.420
+In my version, Sure gives me
+the answer straight away.
+
+00:22.510 --> 00:24.430
+In this case, it’s 152 days.
+
+00:24.850 --> 00:27.940
+Right underneath, I can see the exact date
+in both the Gregorian and Hijri calendars.
+
+00:28.480 --> 00:29.510
+Another example.
+
+00:29.690 --> 00:31.730
+In our first version, here again,
+
+00:31.780 --> 00:35.570
+I had to subtract what I owned
+from the nisab threshold to find out.
+
+00:35.970 --> 00:38.700
+In my version, Sure tells me straight away.
+
+00:38.750 --> 00:41.370
+I’m $15 short of nisab.
+
+00:41.720 --> 00:43.570
+While reviewing our first version,
+
+00:43.740 --> 00:46.130
+I found a case where Sure told me
+
+00:46.170 --> 00:49.080
+I owed about $16,000 in zakah.
+
+00:49.480 --> 00:52.450
+But the AI assistant told me
+my hawl was still running.
+
+00:53.050 --> 00:54.910
+Both answers were actually right.
+
+00:55.040 --> 00:56.990
+But the assistant missed something.
+
+00:57.040 --> 00:59.700
+I still hadn’t paid last year’s zakah.
+
+01:00.090 --> 01:01.620
+To fix this,
+
+01:01.730 --> 01:05.890
+I made the Zakah page and the assistant
+read from the same report.
+
+01:06.430 --> 01:09.970
+That report decides
+which information to show first.
+
+01:10.760 --> 01:13.050
+Now, whether I open the Zakah page,
+
+01:13.100 --> 01:15.780
+ask the assistant or check my history,
+
+01:16.100 --> 01:18.880
+I get the same amount for the same date.
+
+01:20.130 --> 01:23.350
+Suppose my zakah was due on June 16,
+
+01:23.750 --> 01:26.570
+and I didn’t open Sure again until August 18.
+
+01:26.920 --> 01:30.100
+If the first thing I saw was
+“292 days left,”
+
+01:30.380 --> 01:33.140
+I might close the page thinking
+I didn’t owe anything yet.
+
+01:33.590 --> 01:36.260
+So I decided to keep the amount I still owe
+
+01:36.320 --> 01:39.270
+on the main screen for 28 days.
+
+01:39.700 --> 01:41.950
+The new hawl keeps running in the meantime.
+
+01:42.290 --> 01:44.850
+Why count from the day Sure recorded the year?
+
+01:44.930 --> 01:46.740
+If I’d counted from the due date,
+
+01:47.250 --> 01:49.190
+those 28 days would have passed
+before I even opened Sure.
+
+01:49.570 --> 01:52.280
+If I record my payment before time’s up,
+
+01:52.470 --> 01:54.660
+the new year’s countdown returns immediately.
+
+01:55.140 --> 01:56.930
+If time’s up and I still haven’t paid,
+
+01:57.040 --> 01:58.980
+a reminder takes me to my history.
+
+02:00.960 --> 02:02.470
+Let’s stick with this example.
+
+02:02.590 --> 02:05.430
+Before I pay, I want to know
+how Sure got that amount.
+
+02:06.370 --> 02:08.670
+For each hawl, Sure saves the figures
+
+02:08.720 --> 02:10.810
+and the rules it used in the calculation.
+
+02:11.510 --> 02:13.050
+I can review them here.
+
+02:13.920 --> 02:17.070
+If I want to see how nisab was set,
+for example,
+
+02:17.500 --> 02:19.830
+I can check the sources directly.
+
+02:21.550 --> 02:23.870
+As I checked the calculation,
+
+02:23.950 --> 02:25.380
+I realized I’d left out my savings account.
+
+02:25.440 --> 02:27.000
+It had $20,000 in it.
+
+02:27.420 --> 02:29.300
+In the version we built as a team,
+
+02:29.370 --> 02:32.480
+adding that account immediately
+raised my zakah here by $500.
+
+02:32.800 --> 02:34.720
+But the amount in my history stayed the same.
+
+02:35.150 --> 02:36.440
+So which amount should I pay?
+
+02:36.970 --> 02:41.160
+In my version, the amount in my history
+still doesn’t change automatically.
+
+02:41.620 --> 02:44.650
+I might have added the account
+just for the new hawl.
+
+02:45.160 --> 02:49.010
+But in this case, I know the money was
+in my account when zakah fell due.
+
+02:49.400 --> 02:51.410
+So I recalculate the previous hawl
+
+02:51.500 --> 02:53.860
+and check the difference before saving.
+
+02:54.330 --> 02:57.560
+Now that I’ve saved it, the amount here
+matches the one in my history.
+
+02:58.110 --> 02:59.810
+On my phone, in the first version,
+
+02:59.900 --> 03:02.420
+Zakah wasn’t even in the menu.
+
+03:02.970 --> 03:05.700
+Now I can open it right from the bottom bar.
+
+03:06.120 --> 03:09.250
+I made the layout adapt to the screen.
+
+03:10.120 --> 03:12.470
+Suppose I paid my zakah the next day.
+
+03:12.570 --> 03:15.340
+I can just record the payment date here.
+
+03:16.260 --> 03:19.680
+Right away, I see I have 354 days left.
+
+03:20.020 --> 03:23.720
+The new hawl started before I even paid
+the previous year’s zakah.
+
+03:24.640 --> 03:29.030
+To calculate zakah, I used the balance history
+Sure already keeps.
+
+03:29.560 --> 03:32.850
+I store the user’s choices
+and zakah history separately.
+
+03:34.310 --> 03:37.700
+I documented my choices
+in decision records.
+
+03:37.780 --> 03:39.510
+Each one explains why I chose that approach
+
+03:39.960 --> 03:41.500
+and why I ruled out the alternatives.
+
+03:42.690 --> 03:44.290
+Back to the first question.
+
+03:44.360 --> 03:46.560
+How many days until my zakah is due?
+
+03:46.970 --> 03:48.610
+Turns out there’s no due date yet.
+
+03:48.650 --> 03:50.670
+May God bless us enough
+to reach nisab first!
