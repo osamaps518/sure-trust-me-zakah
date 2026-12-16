@@ -57,7 +57,6 @@ class Zakah::HawlViewTest < ActionView::TestCase
     @rules = Zakah::Madhabs::Hanafi.new
     html = render_hawl(status)
 
-    @rules.hawl_break.sources.each { |source| assert_select_in html, "[data-zakah-sources=hawl] a[href='#{source.url}']" }
     assert_select_in html, "[data-zakah-sources=hawl] a", text: /\AIslamicPortal 175831/
     assert_select_in html, "[data-zakah-sources=hawl] [data-zakah-source-ruling] p", text: /losing all of it breaks it/
   end

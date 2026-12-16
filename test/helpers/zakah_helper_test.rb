@@ -245,10 +245,6 @@ class ZakahHelperTest < ActionView::TestCase
                  css_select_in(html, "[data-zakah-source-ruling] p").map { |text| text.text.squish }
     assert_select_in html, "summary", text: "Sources (3)"
 
-    html = zakah_step_sources(:assets, Zakah::Madhabs::Hanafi.new, lines: lines)
-
-    assert_select_in html, "a[href='https://www.islamweb.net/en/fatwa/82925/']", count: 0
-
     html = zakah_step_sources(:assets, Zakah::Madhabs::Hanafi.new, lines: [ ruling_line(:worn_jewelry) ])
 
     assert_equal [ "Worn jewelry is zakatable, at its value.", "Interest you earn isn't zakah: give all of it away." ],

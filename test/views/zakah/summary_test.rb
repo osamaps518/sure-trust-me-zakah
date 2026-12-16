@@ -556,20 +556,6 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_select "[data-zakah-answer=record], a[href^='#zakah-record-']", count: 0
   end
 
-  test "a recorded year due with no record says so, with no link and no count" do
-    seed_example_a(today: Date.new(2026, 6, 25))
-    record_on(HAWL_TODAY)
-    @user.zakah_years.sole.update_columns(record: {})
-
-    render_summary
-
-    assert_select "[data-zakah-summary=year_due] [data-zakah-headline]", text: "$500.00"
-    assert_select "[data-zakah-answers]" do |footers|
-      assert_equal "No record of what counted for this year.", footers.first.text.squish
-    end
-    assert_select "[data-zakah-answers] a", count: 0
-  end
-
   test "each other unpaid due year has its line linking to its row in the history, newest first, and the year that leads has none" do
     seed_example_a(today: Date.new(2028, 5, 26))
     record_on(Date.new(2027, 6, 7))

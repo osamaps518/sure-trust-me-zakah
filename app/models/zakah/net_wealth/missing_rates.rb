@@ -55,7 +55,8 @@ module Zakah::NetWealth::MissingRates
   end
 
   # Security prices in another currency, for a security the account trades
-  # or holds, from its first balance row on: an older price can't reach a row.
+  # or holds, from its first balance row on. An older price reaches a row only
+  # through units at no price (trades_since checks those).
   def self.prices_since(ids, through)
     held = Security::Price.sanitize_sql_array([ <<~SQL.squish, { ids: ids } ])
       SELECT entries.account_id, trades.security_id FROM entries

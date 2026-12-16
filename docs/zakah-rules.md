@@ -31,7 +31,7 @@ net        = max(zakatable_total - deductible, 0)
 zakah      = net × 2.5%   when the hawl is complete and net >= nisab
 ```
 
-Sure uses today's values while the hawl is running and the anniversary's values when it ends. **Below nisab** shows the shortfall. **Hawl running** shows the days left. The amount shown so far can change before the anniversary. **Estimate incomplete** identifies the first missing input. Sure treats a missing value as unknown.
+Sure uses today's values while the hawl is running and the anniversary's values when it ends. **Below nisab** shows the shortfall. **Hawl running** shows the days left. **Estimated zakah** uses current figures and can change before the anniversary. **Estimate incomplete** identifies the first missing input. Sure treats a missing value as unknown.
 
 ## Completed years and payments
 

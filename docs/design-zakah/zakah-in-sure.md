@@ -74,7 +74,7 @@ Code that copies another of Sure's rules adds a row here and a guard of its own.
 
 For units added at no price, such as a transfer in, zakah doesn't repeat Sure's search for the nearest price (rule 2). It flags the day when the security has any stored price in another currency, no price stored for that day, and no exchange rate for that day. This differs from Sure in two ways:
 
-- **A valid estimate can be blocked.** The nearest price may be in the account's currency while another stored price is not.
+- **A valid estimate can be blocked.** The nearest price may be in the account's currency while another stored price, or the trade itself, is not.
 - **A missing rate can go unnoticed.** The nearest price may come from another trade or from the provider's holdings, not from a stored price. If it had an exchange rate on its own day but there is none on the day the units arrived, zakah flags nothing.
 
 There is a separate risk for linked accounts. Sure reconstructs earlier balances from the provider's balance. If it valued a holding at a one-to-one exchange rate there, the error can carry back to an earlier opening balance or reconciliation (`Balance::ReverseCalculator#calculate`). Zakah checks each day's holdings in isolation and can miss the effect on earlier days.

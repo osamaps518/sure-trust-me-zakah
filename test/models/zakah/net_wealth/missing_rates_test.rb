@@ -104,6 +104,9 @@ class Zakah::NetWealth::MissingRatesTest < ActiveSupport::TestCase
     no_price = brokerage(trade_price: 0, price_on: Date.new(2026, 5, 20))
     Security::Price.create!(security: Security.find_by!(ticker: TICKER), date: Date.new(2026, 6, 10), price: 210, currency: "USD")
     assert_same_price no_price, on: Date.new(2026, 6, 10), price: 210, date: nil
+
+    foreign_price = brokerage(trade_currency: "EUR", trade_rate: 1.1, price_on: Date.new(2026, 6, 10))
+    assert_same_price foreign_price, on: Date.new(2026, 6, 10), price: 200, date: Date.new(2026, 6, 10)
   end
 
   private
