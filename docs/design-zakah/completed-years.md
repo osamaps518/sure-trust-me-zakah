@@ -156,4 +156,4 @@ The history disclosure reads only the saved record: the madhab, the nisab, the m
 
 ## Known limit
 
-Each year uses the wealth held on its anniversary. The calculator never deducts an earlier year's unpaid zakah as a debt. For a Hanafi user with unpaid zakah, this can overstate the next year's amount. See the [Journey scope](../specs-zakah/journey.md#non-goals).
+Each year uses the wealth held on its anniversary. The calculator never deducts an earlier year's unpaid zakah as a debt. For a Hanafi user with unpaid zakah, this can overstate the next year's amount. See the [known limits](../zakah-rules.md#known-limits).
