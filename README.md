@@ -73,6 +73,8 @@ bin/rails demo_data:zakah     # the zakah families, with made-up gold and silver
 bin/dev
 ```
 
+Zakah is opt-in, and the sidebar only shows it once it's on. The demo task turns it on for the logins below. For any other account, go to **Settings → Preferences**, turn on **Enable preview features**, then turn on **Zakah**.
+
 Open http://localhost:3000, log in, and click **Zakah** in the sidebar. These are the starting states on a fresh demo. The password is always `Password1!`.
 
 | Login | What the page shows |
