@@ -49,8 +49,7 @@ module Zakah::NetWealth::MissingRates
       .where(account_id: ids, date: ..through)
       .where("trades.qty <> 0")
       .where("NOT EXISTS (SELECT 1 FROM security_prices WHERE security_prices.security_id = trades.security_id AND security_prices.date = entries.date)")
-      .where("(#{unconverted("trades.currency", "entries.date")}) OR (#{unpriced_units} AND #{unconverted_price_stored})",
-        labels: Holding::PortfolioCache::UNPRICED_SHARE_LABELS)
+      .where(unconverted_trade_price, labels: Holding::PortfolioCache::UNPRICED_SHARE_LABELS)
       .group(:account_id).minimum(:date)
   end
 
@@ -72,6 +71,12 @@ module Zakah::NetWealth::MissingRates
       .where("security_prices.date >= (SELECT MIN(balances.date) FROM balances WHERE balances.account_id = held.account_id)")
       .where(unconverted("security_prices.currency", "security_prices.date"))
       .group("held.account_id").minimum(:date)
+  end
+
+  # SQL: the trade's price, or the stored price its units take when it has
+  # none, can't be converted on the trade's day. Binds :labels.
+  def self.unconverted_trade_price
+    "(#{unconverted("trades.currency", "entries.date")}) OR (#{unpriced_units} AND #{unconverted_price_stored})"
   end
 
   # SQL: the trade has no price as Holding::PortfolioCache#unpriced_trade?
@@ -123,6 +128,6 @@ module Zakah::NetWealth::MissingRates
       )
     SQL
   end
-  private_class_method :entries_since, :trades_since, :prices_since, :unpriced_units, :unconverted_price_stored,
-    :unconverted, :no_usable_rate, :positive_number, :no_stored_rate
+  private_class_method :entries_since, :trades_since, :prices_since, :unconverted_trade_price, :unpriced_units,
+    :unconverted_price_stored, :unconverted, :no_usable_rate, :positive_number, :no_stored_rate
 end
