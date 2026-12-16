@@ -20,8 +20,7 @@ Zakah follows Sure's conventions for optional pages. The test calls each line th
 |---|---|---|
 | The route, `resource :zakah` | `config/routes.rb` | 3 |
 | The navigation item, `zakah_nav_item` | `app/helpers/application_helper.rb` | 6 |
-| The item in the sidebar's list | `app/views/layouts/application.html.erb` | 1 |
-| The same item at the top of the phone's account drawer, which has no other way to the page | `app/views/layouts/application.html.erb` | 1 |
+| The item in the list that fills the sidebar and the phone's bottom bar | `app/views/layouts/application.html.erb` | 1 |
 | The toggle's card in Preferences | `app/views/settings/preferences/show.html.erb` | 1 |
 | The toggle's save | `app/controllers/settings/preferences_controller.rb` | 3 |
 | The user: `zakah_enabled?`, `zakah_setting_or_default`, the setting and the years | `app/models/user.rb` | 5 |
@@ -41,7 +40,7 @@ Foreign keys delete account selections when a user or account is deleted. Neithe
 
 ### Updating the list
 
-`test/architecture/zakah_seams_test.rb` counts lines containing “zakah” in each file, ignoring case. It adds the two layout entries together. Update the table and the test's `SEAMS` list in the same commit when an integration point changes.
+`test/architecture/zakah_seams_test.rb` counts lines containing “zakah” in each file, ignoring case. Update the table and the test's `SEAMS` list in the same commit when an integration point changes.
 
 The test scans `app`, `bin`, `config`, `db`, `lib`, `spec`, `test` and `docs`. It skips paths containing “zakah”, `docs/reviews/` and `app/assets/builds/`. Other local files in those folders count even if Git ignores them.
 
