@@ -64,16 +64,21 @@
           <% custom = rules["madhab"] == Zakah::Madhab::CUSTOM %>
           <%= render DS::Disclosure.new(title: t("zakah.history.record.title"), align: "left", data: { zakah_record: true }) do %>
             <dl class="space-y-1 px-3">
-              <%= render DS::DetailRow.new(label: t("zakah.history.record.madhab"),
+              <%= render DS::DetailRow.new(label: t("zakah.history.record.madhab"), data: { zakah_record_row: :madhab },
                                            value: custom ? rules["name"] || t("zakah.madhabs.default_custom_name") : zakah_madhab_name(rules["madhab"])) %>
-              <% { nisab: year.record.dig("nisab", "threshold"), net: year.record.dig("figures", "net") }.each do |key, amount| %>
-                <%= render DS::DetailRow.new(label: t("zakah.history.record.#{key}"), value_class: "tabular-nums privacy-sensitive",
-                                             value: zakah_amount(year.money(amount))) %>
+              <% zakah_record_amounts(year).each do |key, value| %>
+                <%= render DS::DetailRow.new(label: t("zakah.history.record.#{key}"), value:, value_class: "tabular-nums privacy-sensitive",
+                                             data: { zakah_record_row: key }) %>
               <% end %>
               <% (year.record["accounts"] || []).each do |line| %>
                 <%= render DS::DetailRow.new(label: line["name"], value_class: "tabular-nums privacy-sensitive",
                                              value: zakah_amount(year.money(line["value"])),
                                              data: { zakah_record_account: true }) %>
+              <% end %>
+              <% year.record.slice("left_out", "never_asked").each do |key, names| %>
+                <% if names.present? %>
+                  <%= render DS::DetailRow.new(label: t("zakah.history.record.#{key}"), value: names.to_sentence, data: { zakah_record_row: key }) %>
+                <% end %>
               <% end %>
             </dl>
           <% end %>

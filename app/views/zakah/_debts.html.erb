@@ -36,4 +36,5 @@
   <% if zakah_surplus_first?(rules) && breakdown.asset_lines.any? { |line| line.treatment == :exempt } %>
     <%= render DS::Link.new(text: t("zakah.debts.open_form"), href: edit_zakah_debts_path, variant: :secondary, frame: :modal) %>
   <% end %>
+  <%= zakah_step_sources(:debts, rules) %>
 <% end %>

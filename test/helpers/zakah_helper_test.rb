@@ -224,7 +224,77 @@ class ZakahHelperTest < ActionView::TestCase
     assert_equal I18n.t("zakah.total.sections.depository"), zakah_ruling_key_label(:depository)
   end
 
+  test "a step's sources are a closed disclosure: each ruling in plain words, its links under it, opening in a new tab" do
+    html = zakah_step_sources(:nisab, Zakah::Madhabs::Maliki.new)
+
+    assert_select_in html, "details[data-zakah-sources=nisab]:not([open]) > summary", text: "Sources (1)"
+    assert_equal [ "The nisab is the value of 85 g of gold or 595 g of silver, whichever is lower.",
+                   "Zakah is 2.5% of all your net wealth, not just the part above the nisab." ],
+                 css_select_in(html, "[data-zakah-source-ruling] p").map { |text| text.text.squish }
+    assert_select_in html, "[data-zakah-source-ruling] a[href='https://www.islamweb.net/en/fatwa/470932/'][target=_blank]",
+                     text: /\AIslamweb fatwa 470932 \(English\)/, count: 2
+  end
+
+  test "Assets lists the rulings of the counted lines' kinds and of interest, and the jewelry its rule note names" do
+    lines = %i[vehicle depository depository].map { |key| ruling_line(key) } + [ ruling_line(nil) ]
+
+    html = zakah_step_sources(:assets, Zakah::Madhabs::Maliki.new, lines: lines)
+
+    assert_equal [ "Bank balances and cash count in full.", "A car isn't zakatable.",
+                   "Interest you earn isn't zakah: give all of it away." ],
+                 css_select_in(html, "[data-zakah-source-ruling] p").map { |text| text.text.squish }
+    assert_select_in html, "summary", text: "Sources (3)"
+
+    html = zakah_step_sources(:assets, Zakah::Madhabs::Hanafi.new, lines: [])
+
+    assert_equal [ "Worn jewelry is zakatable, at its value.", "Interest you earn isn't zakah: give all of it away." ],
+                 css_select_in(html, "[data-zakah-source-ruling] p").map { |text| text.text.squish }
+    assert_select_in html, "a[href='https://www.islamweb.net/en/fatwa/82925/']", text: /\AIslamweb fatwa 82925 \(English\)/
+  end
+
+  test "a source that isn't Islamweb keeps its own label, and a ruling with no source adds no line" do
+    html = zakah_step_sources(:debts, Zakah::Madhabs::Maliki.new)
+
+    assert_select_in html, "a[href='https://www.dar-alifta.org/ar/fatwa/details/15928']", text: /\ADar al-Ifta 15928/
+    assert_select_in html, "a", text: /\AIslamweb fatwa 119873 \(Arabic\)/
+
+    rules = Zakah::Madhabs::Maliki.new
+    rules.stubs(:combine_for_nisab).returns(Zakah::Ruling.new(value: %i[cash], sources: []))
+    assert_nil zakah_step_sources(:total, rules)
+  end
+
+  test "a rule note keeps its sentence and lists no source: the step's sources do" do
+    rules = Zakah::Madhabs::Hanafi.new
+    notes = {
+      worn_jewelry: "Hanafi view: worn jewelry is zakatable. It counts at the account's value.",
+      debt_method: "Hanafi view: debts you owe are deducted in full.",
+      hawl_break: "Hanafi view: nisab is needed only at the start and end of the hawl. " \
+                  "A dip in between doesn't break it; losing all your wealth does."
+    }
+
+    notes.each do |rule, sentence|
+      html = zakah_rule_note(rules, rule)
+
+      assert_select_in html, "[data-zakah-rule-note]", text: sentence
+      assert_select_in html, "a", count: 0
+    end
+    assert_select_in zakah_step_sources(:assets, rules), "a[href='https://www.islamweb.net/en/fatwa/82925/']"
+    assert_select_in zakah_step_sources(:debts, rules), "a[href='https://www.dar-alifta.org/ar/fatwa/details/15928']"
+    rules.hawl_break.sources.each { |source| assert_select_in zakah_step_sources(:hawl, rules), "a[href=?]", source.url }
+  end
+
   private
+    def ruling_line(key)
+      Zakah::NetWealth::Line.new(account: accounts(:depository), gaps: [], treatment: :full_balance, value: nil,
+                                 ruling_key: key, debt_offset: nil, history_starts_on: nil)
+    end
+
+    def assert_select_in(html, *selector, **options, &)
+      assert_select Nokogiri::HTML::DocumentFragment.parse(html), *selector, **options, &
+    end
+
+    def css_select_in(html, selector) = Nokogiri::HTML::DocumentFragment.parse(html).css(selector)
+
     def gap_line(account, gap, treatment: :full_balance)
       Zakah::NetWealth::Line.new(account: account, gaps: [ gap ], treatment: treatment, value: nil,
                                ruling_key: nil, debt_offset: nil, history_starts_on: nil)

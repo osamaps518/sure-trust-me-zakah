@@ -40,4 +40,5 @@
       <%= render DS::Alert.new(message: t("zakah.nisab.retry", time: l(prices.retry_at.in_time_zone, format: :long)), variant: :warning) %>
     </div>
   <% end %>
+  <%= zakah_step_sources(:nisab, rules) %>
 <% end %>

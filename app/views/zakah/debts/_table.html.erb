@@ -1,7 +1,7 @@
 <%# locals: (form:, settings:) %>
 <%= render DS::Table.new(rows: settings, inset: true, label: t("zakah.debts.table.label")) do |table| %>
   <% table.with_column(t("zakah.debts.table.account"), row_header: true) do |setting| %>
-    <span class="block text-sm text-primary"><%= setting.account.name %></span>
+    <span class="block text-sm text-primary max-sm:wrap-anywhere"><%= setting.account.name %></span>
     <span class="block text-xs text-secondary"><%= setting.account.short_subtype_label %></span>
   <% end %>
   <% table.with_column(t("zakah.debts.table.offset")) do |setting| %>

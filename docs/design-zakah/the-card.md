@@ -16,7 +16,7 @@ A user can owe zakah for last year even if their wealth has since fallen below n
 | `below_nisab` | The shortfall on the valuation date | None |
 | `hawl_running` | Days left and, while wealth meets nisab, an estimate that can change before the anniversary | None |
 
-Saving all accounts unticked counts as answering. After a reset, the card asks users to review unanswered accounts before offering a date change. A transfer into a new account could explain the apparent drop. Confirming a suggested date on or before a recorded anniversary opens a correction preview.
+Saving all accounts unticked counts as answering. After a reset, the card asks users to review unanswered accounts before offering a date change. A transfer into a new account could explain the apparent drop. When a reset finds no new start, the card says only what is known: a new hawl starts when wealth reaches nisab again, only while below nisab today; that wealth could not be compared with nisab today, when it couldn't; otherwise that the day it reached nisab again can't be found. The Hawl step follows the same rule. Confirming a suggested date on or before a recorded anniversary opens a correction preview.
 
 ## How long a due year takes priority
 

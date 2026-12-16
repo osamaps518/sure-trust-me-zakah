@@ -41,7 +41,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_equal I18n.t("zakah.not_enabled"), flash[:alert]
   end
 
-  test "renders the summary and five ordered disclosures without citations" do
+  test "renders the summary and five ordered disclosures, each ending with its closed sources" do
     set_preferences("preview_features_enabled" => true, "zakah_enabled" => true)
     Zakah::PriceHistory.any_instance.stubs(:import_if_missing).returns(Zakah::PriceHistory::Status.new)
 
@@ -67,7 +67,12 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     [ edit_zakah_accounts_path, edit_zakah_hawl_path ].each do |path|
       assert_select "a[href=?][data-turbo-frame=modal]", path
     end
-    assert_select "a[href*='islamweb.net'][href*='/fatwa/']", count: 0
+    assert_equal %w[assets total debts nisab hawl], css_select("details[data-zakah-step] details[data-zakah-sources]:not([open])").map { |sources| sources["data-zakah-sources"] }
+    %w[assets total debts nisab hawl].each do |step|
+      assert_select "details[data-zakah-step=#{step}] > div > details[data-zakah-sources=#{step}]:last-child:not([open]) a[target=_blank]",
+                    minimum: 1
+    end
+    assert_equal css_select("[data-zakah-sources] a[href*='islamweb.net'][href*='/fatwa/']").size, css_select("a[href*='islamweb.net'][href*='/fatwa/']").size
   end
 
   test "the summary can start a chat about its state and the nisab" do

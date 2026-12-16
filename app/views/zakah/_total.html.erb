@@ -17,4 +17,5 @@
   <dl>
     <%= render DS::DetailRow.new(label: t("zakah.total.amount"), value: total, value_class: "privacy-sensitive") %>
   </dl>
+  <%= zakah_step_sources(:total, rules) %>
 <% end %>
