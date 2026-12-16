@@ -255,13 +255,14 @@ en:
         headline_html: "%{amount} below nisab"
         pill: Below nisab
         text: Your hawl starts the day your net zakatable wealth reaches %{nisab}.
+      estimate: Estimated zakah
+      estimate_note: An estimate at current figures, so it can change.
       first_year_only: This estimate covers only the first lunar year from your confirmed start date.
       hawl_running:
         headline:
           one: 1 day left
           other: "%{count} days left"
         pill: Hawl running
-        so_far_html: "Your hawl ends on %{date}. So far: %{amount}, an estimate until that day."
         text: Your hawl ends on %{date}.
       incomplete:
         more: "%{count} more to review"
@@ -309,17 +310,23 @@ en:
         text: Due since %{date}.
     summary_answers:
       change: Change
-      counted:
-        one: Counting 1 account
-        other: Counting %{count} accounts
       counted_of:
         one: Counting %{counted} of 1 account
         other: Counting %{counted} of %{count} accounts
-      left_out: 'Left out: %{names}'
-      left_out_count: 'Left out: %{count} accounts'
+      left_out:
+        one: Of the accounts not counted, %{names} needs review or a gold weight.
+        other: Of the accounts not counted, %{names} need review or a gold weight.
+      left_out_count: Of the accounts not counted, %{count} need review or a gold weight.
       madhab: Your numbers follow %{madhab}.
+      record:
+        one: This year used %{madhab} rules and 1 account.
+        other: This year used %{madhab} rules and %{count} accounts.
+      record_custom:
+        one: This year used your own rules (%{madhab}) and 1 account.
+        other: This year used your own rules (%{madhab}) and %{count} accounts.
       review_accounts: Review accounts
       see_left_out: See them
+      view_record: View this year's record
     summary_explanation:
       below: On %{date}, your net zakatable wealth was below the nisab, so no zakah is due.
       deducted: Minus debts deducted

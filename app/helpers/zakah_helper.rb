@@ -22,6 +22,9 @@ module ZakahHelper
 
   def zakah_year_anchor(anniversary_on) = "zakah-year-#{anniversary_on.iso8601}"
 
+  # The id of a year's "What counted" in the history.
+  def zakah_record_anchor(anniversary_on) = "zakah-record-#{anniversary_on.iso8601}"
+
   def zakah_step_number(key) = STEP_ORDER.index(key) + 1
 
   def zakah_hawl_figure(hawl)

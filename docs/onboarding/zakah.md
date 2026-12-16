@@ -56,7 +56,7 @@ A hawl is one Hijri year. Sure looks for the day your net zakatable wealth reach
 | **Getting started** | Check your madhab and choose your accounts. |
 | **Nisab reached** | Confirm the proposed start or enter a different date. |
 | **Below nisab** | The amount still needed to reach nisab. |
-| **Hawl running** | The days left and the anniversary date. Any amount marked **So far** can change until then. |
+| **Hawl running** | The days left and the anniversary date. **Estimated zakah** uses current figures and can change until then. |
 | **Hawl reset** | Check the date and balances when your wealth fell. Review any new accounts before confirming a new start. |
 | **Estimate incomplete** | Follow the first warning. **Choose a kind** updates an account's classification. **View account** lets you check missing balance history. |
 | **Zakah due** | Check the amount and the year it belongs to. The calculation uses wealth on that anniversary. |

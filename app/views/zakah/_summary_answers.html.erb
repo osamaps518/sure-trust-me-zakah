@@ -1,28 +1,36 @@
 <%# locals: (report:) %>
-<%# The answers behind the card's figure, in every state but setup. A recorded headline year shows its own, from its record (docs/design-zakah/the-card.md). %>
+<%# The card's footer, in every state but setup: the date and answers behind the figures, or for a recorded headline year what its record used and a link to it (docs/design-zakah/the-card.md). %>
 <% year = report.headline_year %>
-<% recorded = year && !year.provisional? %>
-<% answers = recorded ? year : report %>
-<% left_out = recorded ? year.left_out_accounts.to_a : report.left_out_accounts.map(&:name) %>
-<ul class="space-y-1 text-sm text-secondary" data-zakah-answers>
-  <li data-zakah-answer="madhab">
-    <%= t(".madhab", madhab: answers.madhab_name) %>
-    <%= render DS::Link.new(text: t(".change"), href: edit_zakah_madhab_path, variant: :default, frame: :modal) %>
-  </li>
-  <li data-zakah-answer="counted">
-    <% if recorded %>
-      <%= t(".counted", count: year.counted_accounts_count) %>
-    <% else %>
-      <%= t(".counted_of", counted: report.counted_accounts_count, count: report.visible_accounts_count) %>
-    <% end %>
-  </li>
-  <% if left_out.size > 2 %>
-    <li data-zakah-answer="left_out">
-      <%= t(".left_out_count", count: left_out.size) %>
-      <%= render DS::Link.new(text: t(".see_left_out"), href: "##{zakah_step_anchor(:assets)}", variant: :default,
-                              data: { turbo: false, action: "click->zakah-disclosures#open" }) %>
-    </li>
-  <% elsif left_out.any? %>
-    <li data-zakah-answer="left_out"><%= t(".left_out", names: left_out.to_sentence) %></li>
+<div class="space-y-1 border-t border-subdued pt-4 text-sm text-secondary wrap-anywhere" data-zakah-answers>
+  <% if year&.record.present? %>
+    <% sentence = year.record.dig("rules", "madhab") == Zakah::Madhab::CUSTOM ? ".record_custom" : ".record" %>
+    <p data-zakah-answer="record"><%= t(sentence, madhab: year.madhab_name, count: year.counted_accounts_count) %></p>
+    <%= render DS::Link.new(text: t(".view_record"), href: "##{zakah_record_anchor(year.anniversary_on)}", variant: :default,
+                            size: :sm, icon: "arrow-right", icon_position: :right, data: { turbo: false, action: "click->zakah-disclosures#open" }) %>
+  <% elsif year && !year.provisional? %>
+    <p><%= t("zakah.history.record.none") %></p>
+  <% else %>
+    <% left_out = report.left_out_accounts.map(&:name) %>
+    <div class="flex flex-wrap gap-x-4 gap-y-1">
+      <% unless year || report.hawl.below_nisab_today %>
+        <p data-zakah-valued-on><%= t("zakah.result.valued_on", date: format_date(report.valued_on)) %></p>
+      <% end %>
+      <p data-zakah-answer="madhab">
+        <%= t(".madhab", madhab: report.madhab_name) %>
+        <%= render DS::Link.new(text: t(".change"), href: edit_zakah_madhab_path, variant: :default, frame: :modal) %>
+      </p>
+    </div>
+    <div class="flex flex-wrap gap-x-4 gap-y-1">
+      <p data-zakah-answer="counted"><%= t(".counted_of", counted: report.counted_accounts_count, count: report.visible_accounts_count) %></p>
+      <% if left_out.size > 2 %>
+        <p data-zakah-answer="left_out">
+          <%= t(".left_out_count", count: left_out.size) %>
+          <%= render DS::Link.new(text: t(".see_left_out"), href: "##{zakah_step_anchor(:assets)}", variant: :default,
+                                  data: { turbo: false, action: "click->zakah-disclosures#open" }) %>
+        </p>
+      <% elsif left_out.any? %>
+        <p data-zakah-answer="left_out"><%= t(".left_out", count: left_out.size, names: left_out.to_sentence) %></p>
+      <% end %>
+    </div>
   <% end %>
-</ul>
+</div>

@@ -553,7 +553,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "while the hawl runs: the days left, the amount so far, the madhab and the count, then the year due on the anniversary" do
+  test "while the hawl runs: the days left, the estimate, the madhab and the count, then the year due on the anniversary" do
     enable_example_a(Date.new(2026, 6, 6), through: HAWL_ANNIVERSARY_ON)
 
     get zakah_path
@@ -561,7 +561,8 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-zakah-summary=hawl_running]" do
       assert_select "span", text: "Hawl running"
       assert_select "[data-zakah-headline]", text: "10 days left"
-      assert_select "[data-zakah-text]", text: "Your hawl ends on 2026-06-16 (1 Muharram 1448 AH). So far: $250.00, an estimate until that day."
+      assert_select "[data-zakah-text]", text: "Your hawl ends on 2026-06-16 (1 Muharram 1448 AH)."
+      assert_select "[data-zakah-summary-estimate]", text: "$250.00"
       assert_select "[data-zakah-answer=madhab]", text: /\AYour numbers follow Maliki\.\s+Change\z/ do
         assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_madhab_path, text: "Change"
       end
@@ -584,7 +585,12 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-zakah-summary=year_due]" do
       assert_select "[data-zakah-headline]", text: "$500.00"
       assert_select "[data-zakah-actions] a[href=?]", new_zakah_year_payment_path("2026-06-16"), text: "Mark as paid"
+      assert_select "a[href=?]", edit_zakah_madhab_path, count: 0
     end
+    assert_select "header a[href=?][data-turbo-frame=modal]", edit_zakah_madhab_path, text: "Change my madhab"
+    links = css_select("[data-zakah-answers] a")
+    assert_equal [ "View this year's record" ], links.map { |link| link.text.squish }
+    assert_select "details[data-zakah-record]#{links.first["href"]}", count: 1
     assert_equal [], other_years
     get new_zakah_year_payment_path("2026-06-16")
     assert_select "form[action=?]", zakah_year_payment_path("2026-06-16")
@@ -592,7 +598,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     visit_on(Date.new(2026, 7, 15))
     assert_select "[data-zakah-summary=hawl_running]" do
       assert_select "[data-zakah-headline]", text: "326 days left"
-      assert_select "[data-zakah-text]", text: /So far: \$750\.00/
+      assert_select "[data-zakah-summary-estimate]", text: "$750.00"
     end
     assert_equal [ "2026-06-16" ], other_years
     assert_select "[data-zakah-other-year='2026-06-16']", text: /\A\$500\.00 due since 2026-06-16 \(1 Muharram 1448 AH\)\.\s+See in zakah history\z/
@@ -670,7 +676,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
 
     assert_select "[data-zakah-summary=hawl_running]" do
       assert_select "[data-zakah-headline]", text: "321 days left"
-      assert_select "[data-zakah-text]", text: /So far: \$750\.00/
+      assert_select "[data-zakah-summary-estimate]", text: "$750.00"
     end
     assert_equal [ :hawl_running, 321, "$750.00" ], result.values_at(:state, :days_left, :amount_so_far)
     year = result[:years].find { |listed| listed[:anniversary_on] == "2026-06-16" }
@@ -788,7 +794,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
     assert_select "[data-zakah-summary=reset]", count: 0
     assert_select "[data-zakah-summary=hawl_running]" do
       assert_select "[data-zakah-headline]", text: "197 days left"
-      assert_select "[data-zakah-text]", text: /So far: \$250\.00/
+      assert_select "[data-zakah-summary-estimate]", text: "$250.00"
     end
   end
 

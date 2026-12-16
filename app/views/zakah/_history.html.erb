@@ -62,7 +62,8 @@
         <% if year.record.present? %>
           <% rules = year.record["rules"] || {} %>
           <% custom = rules["madhab"] == Zakah::Madhab::CUSTOM %>
-          <%= render DS::Disclosure.new(title: t("zakah.history.record.title"), align: "left", data: { zakah_record: true }) do %>
+          <%= render DS::Disclosure.new(title: t("zakah.history.record.title"), align: "left", id: zakah_record_anchor(year.anniversary_on),
+                                        data: { zakah_record: true }) do %>
             <dl class="space-y-1 px-3">
               <%= render DS::DetailRow.new(label: t("zakah.history.record.madhab"), data: { zakah_record_row: :madhab },
                                            value: custom ? rules["name"] || t("zakah.madhabs.default_custom_name") : zakah_madhab_name(rules["madhab"])) %>
@@ -71,7 +72,8 @@
                                              data: { zakah_record_row: key }) %>
               <% end %>
               <% (year.record["accounts"] || []).each do |line| %>
-                <%= render DS::DetailRow.new(label: line["name"], value_class: "tabular-nums privacy-sensitive",
+                <%= render DS::DetailRow.new(label: line["name"], class: "[&>dt]:shrink [&>dt]:wrap-anywhere",
+                                             value_class: "shrink-0 tabular-nums privacy-sensitive",
                                              value: zakah_amount(year.money(line["value"])),
                                              data: { zakah_record_account: true }) %>
               <% end %>

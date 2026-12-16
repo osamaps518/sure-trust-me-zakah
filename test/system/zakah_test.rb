@@ -443,12 +443,36 @@ class ZakahTest < ApplicationSystemTestCase
     assert_selector "#{row}[data-zakah-year=paid]"
   end
 
+  test "by keyboard, the card's link opens the leading year's record alone and focuses it, and pressed again keeps it open" do
+    seed_example_a(Date.new(2027, 6, 7))
+    accounts(:depository).update!(name: "Joint household savings 0x71C7656EC7ab88b098defB751B7401B5f6d8976F")
+    Zakah::YearRecorder.new(@user).record_pending
+    sign_in_on_phone
+    visit zakah_path
+
+    record = "#zakah-record-2027-06-06"
+    assert_card_fits_the_phone
+    assert_no_selector "[data-zakah-record][open]"
+    2.times do
+      find_link("View this year's record").send_keys(:enter)
+
+      assert_selector "[data-zakah-record][open]", count: 1
+      assert_selector "#{record}[open] > summary:focus", text: "What counted"
+      wait_until { on_screen?("#{record} > summary", "span") }
+      assert on_screen?("#{record} > summary", "span")
+      assert_current_path zakah_path
+    end
+    assert_card_fits_the_phone
+  end
+
   test "See them opens the accounts left out, and closing Recalculate's Nothing changes still reloads" do
-    seed_example_a(HAWL_TODAY)
+    later = Date.new(2026, 7, 20)
+    seed_example_a(HAWL_TODAY, through: later)
     %w[Coins Ether Litecoin].each do |name|
       ZakahAccountSetting.create!(user: @user, account: create_crypto_account(name), included: false)
     end
     Zakah::YearRecorder.new(@user).record_pending
+    travel_to_family_day(@user, later)
     sign_in @user
     visit zakah_path
 
@@ -604,11 +628,11 @@ class ZakahTest < ApplicationSystemTestCase
       assert_selector "#{DRAWER} [data-testid=account-sidebar-tabs]"
     end
 
-    # Whether the middle of an element's first line is in view with nothing over it.
-    def on_screen?(selector)
+    # Whether the middle of an element's first line, the first tag in it, is in view with nothing over it.
+    def on_screen?(selector, tag = "p")
       page.evaluate_script(<<~JS)
         (() => {
-          const line = document.querySelector(#{"#{selector} p".to_json}), box = line.getBoundingClientRect();
+          const line = document.querySelector(#{"#{selector} #{tag}".to_json}), box = line.getBoundingClientRect();
           return line.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
         })()
       JS

@@ -634,7 +634,7 @@ class Zakah::ReportTest < ActiveSupport::TestCase
     assert_not ZakahAccountSetting.find_by!(user: @user, account: accounts(:connected)).included
   end
 
-  test "a recorded year names its own madhab, count and accounts left out, not today's" do
+  test "a recorded year names its own madhab and count, not today's" do
     accounts(:crypto).update_columns(status: "disabled")
     seed_example_a
     record_on(HAWL_TODAY)
@@ -644,7 +644,7 @@ class Zakah::ReportTest < ActiveSupport::TestCase
 
     report = read_report
     year = report.years.sole
-    assert_equal [ "Maliki", 1, [] ], [ year.madhab_name, year.counted_accounts_count, year.left_out_accounts ]
+    assert_equal [ "Maliki", 1 ], [ year.madhab_name, year.counted_accounts_count ]
     assert_equal [ "Hanafi", [ "Bitcoin" ] ], [ report.madhab_name, report.left_out_accounts.map(&:name) ]
   end
 

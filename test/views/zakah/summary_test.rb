@@ -61,13 +61,13 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_asks "What does reaching nisab on this date mean for my zakah?"
   end
 
-  test "hawl running: the days left and the amount so far, with no ring and no bar above nisab" do
+  test "hawl running: the days left and its end date, with no ring and no bar above nisab" do
     seed_example_a(today: Date.new(2026, 6, 6))
 
     render_summary
 
     assert_card :hawl_running, pill: "Hawl running", headline: "10 days left",
-                               text: "Your hawl ends on 2026-06-16 (1 Muharram 1448 AH). So far: $250.00, an estimate until that day."
+                               text: "Your hawl ends on 2026-06-16 (1 Muharram 1448 AH)."
     assert_select "[data-zakah-actions]", count: 0
     assert_asks "What happens when my hawl ends?"
     assert_select "[role=progressbar], [role=img][aria-label='Net zakatable wealth is below nisab']", count: 0
@@ -105,6 +105,17 @@ class Zakah::SummaryViewTest < ActionView::TestCase
       assert_select nisab, ".privacy-sensitive[data-zakah-summary-nisab]", text: "$595.00"
       assert_select nisab, "input[name='chat[content]'][value=?]", I18n.t("zakah.ask.nisab")
     end
+  end
+
+  test "while the hawl runs above nisab, the estimate is the first of three tiles, marked as one that can change" do
+    seed_example_a(today: Date.new(2026, 6, 6))
+
+    render_summary
+
+    assert_stats "Estimated zakah $250.00 An estimate at current figures, so it can change.",
+                 "Net zakatable wealth $10,000.00", "Nisab $595.00 (silver)"
+    assert_select "[data-zakah-stat] .privacy-sensitive[data-zakah-summary-estimate]", text: "$250.00"
+    assert_select "[data-zakah-stat] input[name='chat[content]'][value=?]", I18n.t("zakah.ask.nisab"), count: 1
   end
 
   test "a provisional year due explains its amount from the total, the debts and the surplus to the rate" do
@@ -407,7 +418,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     end
   end
 
-  test "a running hawl with no amount so far says only when it ends" do
+  test "a running hawl with no estimate says only when it ends, over two tiles" do
     today = Date.new(2026, 3, 10)
     travel_to_family_day(@user, today)
     seed_checking_balances(@user, HAWL_START_ON - 1 => 400, HAWL_START_ON => 1000, Date.new(2026, 3, 1) => 400)
@@ -418,14 +429,16 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     render_summary
 
     assert_card :hawl_running, headline: "98 days left", text: "Your hawl ends on 2026-06-16 (1 Muharram 1448 AH)."
-    assert_no_match "So far", rendered
+    assert_stats "Net zakatable wealth $400.00", "Nisab $595.00 (silver)"
+    assert_no_match(/estimated zakah/i, rendered)
   end
 
-  test "the madhab line with Change, and how many accounts count, under every state but setup" do
+  test "the valuation date, the madhab with Change, and how many accounts count, under every state but setup" do
     seed_example_a(today: Date.new(2026, 6, 6))
 
     render_summary
 
+    assert_select "[data-zakah-answers] [data-zakah-valued-on]", text: "Valued on 2026-06-06"
     assert_answer :madhab, "Your numbers follow Maliki. Change" do
       assert_select "a[href=?][data-turbo-frame=modal]", edit_zakah_madhab_path, text: "Change"
     end
@@ -498,7 +511,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     assert_warns_of_new_savings :incomplete
   end
 
-  test "a recorded year due names the madhab and count it was worked out under, not today's" do
+  test "a recorded year due says the rules and count it was worked out under, not today's, with one link to its record" do
     seed_example_a(today: Date.new(2026, 6, 25))
     record_on(HAWL_TODAY)
     @user.zakah_setting.update!(madhab: "hanafi")
@@ -510,9 +523,51 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     render_summary
 
     assert_select "[data-zakah-summary=year_due] [data-zakah-headline]", text: "$500.00"
+    assert_answer :record, "This year used Maliki rules and 1 account."
+    assert_select "[data-zakah-answers] a", count: 1
+    assert_select "[data-zakah-answers] a[href='#zakah-record-2026-06-16'][data-turbo=false][data-action='click->zakah-disclosures#open']",
+                  text: "View this year's record"
+    assert_select "[data-zakah-answer=madhab], [data-zakah-answer=counted], [data-zakah-answer=left_out], [data-zakah-valued-on]", count: 0
+  end
+
+  test "a recorded year due under the user's own rules gives the name saved with it, and counts its accounts" do
+    seed_example_a(today: Date.new(2026, 6, 25))
+    @user.zakah_setting.update!(madhab: "custom", custom_madhab_name: "Family rules",
+                                custom_rules: { "worn_jewelry" => "counted", "debt_method" => "none", "hawl_break" => "any_day" })
+    card = accounts(:credit_card)
+    ZakahAccountSetting.find_by!(user: @user, account: card).update!(included: true)
+    create_balance(account: card, date: Date.new(2024, 1, 1), balance: 1000)
+    record_on(HAWL_TODAY)
+    @user.zakah_setting.update!(custom_madhab_name: "New rules")
+
+    render_summary
+
+    assert_answer :record, "This year used your own rules (Family rules) and 2 accounts."
+  end
+
+  test "a provisional year due keeps today's answers, with no link to a record" do
+    seed_example_a
+
+    render_summary
+
+    assert_select "[data-zakah-summary=year_due]"
     assert_answer :madhab, "Your numbers follow Maliki. Change"
-    assert_answer :counted, "Counting 1 account"
-    assert_answer :left_out, "Left out: Bitcoin"
+    assert_answer :counted, "Counting 1 of 10 accounts"
+    assert_select "[data-zakah-answer=record], a[href^='#zakah-record-']", count: 0
+  end
+
+  test "a recorded year due with no record says so, with no link and no count" do
+    seed_example_a(today: Date.new(2026, 6, 25))
+    record_on(HAWL_TODAY)
+    @user.zakah_years.sole.update_columns(record: {})
+
+    render_summary
+
+    assert_select "[data-zakah-summary=year_due] [data-zakah-headline]", text: "$500.00"
+    assert_select "[data-zakah-answers]" do |footers|
+      assert_equal "No record of what counted for this year.", footers.first.text.squish
+    end
+    assert_select "[data-zakah-answers] a", count: 0
   end
 
   test "each other unpaid due year has its line linking to its row in the history, newest first, and the year that leads has none" do
@@ -595,7 +650,7 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     ZakahAccountSetting.create!(user: @user, account: accounts(:crypto), included: false)
     render_summary
 
-    assert_answer :left_out, "Left out: Bitcoin"
+    assert_answer :left_out, "Of the accounts not counted, Bitcoin needs review or a gold weight."
   end
 
   test "left out names two accounts, and counts three with a link to the assets step" do
@@ -603,12 +658,12 @@ class Zakah::SummaryViewTest < ActionView::TestCase
     leave_out_crypto("Coins")
     render_summary
 
-    assert_answer :left_out, "Left out: Bitcoin and Coins"
+    assert_answer :left_out, "Of the accounts not counted, Bitcoin and Coins need review or a gold weight."
 
     leave_out_crypto("Ether")
     render_summary
 
-    assert_answer :left_out, "Left out: 3 accounts See them" do
+    assert_answer :left_out, "Of the accounts not counted, 3 need review or a gold weight. See them" do
       assert_select "a[href='#zakah-step-assets'][data-turbo=false][data-action='click->zakah-disclosures#open']", text: "See them"
     end
   end
@@ -624,6 +679,13 @@ class Zakah::SummaryViewTest < ActionView::TestCase
       assert_select "[data-zakah-explanation-row=#{key}]" do
         assert_select "dt", text: label if label
         assert_select "dd.privacy-sensitive", text: value
+      end
+    end
+
+    # What the tiles say, in order.
+    def assert_stats(*stats)
+      assert_select "[data-zakah-summary] [data-zakah-stat]" do |shown|
+        assert_equal stats, shown.map { |stat| stat.text.squish }
       end
     end
 

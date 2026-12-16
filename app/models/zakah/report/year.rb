@@ -33,8 +33,8 @@ Zakah::Report::Year = Data.define(:anniversary_on, :start_on, :outcome, :due, :p
   # paid year after it (docs/design-zakah/completed-years.md).
   def recalculable? = recalculable
 
-  # The madhab's name, the number of accounts counted and the names of the
-  # accounts left out, as its record holds them; nil without a record.
+  # The madhab's name and the number of accounts counted, as its record holds
+  # them; nil without a record.
   def madhab_name
     rules = record&.dig("rules") or return
 
@@ -42,8 +42,6 @@ Zakah::Report::Year = Data.define(:anniversary_on, :start_on, :outcome, :due, :p
   end
 
   def counted_accounts_count = record&.dig("accounts")&.size
-
-  def left_out_accounts = record&.dig("left_out")
 
   # :paid, or the outcome, for the history's pill.
   def status = paid? ? :paid : outcome

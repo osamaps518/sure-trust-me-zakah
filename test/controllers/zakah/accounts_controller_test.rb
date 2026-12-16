@@ -275,7 +275,7 @@ class Zakah::AccountsControllerTest < ActionDispatch::IntegrationTest
     get zakah_path
 
     assert_select "[data-zakah-summary=start_found] [data-zakah-headline]", text: "You reached nisab on 2025-06-26 (1 Muharram 1447 AH)"
-    assert_select "[data-zakah-answer=left_out]", text: "Left out: Bitcoin"
+    assert_select "[data-zakah-answer=left_out]", text: "Of the accounts not counted, Bitcoin needs review or a gold weight."
     assert_select "[data-zakah-answer=counted]", text: "Counting 1 of 10 accounts"
   end
 

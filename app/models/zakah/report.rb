@@ -166,8 +166,8 @@ class Zakah::Report
   # From today's answers: the madhab's name; how many accounts are ticked,
   # debts and exempt ones included, and of how many the user can see; the
   # accounts never asked about; and the accounts left out, alone or with their
-  # rulings. A recorded Year gives the madhab, the ticked count and the
-  # accounts left out from its record.
+  # rulings. A recorded Year gives the madhab and the ticked count from its
+  # record.
   def madhab_name = self.class.madhab_name(rules.key, setting.custom_madhab_name)
 
   def counted_accounts_count = breakdown.lines.size
