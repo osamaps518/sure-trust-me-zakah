@@ -10,6 +10,10 @@ Three of us built the [first version](https://github.com/osamaps518/sure) in a 2
 
 [Try the demo](#try-it) · [User guide](docs/onboarding/zakah.md) · [Design](docs/design-zakah/) · [Decision records](docs/adr-zakah/)
 
+## Start with the demo (3:55)
+
+The demo walks through the problems I found in our original solution, compares both versions side by side, and explains the reasoning behind my changes. It follows real user scenarios, from conflicting answers and missed payments to correcting past calculations, and shows how those decisions shaped both the user experience and the underlying architecture.
+
 [![Zakah for Sure, round two. The team build showed 203 of 355 days elapsed. The new page shows 152 days left.](docs/screenshots/zakah-demo.png)](https://osamaps518.github.io/sure-trust-me-zakah/)
 
 **[Watch the demo (3:55)](https://osamaps518.github.io/sure-trust-me-zakah/)** · Arabic narration with English subtitles
