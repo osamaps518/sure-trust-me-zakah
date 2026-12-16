@@ -53,7 +53,7 @@ The card's footer says what the figures rest on:
 | A year with a saved record | That year's rules, with the saved name of custom rules, and its account count. **View this year's record** opens that year's **What counted** in history and focuses it |
 | A provisional year or any other state after setup | The valuation date, the madhab with **Change**, and how many accounts count. A due year already gives its date, and wealth below nisab today hides the valuation date |
 
-The saved footer shows no current settings, so nobody reads **Change** as editing that year. The madhab form stays available from **Change my madhab** at the top of the page. What the year left out is in its record, since today's Assets may list other accounts. (#TBD)
+The saved footer shows no current settings, so nobody reads **Change** as editing that year. The madhab form stays available from **Change my madhab** at the top of the page. What the year left out is in its record, since today's Assets may list other accounts. ([PR 105](https://github.com/osamaps518/sure-trust-me-zakah/pull/105))
 
 Elsewhere the footer names the accounts **Left out** lists, or with three or more counts them and links to Assets. It calls them some of the accounts not counted, as other unticked accounts may need no review.
 
