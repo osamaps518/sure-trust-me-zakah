@@ -42,32 +42,24 @@
   <div class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-3">
       <div class="min-w-0 grow basis-64 space-y-1">
-        <div class="flex flex-wrap items-center gap-3">
-          <p class="<%= class_names("font-medium leading-tight text-primary", state.in?(%i[year_due below_nisab hawl_running]) ? "text-3xl" : "text-xl") %>" data-zakah-headline>
-            <% case state %>
-            <% when :setup %>
-              <%= t(".setup.headline") %>
-            <% when :below_nisab %>
-              <%= t(".below_nisab.headline_html", amount: private_amount.(report.amount_to_nisab)) %>
-            <% when :start_found %>
-              <%= t(".start_found.headline", date: dated.(hawl.found_start_on)) %>
-            <% when :hawl_running %>
-              <%= t(".hawl_running.headline", count: report.days_left) %>
-            <% when :year_due %>
-              <%= private_amount.(year.due) %>
-            <% when :reset %>
-              <%= t(hawl.found_start_on ? ".reset.headline" : ".reset.headline_broken") %>
-            <% when :incomplete %>
-              <%= preparing ? t("zakah.nisab.preparing.message") : zakah_gap_message(blocker) %>
-            <% end %>
-          </p>
-          <% if state == :year_due %>
-            <div class="flex" data-zakah-actions>
-              <%= render DS::Link.new(text: t("zakah.history.mark_paid"), href: new_zakah_year_payment_path(year.anniversary_on.iso8601),
-                                      frame: :modal, icon: "check") %>
-            </div>
+        <p class="<%= class_names("font-medium leading-tight text-primary", state.in?(%i[year_due below_nisab hawl_running]) ? "text-3xl" : "text-xl") %>" data-zakah-headline>
+          <% case state %>
+          <% when :setup %>
+            <%= t(".setup.headline") %>
+          <% when :below_nisab %>
+            <%= t(".below_nisab.headline_html", amount: private_amount.(report.amount_to_nisab)) %>
+          <% when :start_found %>
+            <%= t(".start_found.headline", date: dated.(hawl.found_start_on)) %>
+          <% when :hawl_running %>
+            <%= t(".hawl_running.headline", count: report.days_left) %>
+          <% when :year_due %>
+            <%= private_amount.(year.due) %>
+          <% when :reset %>
+            <%= t(hawl.found_start_on ? ".reset.headline" : ".reset.headline_broken") %>
+          <% when :incomplete %>
+            <%= preparing ? t("zakah.nisab.preparing.message") : zakah_gap_message(blocker) %>
           <% end %>
-        </div>
+        </p>
 
         <% if unasked.any? %>
           <div class="py-2" data-zakah-answer="never_asked">

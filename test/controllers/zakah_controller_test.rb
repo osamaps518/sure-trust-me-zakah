@@ -533,7 +533,7 @@ class ZakahControllerTest < ActionDispatch::IntegrationTest
       assert_select "span", text: "Zakah due"
       assert_select "[data-zakah-headline]", text: "$500.00"
       assert_select "[data-zakah-text]", text: "Due since 2026-06-16 (1 Muharram 1448 AH). 2.5% of the net zakatable wealth held that day."
-      assert_select "[data-zakah-actions] a[href=?]", new_zakah_year_payment_path("2026-06-16"), text: "Mark as paid"
+      assert_select "[data-zakah-answers] + [data-zakah-actions] a[href=?]", new_zakah_year_payment_path("2026-06-16"), text: "Mark as paid"
     end
   end
 

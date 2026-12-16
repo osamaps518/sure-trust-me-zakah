@@ -57,4 +57,6 @@ The saved footer shows no current settings, so nobody reads **Change** as editin
 
 Elsewhere the footer names the accounts **Left out** lists, or with three or more counts them and links to Assets. It calls them some of the accounts not counted, as other unticked accounts may need no review.
 
+While a year is due, **Mark as paid** sits at the footer's bottom right, so the amount has its own line. On narrow screens it stacks below the footer's text at full width. ([Issue 106](https://github.com/osamaps518/sure-trust-me-zakah/issues/106))
+
 The assistant gets the same state, days left, shortfall and estimate from `get_zakah`. To explain a recorded amount it uses `due_year.record`. The top-level figures describe the current hawl and may even use a different currency. The tool returns up to eight years, accounts and gaps each, with flags indicating more. Filtering by account name leaves the totals unchanged.
