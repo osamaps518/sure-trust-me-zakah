@@ -58,7 +58,6 @@ I used AI agents to review designs and help implement and test changes. For exam
 | [Rules and sources](docs/zakah-rules.md) | Rulings by madhab, assumptions and known limits |
 | [Design](docs/design-zakah/) | The implementation, including a worked example |
 | [Decision records](docs/adr-zakah/) | Alternatives considered and their costs |
-| [Project plan](docs/specs-zakah/project.md) and [feature spec](docs/specs-zakah/journey.md) | Original plans and acceptance criteria, retained for review |
 
 ## Try it
 
