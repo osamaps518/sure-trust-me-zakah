@@ -286,6 +286,29 @@ class ZakahTest < ApplicationSystemTestCase
     step_boxes.each_cons(2) { |above, below| assert_operator below["top"], :>=, above["bottom"] }
   end
 
+  test "a step's Sources opens and closes by keyboard, its links are next in the tab order, and on a phone nothing scrolls sideways" do
+    enable_zakah
+    ZakahAccountSetting.create!(user: @user, account: accounts(:other_asset), included: true, asset_kind: "worn_jewelry")
+    ZakahSetting.find_or_initialize_by(user: @user).update!(madhab: "hanafi")
+    sign_in_on_phone
+    visit zakah_path
+    open_step("assets")
+
+    sources = "#zakah-step-assets details[data-zakah-sources=assets]"
+    assert_selector "#{sources}:not([open])"
+    find("#{sources} > summary").send_keys(:enter)
+    assert_selector "#{sources}[open] a[href='https://www.islamweb.net/en/fatwa/82925/']"
+    assert_equal [ 0, 0, 0 ], page.evaluate_script(<<~JS)
+      [document.documentElement, document.getElementById("main"), document.getElementById("zakah-step-assets")]
+        .map((box) => box.scrollWidth - box.clientWidth)
+    JS
+
+    find("#{sources} > summary").send_keys(:tab)
+    assert page.evaluate_script("document.activeElement === document.querySelector('#{sources} a')")
+    find("#{sources} > summary").send_keys(:enter)
+    assert_selector "#{sources}:not([open])"
+  end
+
   test "choosing Hanafi in Start from checks its three choices, and saving stores Hanafi" do
     enable_zakah
     sign_in @user

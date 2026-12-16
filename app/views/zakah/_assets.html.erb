@@ -18,7 +18,7 @@
       <% end %>
     <% end %>
   <% end %>
-  <%= zakah_rule_note(rules, :worn_jewelry) %>
+  <%= zakah_rule_note(rules, :worn_jewelry) if asset_lines.any? { |line| line.ruling_key == :worn_jewelry } %>
 
   <% if rules.earned_interest.value == :give_away %>
     <%= render DS::Note.new(title: t("zakah.assets.interest_title")) do %>

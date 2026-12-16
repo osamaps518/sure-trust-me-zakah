@@ -198,8 +198,6 @@ en:
       debt_method:
         full: debts you owe are deducted in full.
         none: debts you owe are not deducted.
-      hawl_break:
-        at_ends: nisab is needed only at the start and end of the hawl. A dip in between doesn't break it; losing all your wealth does.
       line: "%{who}: %{rule}"
       madhab_view: "%{view} view"
       worn_jewelry:

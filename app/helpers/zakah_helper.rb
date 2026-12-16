@@ -198,9 +198,9 @@ module ZakahHelper
 
   def zakah_madhab_name(key) = t("zakah.madhabs.names.#{key}")
 
-  # One line under a card when the rules followed differ from the default
-  # madhab's on a rule (worn_jewelry, debt_method or hawl_break): what the rule
-  # is and whose view it is. Its sources are in the step's (zakah_step_sources).
+  # One line in a step when the rules followed differ from the default
+  # madhab's on a rule (worn_jewelry or debt_method): what the rule is and
+  # whose view it is. Its sources are in the step's (zakah_step_sources).
   def zakah_rule_note(rules, rule)
     return unless zakah_rule_differs?(rules, rule)
 
@@ -213,9 +213,8 @@ module ZakahHelper
   # A step's closed Sources disclosure (zakah/sources): each ruling the step
   # (assets, total, debts, nisab or hawl) follows, in plain words, with the
   # links to its sources. Assets lists the rulings of its lines' kinds
-  # (Zakah::NetWealth::Line#ruling_key), worn jewelry's when its rule note
-  # shows, and earned interest's. A ruling with no source adds no line; nil
-  # when none of the step's rulings cites one.
+  # (Zakah::NetWealth::Line#ruling_key) and earned interest's. A ruling with
+  # no source adds no line; nil when none of the step's rulings cites one.
   def zakah_step_sources(step, rules, lines: [])
     rulings = zakah_step_rulings(step, rules, lines).filter_map do |text, ruling|
       { text: text, sources: ruling.sources.uniq } if ruling.sources.any?
@@ -316,7 +315,6 @@ module ZakahHelper
       case step
       when :assets
         keys = lines.map(&:ruling_key)
-        keys << :worn_jewelry if zakah_rule_differs?(rules, :worn_jewelry)
         assets = rules.assets.select { |key, _| keys.include?(key) }.map do |key, ruling|
           [ t(key == :worn_jewelry ? "zakah.sources.rulings.assets.worn_jewelry.#{ruling.value}" : "zakah.sources.rulings.assets.#{key}"), ruling ]
         end
